@@ -216,14 +216,14 @@ export function ScannerPage() {
         )}
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_1.05fr]">
-        <Card>
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader
             title={sitesTitle}
             subtitle={`Ranked by ${filters.radiusKm} km catchment fit`}
           />
-          <div className="max-h-[70vh] overflow-auto">
-            <table className="w-full text-left text-sm">
+          <div className="max-h-[70vh] overflow-x-auto overflow-y-auto">
+            <table className="w-full min-w-[520px] text-left text-sm">
               <thead className="sticky top-0 bg-card/95 text-xs text-muted backdrop-blur">
                 <tr className="border-b border-line/70">
                   <th className="px-3 py-2.5 font-semibold">#</th>
