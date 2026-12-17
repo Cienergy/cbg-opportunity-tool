@@ -6,10 +6,12 @@ import { matchesState } from "../lib/types";
 
 const shortcuts = [
   { type: "go" as const, label: "Home", to: "/" },
-  { type: "go" as const, label: "Find location", to: "/scan" },
-  { type: "go" as const, label: "Catchment map", to: "/catchment" },
-  { type: "go" as const, label: "Compare districts", to: "/compare" },
-  { type: "go" as const, label: "District brief", to: "/district" },
+  { type: "go" as const, label: "Find", to: "/scan" },
+  { type: "go" as const, label: "District", to: "/district" },
+  { type: "go" as const, label: "Catchment", to: "/catchment" },
+  { type: "go" as const, label: "Gas", to: "/gas" },
+  { type: "go" as const, label: "Compare", to: "/compare" },
+  { type: "go" as const, label: "Settings", to: "/thresholds" },
 ];
 
 export function CommandPalette() {

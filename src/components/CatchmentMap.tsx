@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Map as MaplibreMap,
   Marker,
@@ -11,6 +11,7 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { styleForBasemap, type BasemapId } from "../lib/basemaps";
 import { pointsBounds, renderSurplusHeat } from "../lib/biomassHeat";
 import type { ClosedPlant, PelletUnit, Taluka } from "../lib/types";
+import { MapFallback, canUseWebGL } from "./MapFallback";
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -74,28 +75,36 @@ export function CatchmentMap({
   const mapRef = useRef<MaplibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const onPickRef = useRef(onPick);
+  const [unsupported, setUnsupported] = useState(() => !canUseWebGL());
   useEffect(() => {
     onPickRef.current = onPick;
   }, [onPick]);
 
   useEffect(() => {
-    if (!ref.current) return;
+    if (unsupported || !ref.current) return;
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
     if (mapRef.current) {
       mapRef.current.remove();
       mapRef.current = null;
     }
-    const map = new MaplibreMap({
-      container: ref.current,
-      style: styleForBasemap(basemap),
-      center: [center.lon, center.lat],
-      zoom: 7,
-      attributionControl: false,
-    });
+    let map: MaplibreMap;
+    try {
+      map = new MaplibreMap({
+        container: ref.current,
+        style: styleForBasemap(basemap),
+        center: [center.lon, center.lat],
+        zoom: 7,
+        attributionControl: false,
+      });
+    } catch {
+      setUnsupported(true);
+      return;
+    }
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     map.on("click", (e: MapLayerMouseEvent) => onPickRef.current?.(e.lngLat.lat, e.lngLat.lng));
     map.on("load", () => map.resize());
+    map.on("error", () => setUnsupported(true));
     requestAnimationFrame(() => map.resize());
     mapRef.current = map;
     return () => {
@@ -106,7 +115,7 @@ export function CatchmentMap({
     };
     // remount when basemap changes (streets ↔ satellite)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [basemap]);
+  }, [basemap, unsupported]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -282,6 +291,8 @@ export function CatchmentMap({
     if (map.isStyleLoaded()) sync();
     else map.once("load", sync);
   }, [center.lat, center.lon, radiusKm, talukas, pellets, closed, showBhuvan, bhuvanLayer]);
+
+  if (unsupported) return <MapFallback height="100%" />;
 
   return <div ref={ref} className="h-full w-full rounded-xl" />;
 }

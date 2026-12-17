@@ -102,11 +102,11 @@ export function ScannerPage() {
     <div className="space-y-4">
       <PageIntro
         eyebrow="Site search"
-        title="Find a taluka centre"
+        title="Find"
         body={
           <>
-            Rank catchments for <span className="font-semibold text-navy">{modeLabel}</span> by
-            biomass, pipeline reach, and {isPellet ? "pellet" : "CBG"} competition.
+            Rank taluka catchments for <span className="font-semibold text-navy">{modeLabel}</span>{" "}
+            by biomass, pipeline reach, and {isPellet ? "pellet" : "CBG"} competition.
           </>
         }
         action={

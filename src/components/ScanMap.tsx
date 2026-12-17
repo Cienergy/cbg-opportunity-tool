@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Feature, FeatureCollection } from "geojson";
 import {
   Map as MaplibreMap,
@@ -10,6 +10,7 @@ import {
 } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { TalukaSuggestion } from "../lib/scanLocations";
+import { MapFallback, canUseWebGL } from "./MapFallback";
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -52,29 +53,35 @@ export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 
   const mapRef = useRef<MaplibreMap | null>(null);
   const popupRef = useRef<Popup | null>(null);
   const onSelectRef = useRef(onSelect);
+  const [unsupported, setUnsupported] = useState(() => !canUseWebGL());
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
 
   useEffect(() => {
-    if (!ref.current || mapRef.current) return;
-    const map = new MaplibreMap({
-      container: ref.current,
-      style: "https://tiles.openfreemap.org/styles/positron",
-      center: [72.5, 22.5],
-      zoom: 6,
-      attributionControl: false,
-    });
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    map.on("load", () => map.resize());
-    requestAnimationFrame(() => map.resize());
-    mapRef.current = map;
-    return () => {
-      popupRef.current?.remove();
-      map.remove();
-      mapRef.current = null;
-    };
-  }, []);
+    if (unsupported || !ref.current || mapRef.current) return;
+    try {
+      const map = new MaplibreMap({
+        container: ref.current,
+        style: "https://tiles.openfreemap.org/styles/positron",
+        center: [72.5, 22.5],
+        zoom: 6,
+        attributionControl: false,
+      });
+      map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+      map.on("load", () => map.resize());
+      map.on("error", () => setUnsupported(true));
+      requestAnimationFrame(() => map.resize());
+      mapRef.current = map;
+      return () => {
+        popupRef.current?.remove();
+        map.remove();
+        mapRef.current = null;
+      };
+    } catch {
+      setUnsupported(true);
+    }
+  }, [unsupported]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -224,6 +231,8 @@ export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 
     if (map.isStyleLoaded()) sync();
     else map.once("load", sync);
   }, [suggestions, selectedId, radiusKm]);
+
+  if (unsupported) return <MapFallback height={height} />;
 
   return (
     <div
