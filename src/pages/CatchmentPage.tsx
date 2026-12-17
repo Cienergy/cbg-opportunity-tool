@@ -53,15 +53,38 @@ export function CatchmentPage() {
 
   const selectedDistrict = useMemo(() => {
     if (!data) return null;
+    const inState = (s: string) =>
+      data.districts.filter((d) => matchesState(d.state, s));
+
     if (state && district) {
+      const hit = data.districts.find(
+        (d) => matchesState(d.state, state) && d.district?.toLowerCase() === district.toLowerCase()
+      );
+      if (hit) return hit;
+      // District doesn't belong to this state — fall through to first in state
+    }
+    if (state) {
+      const pool = inState(state);
       return (
-        data.districts.find(
-          (d) => matchesState(d.state, state) && d.district?.toLowerCase() === district.toLowerCase()
-        ) || null
+        pool.find((d) => d.hasLocationCoverage && d.lat != null) || pool[0] || null
       );
     }
     return data.districts.find((d) => d.hasLocationCoverage && d.lat != null) || data.districts[0] || null;
   }, [data, state, district]);
+
+  // Keep URL state/district aligned (district always under the active state)
+  useEffect(() => {
+    if (!selectedDistrict?.state || !selectedDistrict.district) return;
+    const nextState = selectedDistrict.state;
+    const nextDistrict = selectedDistrict.district;
+    if (matchesState(state, nextState) && district.toLowerCase() === nextDistrict.toLowerCase()) {
+      return;
+    }
+    const next = new URLSearchParams(searchParams);
+    next.set("state", nextState);
+    next.set("district", nextDistrict);
+    setSearchParams(next, { replace: true });
+  }, [selectedDistrict, state, district, searchParams, setSearchParams]);
 
   const center = useMemo(() => {
     const pinLat = searchParams.get("lat");
@@ -233,10 +256,11 @@ ${features
   }
 
   const states = [...new Set(data.districts.map((d) => d.state).filter(Boolean))].sort() as string[];
+  const activeState = state || selectedDistrict.state || "";
   const districts = data.districts
-    .filter((d) => !state || matchesState(d.state, state || selectedDistrict.state))
-    .map((d) => d.district)
-    .filter(Boolean) as string[];
+    .filter((d) => matchesState(d.state, activeState) && d.district)
+    .map((d) => d.district as string)
+    .sort((a, b) => a.localeCompare(b));
 
   const tri = (data.triangulation || []).find(
     (t) => matchesState(t.state, selectedDistrict.state) && t.district?.toLowerCase() === selectedDistrict.district?.toLowerCase()
@@ -277,13 +301,17 @@ ${features
         <CardBody className="grid gap-3 md:grid-cols-3">
           <Field label="State">
             <Select
-              value={state || selectedDistrict.state || ""}
-              onChange={(e) =>
+              value={activeState}
+              onChange={(e) => {
+                const nextState = e.target.value;
+                const pool = data.districts.filter((d) => matchesState(d.state, nextState));
+                const first =
+                  pool.find((d) => d.hasLocationCoverage && d.lat != null) || pool[0];
                 setSearchParams({
-                  state: e.target.value,
-                  district: "",
-                })
-              }
+                  state: nextState,
+                  district: first?.district || "",
+                });
+              }}
             >
               {states.map((s) => (
                 <option key={s} value={s}>
@@ -297,13 +325,13 @@ ${features
               value={district || selectedDistrict.district || ""}
               onChange={(e) =>
                 setSearchParams({
-                  state: state || selectedDistrict.state || "",
+                  state: activeState,
                   district: e.target.value,
                 })
               }
             >
               {districts.map((d) => (
-                <option key={`${state || selectedDistrict.state}-${d}`} value={d}>
+                <option key={`${activeState}-${d}`} value={d}>
                   {d}
                 </option>
               ))}
