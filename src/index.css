@@ -2,14 +2,14 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 
 @theme {
-  --font-sans: "Inter", "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-sans: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --color-navy: #0f172a;
-  --color-navy-2: #1f4e78;
-  --color-canvas: #f8fafc;
+  --color-navy: #0b1220;
+  --color-navy-2: #1d4ed8;
+  --color-canvas: #f4f6f8;
   --color-card: #ffffff;
-  --color-line: #e2e8f0;
+  --color-line: #e5e7eb;
   --color-ink: #0f172a;
   --color-muted: #64748b;
   --color-invest: #15803d;

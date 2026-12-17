@@ -18,6 +18,7 @@ import {
 import { useData } from "../lib/DataContext";
 import {
   assessDistrict,
+  districtKey,
   fmt,
   plantsInDistrict,
   rankDistricts,
@@ -29,7 +30,7 @@ import { matchesState, type District } from "../lib/types";
 import { cn } from "../lib/utils";
 
 export function DistrictPage() {
-  const { data, params, mode, loading, error } = useData();
+  const { data, params, mode, loading, error, toggleCompare, compareIds } = useData();
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("");
@@ -243,11 +244,11 @@ export function DistrictPage() {
       <section className="space-y-4 dossier-print">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">
-              Step 2 · District dossier · {mode === "pellet" ? "Pellets" : "CBG"}
-            </div>
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <CapsBadge band={feasibility.band} score={feasibility.score} />
+              <span className="rounded-full border border-line px-2.5 py-1 text-xs text-muted">
+                {mode === "pellet" ? "Pellets" : "CBG"}
+              </span>
               {selected.gobardhanEligible != null && (
                 <span
                   className={cn(
@@ -255,7 +256,7 @@ export function DistrictPage() {
                     selected.gobardhanEligible ? "bg-invest-bg text-invest" : "bg-pass-bg text-pass"
                   )}
                 >
-                  GOBARdhan 2026 · {selected.gobardhanEligible ? "Eligible (<50% MSW)" : "MSW guardrail"}
+                  GOBARdhan · {selected.gobardhanEligible ? "Eligible" : "MSW guardrail"}
                 </span>
               )}
               {selected.bhuvanBadge && selected.bhuvanBadge !== "unknown" && (
@@ -264,12 +265,20 @@ export function DistrictPage() {
                 </span>
               )}
             </div>
-            <h1 className="text-3xl font-semibold text-navy">{selected.district}</h1>
+            <h1 className="text-3xl font-semibold tracking-tight text-navy">{selected.district}</h1>
             <p className="mt-1 text-sm text-muted">
               {selected.state} · {feasibility.summary}
             </p>
           </div>
           <div className="no-print flex flex-wrap gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => toggleCompare(districtKey(selected.state, selected.district))}
+            >
+              {compareIds.includes(districtKey(selected.state, selected.district))
+                ? "In compare"
+                : "Add to compare"}
+            </Button>
             <Button variant="secondary" onClick={() => window.print()}>
               <Printer className="h-4 w-4" /> PDF memo
             </Button>

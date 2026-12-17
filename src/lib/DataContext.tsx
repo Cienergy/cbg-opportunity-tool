@@ -60,7 +60,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [params, setParams] = useState<ControlParams>(fallbackParams);
   const [mode, setMode] = useState<BusinessMode>("cbg");
-  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareIds, setCompareIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem("canopy.compareIds");
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string").slice(0, 3) : [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +90,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("canopy.compareIds", JSON.stringify(compareIds));
+    } catch {
+      /* ignore quota */
+    }
+  }, [compareIds]);
 
   const value = useMemo(
     () => ({

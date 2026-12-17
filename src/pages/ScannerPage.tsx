@@ -15,6 +15,7 @@ import {
   Stat,
 } from "../components/ui";
 import { useData } from "../lib/DataContext";
+import { districtKey } from "../lib/feasibility";
 import {
   BIOMASS_OPTIONS,
   DEFAULT_SCAN_FILTERS,
@@ -100,14 +101,10 @@ export function ScannerPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">
-            Step 1 · Find a site
-          </div>
-          <h1 className="text-2xl font-semibold text-navy">Find location</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-navy">Find location</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">
-            Rank taluka centres for <span className="font-medium text-navy">{modeLabel}</span> by
-            biomass, pipeline, and {isPellet ? "pellet" : "CBG"} competition inside your radius.
-            Switch mode in the header to rescore.
+            Best taluka centres for <span className="font-medium text-navy">{modeLabel}</span> —
+            biomass, pipeline, and {isPellet ? "pellet" : "CBG"} competition in the radius.
           </p>
         </div>
         <div className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-muted">
@@ -382,10 +379,10 @@ export function ScannerPage() {
                   <Button
                     variant="ghost"
                     onClick={() =>
-                      toggleCompare(`${selected.taluka.state}|${selected.taluka.district}`)
+                      toggleCompare(districtKey(selected.taluka.state, selected.taluka.district))
                     }
                   >
-                    {compareIds.includes(`${selected.taluka.state}|${selected.taluka.district}`)
+                    {compareIds.includes(districtKey(selected.taluka.state, selected.taluka.district))
                       ? "In compare"
                       : "Add to compare"}
                   </Button>

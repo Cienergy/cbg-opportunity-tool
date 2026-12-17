@@ -12,8 +12,10 @@ import {
   YAxis,
 } from "recharts";
 import { CatchmentMap } from "../components/CatchmentMap";
+import { MapLayerPanel } from "../components/MapLayerPanel";
 import { Button, Card, CardBody, CardHeader, Field, Select, Stat } from "../components/ui";
 import { useData } from "../lib/DataContext";
+import type { BasemapId } from "../lib/basemaps";
 import { bhuvanLulcForState } from "../lib/bhuvanLayers";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
 import { matchesState } from "../lib/types";
@@ -27,6 +29,15 @@ export function CatchmentPage() {
     if (Number.isFinite(r) && r > 0) return r;
     return mode === "pellet" ? 175 : 45;
   });
+  const [basemap, setBasemap] = useState<BasemapId>("streets");
+  const [layersOpen, setLayersOpen] = useState(true);
+  const [layers, setLayers] = useState({
+    talukas: true,
+    competitors: true,
+    closed: true,
+    bhuvan: true,
+  });
+  const [agro, setAgro] = useState<AgroBundle | null>(null);
 
   useEffect(() => {
     const r = Number(searchParams.get("radius") || "");
@@ -36,13 +47,6 @@ export function CatchmentPage() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [searchParams.get("lat"), searchParams.get("lon"), searchParams.get("district")]);
-  const [layers, setLayers] = useState({
-    talukas: true,
-    competitors: true,
-    closed: true,
-    bhuvan: true,
-  });
-  const [agro, setAgro] = useState<AgroBundle | null>(null);
 
   const state = searchParams.get("state") || "";
   const district = searchParams.get("district") || "";
@@ -250,16 +254,10 @@ ${features
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">
-            Step 3 · Map the radius
-          </div>
-          <h1 className="text-2xl font-semibold text-navy">Catchment</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-navy">Catchment</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">
-            Biomass inside the pin radius for <span className="font-medium text-navy">{modeLabel}</span>
-            {isPellet
-              ? " · amber pins = pellet / briquette units"
-              : " · CBG competition uses district plant counts (plants are not mapped as pins)"}
-            .
+            Pin a centre, set radius, toggle layers · scoring for{" "}
+            <span className="font-medium text-navy">{modeLabel}</span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -273,7 +271,7 @@ ${features
       </div>
 
       <Card>
-        <CardBody className="grid gap-3 md:grid-cols-4">
+        <CardBody className="grid gap-3 md:grid-cols-3">
           <Field label="State">
             <Select
               value={state || selectedDistrict.state || ""}
@@ -315,51 +313,13 @@ ${features
               max={300}
               value={radiusKm}
               onChange={(e) => setRadiusKm(Number(e.target.value))}
-              className="w-full"
+              className="mt-2 w-full"
             />
           </Field>
-          <div className="flex flex-wrap items-end gap-3 pb-2 text-xs text-muted">
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={layers.talukas}
-                onChange={(e) => setLayers((l) => ({ ...l, talukas: e.target.checked }))}
-              />
-              Talukas
-            </label>
-            {isPellet && (
-              <>
-                <label className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
-                    checked={layers.competitors}
-                    onChange={(e) => setLayers((l) => ({ ...l, competitors: e.target.checked }))}
-                  />
-                  Pellet units
-                </label>
-                <label className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
-                    checked={layers.closed}
-                    onChange={(e) => setLayers((l) => ({ ...l, closed: e.target.checked }))}
-                  />
-                  Closed
-                </label>
-              </>
-            )}
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={layers.bhuvan}
-                onChange={(e) => setLayers((l) => ({ ...l, bhuvan: e.target.checked }))}
-              />
-              Land use
-            </label>
-          </div>
         </CardBody>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+      <div className="grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
         <Card className="overflow-hidden xl:min-h-full">
           <div className="relative h-[min(72vh,720px)] min-h-[480px] w-full">
             <div className="absolute inset-0">
@@ -371,7 +331,7 @@ ${features
                 closed={showClosedPins ? inRadius.closed : []}
                 showBhuvan={layers.bhuvan}
                 bhuvanLayer={bhuvanLulcForState(selectedDistrict.state)}
-                dark={false}
+                basemap={basemap}
                 onPick={(lat, lon) =>
                   setSearchParams({
                     state: state || selectedDistrict.state || "",
@@ -382,7 +342,19 @@ ${features
                 }
               />
             </div>
-            <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-xl border border-line bg-white/90 px-3 py-2 text-xs text-navy shadow-sm backdrop-blur">
+            <MapLayerPanel
+              basemap={basemap}
+              onBasemap={setBasemap}
+              open={layersOpen}
+              onOpenChange={setLayersOpen}
+              layers={{
+                ...layers,
+                showCompetitors: isPellet,
+                showClosed: isPellet,
+              }}
+              onLayers={(patch) => setLayers((l) => ({ ...l, ...patch }))}
+            />
+            <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-xl border border-line bg-white/95 px-3 py-2 text-xs text-navy shadow-sm backdrop-blur">
               <div className="font-medium">{center.label}</div>
               <div className="text-muted">
                 {radiusKm} km · {inRadius.talukas.length} talukas · {competitorCount}{" "}
@@ -394,7 +366,7 @@ ${features
                     ? "CBG plant (district)"
                     : "CBG plants (district)"}
                 {isPellet ? ` · ${inRadius.closed.length} closed` : ""}
-                {layers.bhuvan ? " · land use on" : ""}
+                {basemap === "satellite" ? " · satellite" : ""}
               </div>
             </div>
           </div>
