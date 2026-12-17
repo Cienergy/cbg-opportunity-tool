@@ -1,26 +1,33 @@
-# CBG Feasibility Desk
+# Canopy Desk
 
-District-first internal tool for investors and BD / sales strategy.
+Layer-1 site selection for CBG and pellets/briquettes. Districts are scored with **C–A–P–S**:
 
-**Job to be done:** given a district, decide plant feasibility across four pillars:
+1. **C — Cultivation** (crop / NDVI / soil signals)
+2. **A — Available residue** (net surplus after competitor use)
+3. **P — Competition** (CBG + pellet/briquette density, closed plants)
+4. **S — Transport** (pipeline tier, mills, haul anchors)
 
-1. **Demand** — current & 5Y CBG offtake, CNG/PNG base  
-2. **Biomass** — net / crop surplus vs feedstock already used  
-3. **Pipeline** — nearest NG pipeline, distance, capacity  
-4. **Competition** — registered plants, status mix, capacity  
+Bands are **High / Med / Low** (no Invest language).
 
-## Pages
+## Maps
 
-- **District feasibility** — search / map → Invest·Watch·Pass dossier  
-- **Scan opportunities** — ranked shortlist that opens a district dossier  
-- **Thresholds** — Control-sheet style knobs  
+MapLibre GL + OpenFreeMap basemaps (no Leaflet). Catchment heat/bubbles follow the Canopy (SBF / BIP) surplus ramp. Optional **ISRO Bhuvan** LULC WMS overlay.
 
-## Local
+## Live APIs
+
+- `GET /api/agro?action=bundle&lat=&lon=` — Agromonitoring weather, soil, NDVI (`AGROMONITORING_API_KEY`)
+- `GET /api/bhuvan?action=catalog|tile-template|probe` — Bhuvan WMS helpers
+
+## Scripts
 
 ```bash
-npm install
-npm run data
-npm run dev
+npm run data      # rebuild public/data/dataset.json from Excel
+npm run dev       # Vite + local /api middleware
+npm run build
+npm run build:gh  # GitHub Pages base path
 ```
 
-Source workbook: `data/CBG Analysis with Summary 3Y. incl.xlsx`
+## Data
+
+- `data/CBG Analysis with Summary 3Y. incl.xlsx`
+- `data/Location Analysis - PAN India (Investor v5).xlsx`

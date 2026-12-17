@@ -1,7 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { Download, MapPinned, Printer } from "lucide-react";
 import { IndiaMap } from "../components/IndiaMap";
 import { DistrictCharts } from "../components/DistrictCharts";
+import {
+  Button,
+  CapsBadge,
+  Card,
+  CardBody,
+  CardHeader,
+  Field,
+  Input,
+  LevelPill,
+  Select,
+  Stat,
+} from "../components/ui";
 import { useData } from "../lib/DataContext";
 import {
   assessDistrict,
@@ -11,16 +24,18 @@ import {
   type Pillar,
 } from "../lib/feasibility";
 import { buildGasCatchment } from "../lib/gasCatchment";
+import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
 import { matchesState, type District } from "../lib/types";
+import { cn } from "../lib/utils";
 
 export function DistrictPage() {
-  const { data, params, loading, error } = useData();
+  const { data, params, mode, loading, error } = useData();
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
-
   const [query, setQuery] = useState("");
-  const [stateFilter, setStateFilter] = useState<string>("");
-  const [activePillar, setActivePillar] = useState<Pillar["id"]>("demand");
+  const [stateFilter, setStateFilter] = useState("");
+  const [activePillar, setActivePillar] = useState<string>("cultivation");
+  const [agro, setAgro] = useState<AgroBundle | null>(null);
+  const [agroLoading, setAgroLoading] = useState(false);
 
   const states = useMemo(() => {
     if (!data) return [];
@@ -38,8 +53,8 @@ export function DistrictPage() {
         ) || null
       );
     }
-    return rankDistricts(data.districts, params, data.plants)[0]?.d || data.districts[0] || null;
-  }, [data, params, searchParams]);
+    return rankDistricts(data.districts, params, data.plants, mode)[0]?.d || data.districts[0] || null;
+  }, [data, params, searchParams, mode]);
 
   useEffect(() => {
     if (!data || searchParams.get("district") || !selected) return;
@@ -60,24 +75,51 @@ export function DistrictPage() {
     return rankDistricts(
       data.districts.filter((d) => matchesState(d.state, selected.state) && d.district !== selected.district),
       params,
-      data.plants
+      data.plants,
+      mode
     ).slice(0, 12);
-  }, [data, selected, params]);
+  }, [data, selected, params, mode]);
 
   const catchment = useMemo(() => {
     if (!data || !selected) return null;
-    return buildGasCatchment(
-      selected,
-      data.gas,
-      nearby.map((n) => n.d),
-      params.nearbyGaLimit ?? 8
-    );
+    return buildGasCatchment(selected, data.gas, nearby.map((n) => n.d), params.nearbyGaLimit ?? 8);
   }, [data, selected, nearby, params.nearbyGaLimit]);
+
+  useEffect(() => {
+    if (!selected?.lat || !selected?.lon) {
+      setAgro(null);
+      return;
+    }
+    let cancelled = false;
+    setAgroLoading(true);
+    fetchAgroBundle(selected.lat, selected.lon)
+      .then((b) => {
+        if (!cancelled) setAgro(b);
+      })
+      .catch(() => {
+        if (!cancelled) setAgro(null);
+      })
+      .finally(() => {
+        if (!cancelled) setAgroLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected?.lat, selected?.lon, selected?.district]);
+
+  const live = useMemo(
+    () => ({
+      ndviMean: latestNdvi(agro),
+      soilMoisture: agro?.soil?.moisture ?? null,
+      tempC: agro?.weather?.tempC ?? null,
+    }),
+    [agro]
+  );
 
   const feasibility = useMemo(() => {
     if (!data || !selected) return null;
-    return assessDistrict(selected, params, data.plants, catchment);
-  }, [data, selected, params, catchment]);
+    return assessDistrict(selected, params, data.plants, catchment, mode, live);
+  }, [data, selected, params, catchment, mode, live]);
 
   const localPlants = useMemo(() => {
     if (!data || !selected) return [];
@@ -102,87 +144,83 @@ export function DistrictPage() {
   const stateMetric = useMemo(() => {
     if (!data) return {};
     const m: Record<string, number> = {};
-    for (const row of rankDistricts(data.districts, params, data.plants)) {
+    for (const row of rankDistricts(data.districts, params, data.plants, mode)) {
       if (!row.d.state) continue;
       m[row.d.state] = Math.max(m[row.d.state] || 0, row.feasibility.score);
     }
     return m;
-  }, [data, params]);
+  }, [data, params, mode]);
 
-  const active = feasibility?.pillars.find((p) => p.id === activePillar);
-  const gaRows = catchment ? [...catchment.home, ...catchment.nearby] : [];
+  useEffect(() => {
+    if (!feasibility) return;
+    if (!feasibility.pillars.some((p) => p.id === activePillar)) {
+      setActivePillar(feasibility.pillars[0]?.id || "cultivation");
+    }
+  }, [feasibility, activePillar]);
 
-  if (loading) return <div className="loading">Loading district intelligence…</div>;
+  if (loading) return <div className="py-16 text-center text-muted">Loading district intelligence…</div>;
   if (error || !data || !selected || !feasibility || !catchment) {
-    return <div className="error">{error || "No data"}</div>;
+    return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
   }
 
-  return (
-    <div className="page">
-      <div className="dossier-layout">
-        <aside className="side">
-          <div className="panel">
-            <div className="panel-head"><h2>Find a district</h2></div>
-            <div className="panel-body">
-              <div className="field">
-                <label>State</label>
-                <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
-                  <option value="">All states</option>
-                  {states.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label>Search district</label>
-                <input
-                  value={query}
-                  placeholder="e.g. Gandhinagar, Ludhiana, Nashik"
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </div>
-              {searchHits.length > 0 && (
-                <div className="search-results">
-                  {searchHits.map((d) => (
-                    <button
-                      key={`${d.state}-${d.district}`}
-                      type="button"
-                      className={selected.district === d.district && selected.state === d.state ? "active" : ""}
-                      onClick={() => selectDistrict(d)}
-                    >
-                      <div className="name">{d.district}</div>
-                      <div className="meta">{d.state} · demand {fmt(d.currentDemandTpd, 1)} TPD</div>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {!query && stateFilter && (
-                <div className="search-results" style={{ marginTop: "0.75rem" }}>
-                  {data.districts
-                    .filter((d) => matchesState(d.state, stateFilter))
-                    .sort((a, b) => b.currentDemandTpd - a.currentDemandTpd)
-                    .slice(0, 10)
-                    .map((d) => (
-                      <button
-                        key={`${d.state}-${d.district}`}
-                        type="button"
-                        className={selected.district === d.district ? "active" : ""}
-                        onClick={() => selectDistrict(d)}
-                      >
-                        <div className="name">{d.district}</div>
-                        <div className="meta">Demand {fmt(d.currentDemandTpd, 1)} · Surplus {fmt(d.netSurplusKtpa, 0)}</div>
-                      </button>
-                    ))}
-                </div>
-              )}
-            </div>
-          </div>
+  const active = feasibility.pillars.find((p) => p.id === activePillar) as Pillar | undefined;
+  const gaRows = [...catchment.home, ...catchment.nearby];
 
-          <div className="panel">
-            <div className="panel-head">
-              <h2>India</h2>
-              <span className="muted">click state</span>
+  return (
+    <div className="grid gap-4 xl:grid-cols-[320px_1fr]">
+      <aside className="no-print space-y-4">
+        <Card>
+          <CardHeader title="Find a district" />
+          <CardBody className="space-y-3">
+            <Field label="State">
+              <Select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
+                <option value="">All states</option>
+                {states.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Search">
+              <Input
+                value={query}
+                placeholder="e.g. Nashik, Ludhiana"
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </Field>
+            <div className="max-h-56 space-y-1 overflow-auto">
+              {(searchHits.length
+                ? searchHits
+                : stateFilter
+                  ? data.districts
+                      .filter((d) => matchesState(d.state, stateFilter))
+                      .sort((a, b) => b.currentDemandTpd - a.currentDemandTpd)
+                      .slice(0, 10)
+                  : []
+              ).map((d) => (
+                <button
+                  key={`${d.state}-${d.district}`}
+                  type="button"
+                  className={cn(
+                    "w-full rounded-lg px-3 py-2 text-left hover:bg-canvas",
+                    selected.district === d.district && selected.state === d.state && "bg-canvas"
+                  )}
+                  onClick={() => selectDistrict(d)}
+                >
+                  <div className="text-sm font-medium">{d.district}</div>
+                  <div className="text-[11px] text-muted">
+                    {d.state} · {fmt(d.currentDemandTpd, 1)} TPD
+                  </div>
+                </button>
+              ))}
             </div>
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader title="India map" subtitle="Click a state" />
+          <CardBody>
             <IndiaMap
               selectedState={selected.state}
               metricByState={stateMetric}
@@ -192,209 +230,205 @@ export function DistrictPage() {
                 const top = rankDistricts(
                   data.districts.filter((d) => matchesState(d.state, s)),
                   params,
-                  data.plants
+                  data.plants,
+                  mode
                 )[0]?.d;
                 if (top) selectDistrict(top);
               }}
             />
-          </div>
+          </CardBody>
+        </Card>
+      </aside>
 
-          <div className="panel">
-            <div className="panel-head"><h2>Offtake catchment</h2></div>
-            <div className="panel-body">
-              <div className="metrics">
-                <div className="kv"><div className="k">Addressable now</div><div className="v">{fmt(catchment.addressableNow, 1)} TPD</div></div>
-                <div className="kv"><div className="k">Addressable 5Y</div><div className="v">{fmt(catchment.addressable5y, 1)} TPD</div></div>
-                <div className="kv"><div className="k">Home GAs</div><div className="v">{catchment.home.length}</div></div>
-                <div className="kv"><div className="k">Nearby GAs</div><div className="v">{catchment.nearby.length}</div></div>
-              </div>
-            </div>
-          </div>
-        </aside>
-
-        <section className="main">
-          <div className="kpi-row">
-            <div className="kpi-card tone-teal">
-              <div className="kpi-label">Addressable now</div>
-              <div className="kpi-value">{fmt(catchment.addressableNow, 1)}<span>TPD</span></div>
-            </div>
-            <div className="kpi-card tone-blue">
-              <div className="kpi-label">Addressable 5Y</div>
-              <div className="kpi-value">{fmt(catchment.addressable5y, 1)}<span>TPD</span></div>
-            </div>
-            <div className="kpi-card tone-amber">
-              <div className="kpi-label">Biomass surplus</div>
-              <div className="kpi-value">{fmt(selected.netSurplusKtpa, 0)}<span>KTPA</span></div>
-            </div>
-            <div className="kpi-card tone-rose">
-              <div className="kpi-label">Feasibility</div>
-              <div className="kpi-value">{feasibility.score}<span>{feasibility.verdict}</span></div>
-            </div>
-          </div>
-
-          <div className={`panel verdict ${feasibility.verdict}`}>
-            <div className="verdict-badge">{feasibility.verdict}</div>
-            <div>
-              <h1>{selected.district}</h1>
-              <p className="meta-line">{selected.state} · {feasibility.summary}</p>
-              <div className="btn-row" style={{ marginTop: "0.55rem" }}>
-                {selected.govSupport ? <span className="btn" style={{ cursor: "default" }}>{selected.govSupport}</span> : null}
-                <span className="btn" style={{ cursor: "default" }}>
-                  {fmt(catchment.addressableNow, 1)} → {fmt(catchment.addressable5y, 1)} TPD
+      <section className="space-y-4 dossier-print">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <CapsBadge band={feasibility.band} score={feasibility.score} />
+              {selected.gobardhanEligible != null && (
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-xs font-medium",
+                    selected.gobardhanEligible ? "bg-invest-bg text-invest" : "bg-pass-bg text-pass"
+                  )}
+                >
+                  GOBARdhan 2026 · {selected.gobardhanEligible ? "Eligible (<50% MSW)" : "MSW guardrail"}
                 </span>
-              </div>
-            </div>
-            <div className="score-ring" title="Feasibility score">{feasibility.score}</div>
-          </div>
-
-          <div className="pillars">
-            {feasibility.pillars.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={`pillar ${activePillar === p.id ? "active" : ""}`}
-                onClick={() => setActivePillar(p.id)}
-              >
-                <div className="eyebrow">
-                  <span>{p.label}</span>
-                  <span className={`level ${p.level}`}>{p.level}</span>
-                </div>
-                <h3>{p.headline}</h3>
-              </button>
-            ))}
-          </div>
-
-          <DistrictCharts district={selected} catchment={catchment} plants={localPlants} />
-
-          <div className="panel">
-            <div className="panel-head">
-              <h2>{active?.label}</h2>
-            </div>
-            <div className="panel-body">
-              {active && (
-                <>
-                  <div className="metrics">
-                    {active.metrics.map((m) => (
-                      <div className="kv" key={m.label}>
-                        <div className="k">{m.label}</div>
-                        <div className="v">{m.value}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {activePillar === "demand" && (
-                    <div style={{ marginTop: "0.85rem" }}>
-                      <div className="table-wrap">
-                        <table className="data">
-                          <thead>
-                            <tr>
-                              <th>Role</th>
-                              <th>GA</th>
-                              <th>Area</th>
-                              <th>Now</th>
-                              <th>5Y</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {gaRows.map((l) => (
-                              <tr key={`${l.role}-${l.ga.gaId}-${l.ga.area}`} style={{ cursor: "default" }}>
-                                <td>{l.role}</td>
-                                <td>{l.ga.gaId}</td>
-                                <td>{l.ga.area}</td>
-                                <td>{fmt(l.ga.currentDemandTpd, 1)}</td>
-                                <td>{fmt(l.ga.futureDemandTpd, 1)}</td>
-                              </tr>
-                            ))}
-                            {gaRows.length === 0 && (
-                              <tr style={{ cursor: "default" }}>
-                                <td colSpan={5}>No GA match — using district demand only.</td>
-                              </tr>
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  )}
-
-                  {activePillar === "competition" && (
-                    <div style={{ marginTop: "0.85rem" }}>
-                      {localPlants.length === 0 ? (
-                        <p className="muted">{selected.plantCount} plant(s) at district aggregate.</p>
-                      ) : (
-                        <div className="plant-list">
-                          {localPlants.map((p) => (
-                            <div className="plant-card" key={p.projectId || p.plantName || Math.random()}>
-                              <h4>
-                                {p.detailUrl ? (
-                                  <a href={p.detailUrl} target="_blank" rel="noreferrer">{p.plantName}</a>
-                                ) : (
-                                  p.plantName
-                                )}
-                              </h4>
-                              <p>
-                                {p.status} · {fmt(p.capacityTpd, 1)} TPD
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      {selected.plants.length > 0 && localPlants.length === 0 && (
-                        <div className="plant-list" style={{ marginTop: "0.65rem" }}>
-                          {selected.plants.map((name) => (
-                            <div className="plant-card" key={name}><h4>{name}</h4></div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {activePillar === "pipeline" && selected.pipelineName && (
-                    <p className="muted" style={{ marginTop: "0.85rem" }}>
-                      {selected.pipelineName}
-                      {selected.pipelineDistanceKm != null ? ` · ${fmt(selected.pipelineDistanceKm, 0)} km` : ""}
-                    </p>
-                  )}
-                </>
+              )}
+              {selected.bhuvanBadge && selected.bhuvanBadge !== "unknown" && (
+                <span className="rounded-full border border-line px-2.5 py-1 text-xs text-muted">
+                  Bhuvan/DES · {selected.bhuvanBadge}
+                </span>
               )}
             </div>
+            <h1 className="text-3xl font-semibold text-navy">{selected.district}</h1>
+            <p className="mt-1 text-sm text-muted">
+              {selected.state} · {feasibility.summary}
+            </p>
           </div>
+          <div className="no-print flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => window.print()}>
+              <Printer className="h-4 w-4" /> PDF memo
+            </Button>
+            <Link
+              to={`/catchment?state=${encodeURIComponent(selected.state || "")}&district=${encodeURIComponent(selected.district || "")}`}
+            >
+              <Button variant="primary">
+                <MapPinned className="h-4 w-4" /> Catchment
+              </Button>
+            </Link>
+          </div>
+        </div>
 
-          <div className="panel">
-            <div className="panel-head">
-              <h2>Nearby districts in {selected.state}</h2>
-              <button className="btn" type="button" onClick={() => navigate("/scan")}>Full scan</button>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat label="C–A–P–S score" value={feasibility.score} />
+          <Stat label="Agro surplus" value={`${fmt(selected.agroSurplusKtpa || selected.netSurplusKtpa, 0)} KTPA`} />
+          <Stat
+            label="Competition"
+            value={`${selected.plantCount} CBG · ${selected.pelletUnitCount || 0} pellet`}
+          />
+          <Stat
+            label="Pipeline"
+            value={selected.pipelineDistanceKm != null ? `${fmt(selected.pipelineDistanceKm, 0)} km` : "—"}
+          />
+        </div>
+
+        <Card>
+          <CardHeader
+            title="Live cultivation signals"
+            subtitle={
+              agroLoading
+                ? "Loading Agromonitoring…"
+                : agro?.sample
+                  ? "Sample signals (API key unbound on this host)"
+                  : agro?.ok
+                    ? "Agromonitoring NDVI · soil · weather"
+                    : "Workbook-only — live feed unavailable"
+            }
+          />
+          <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <div className="text-xs text-muted">NDVI mean</div>
+              <div className="tabular text-lg font-semibold">{fmt(live.ndviMean, 2)}</div>
             </div>
-            <div className="table-wrap">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th>District</th>
-                    <th>Score</th>
-                    <th>Verdict</th>
-                    <th>Demand</th>
-                    <th>Surplus</th>
-                    <th>Pipe km</th>
-                    <th>Plants</th>
+            <div>
+              <div className="text-xs text-muted">Soil moisture</div>
+              <div className="tabular text-lg font-semibold">{fmt(live.soilMoisture, 3)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted">Temp</div>
+              <div className="tabular text-lg font-semibold">
+                {live.tempC != null ? `${fmt(live.tempC, 1)} °C` : "—"}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-muted">Weather</div>
+              <div className="text-sm font-semibold">{agro?.weather?.description || "—"}</div>
+            </div>
+          </CardBody>
+        </Card>
+
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {feasibility.pillars.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={cn(
+                "rounded-xl border border-line bg-card p-4 text-left transition hover:border-navy-2",
+                activePillar === p.id && "border-navy-2 ring-1 ring-navy-2/30"
+              )}
+              onClick={() => setActivePillar(p.id)}
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-medium uppercase tracking-wide text-muted">{p.label}</span>
+                <LevelPill level={p.level} />
+              </div>
+              <div className="text-sm font-semibold text-navy">{p.headline}</div>
+              <div className="mt-1 text-xs text-muted">{p.detail}</div>
+            </button>
+          ))}
+        </div>
+
+        {active && (
+          <Card>
+            <CardHeader title={active.label} subtitle={active.headline} />
+            <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {active.metrics.map((m) => (
+                <div key={m.label}>
+                  <div className="text-xs text-muted">{m.label}</div>
+                  <div className="tabular text-sm font-semibold">{m.value}</div>
+                </div>
+              ))}
+            </CardBody>
+          </Card>
+        )}
+
+        <DistrictCharts district={selected} catchment={catchment} plants={localPlants} />
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader title="Local plants" subtitle={`${localPlants.length} in district`} />
+            <div className="max-h-64 overflow-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-white text-xs text-muted">
+                  <tr className="border-b border-line">
+                    <th className="px-3 py-2">Plant</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">TPD</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {nearby.map(({ d, feasibility: f }) => (
-                    <tr key={d.district!} onClick={() => selectDistrict(d)}>
-                      <td>{d.district}</td>
-                      <td>{f.score}</td>
-                      <td>{f.verdict}</td>
-                      <td>{fmt(d.currentDemandTpd, 1)}</td>
-                      <td>{fmt(d.netSurplusKtpa, 0)}</td>
-                      <td>{fmt(d.pipelineDistanceKm, 0)}</td>
-                      <td>{d.plantCount}</td>
+                  {localPlants.slice(0, 40).map((p) => (
+                    <tr key={`${p.projectId}-${p.plantName}`} className="border-b border-line/70">
+                      <td className="px-3 py-2">{p.plantName}</td>
+                      <td className="px-3 py-2 text-xs text-muted">{p.status}</td>
+                      <td className="px-3 py-2 tabular">{fmt(p.capacityTpd, 1)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="Offtake GAs" subtitle="Home + nearby" />
+            <div className="max-h-64 overflow-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-white text-xs text-muted">
+                  <tr className="border-b border-line">
+                    <th className="px-3 py-2">Role</th>
+                    <th className="px-3 py-2">GA</th>
+                    <th className="px-3 py-2">Demand</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {gaRows.slice(0, 40).map((row) => (
+                    <tr key={`${row.role}-${row.ga.gaId}`} className="border-b border-line/70">
+                      <td className="px-3 py-2 text-xs uppercase text-muted">{row.role}</td>
+                      <td className="px-3 py-2">
+                        <Link className="text-navy-2 hover:underline" to={`/gas?ga=${encodeURIComponent(String(row.ga.gaId || ""))}`}>
+                          {row.ga.area}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2 tabular">{fmt(row.ga.currentDemandTpd, 1)} TPD</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+
+        <div className="print-only rounded-xl border border-line p-4">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <Download className="h-4 w-4" /> Canopy Desk C–A–P–S Memo
           </div>
-        </section>
-      </div>
+          <p className="mt-2 text-sm text-muted">
+            {selected.district}, {selected.state} · {feasibility.band.toUpperCase()} ({feasibility.score}) · Mode{" "}
+            {mode.toUpperCase()}
+          </p>
+        </div>
+      </section>
     </div>
   );
 }

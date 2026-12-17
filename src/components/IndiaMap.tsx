@@ -1,82 +1,208 @@
-import { useEffect, useMemo, useState } from "react";
-import { MapContainer, TileLayer, GeoJSON, useMap } from "react-leaflet";
-import type { FeatureCollection, Feature, Geometry } from "geojson";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
-import { matchesState } from "../lib/types";
+import { useEffect, useRef } from "react";
+import type { Feature, FeatureCollection, GeoJsonProperties } from "geojson";
+import {
+  Map as MaplibreMap,
+  NavigationControl,
+  setWorkerUrl,
+  type GeoJSONSource,
+  type MapLayerMouseEvent,
+} from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { normalizeStateName } from "../lib/types";
+
+setWorkerUrl(maplibreWorkerUrl);
 
 type Props = {
-  selectedState: string | null;
-  onSelectState: (state: string | null) => void;
+  selectedState?: string | null;
   metricByState?: Record<string, number>;
+  onSelectState?: (state: string | null) => void;
   height?: number;
 };
 
-function FlyTo({ feature }: { feature: Feature<Geometry> | null }) {
-  const map = useMap();
-  useEffect(() => {
-    if (!feature) {
-      map.setView([22.5, 82], 4.6);
-      return;
-    }
-    const layer = L.geoJSON(feature);
-    const b = layer.getBounds();
-    if (b.isValid()) map.fitBounds(b.pad(0.1));
-  }, [feature, map]);
-  return null;
+function stateName(props: GeoJsonProperties | null | undefined): string {
+  return String(props?.st_nm || props?.NAME_1 || props?.name || "");
 }
 
-export function IndiaMap({ selectedState, onSelectState, metricByState = {}, height = 280 }: Props) {
-  const [geo, setGeo] = useState<FeatureCollection | null>(null);
+function metricFor(name: string, metricByState: Record<string, number>): number {
+  if (metricByState[name] != null) return metricByState[name];
+  const key = Object.keys(metricByState).find(
+    (k) => normalizeStateName(k) === normalizeStateName(name)
+  );
+  return key ? metricByState[key] : 0;
+}
+
+function withScores(
+  geo: FeatureCollection,
+  metricByState: Record<string, number>,
+  selectedState?: string | null
+): FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: (geo.features || []).map((f: Feature, i: number) => {
+      const name = stateName(f.properties);
+      const score = metricFor(name, metricByState);
+      const selected =
+        !!selectedState && normalizeStateName(selectedState) === normalizeStateName(name);
+      return {
+        ...f,
+        id: f.id ?? i,
+        properties: {
+          ...(f.properties || {}),
+          st_nm: name,
+          score,
+          selected: selected ? 1 : 0,
+        },
+      };
+    }),
+  };
+}
+
+export function IndiaMap({
+  selectedState,
+  metricByState = {},
+  onSelectState,
+  height = 320,
+}: Props) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<MaplibreMap | null>(null);
+  const geoRef = useRef<FeatureCollection | null>(null);
+  const onSelectRef = useRef(onSelectState);
+  onSelectRef.current = onSelectState;
 
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}data/india-states.geojson`)
-      .then((r) => r.json())
-      .then(setGeo)
-      .catch(console.error);
+    if (!ref.current || mapRef.current) return;
+    const map = new MaplibreMap({
+      container: ref.current,
+      style: "https://tiles.openfreemap.org/styles/positron",
+      center: [82, 22.5],
+      zoom: 3.6,
+      attributionControl: false,
+    });
+    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    mapRef.current = map;
+
+    let cancelled = false;
+    (async () => {
+      const res = await fetch(`${import.meta.env.BASE_URL}data/india-states.geojson`);
+      const geo = (await res.json()) as FeatureCollection;
+      if (cancelled || !mapRef.current) return;
+      geoRef.current = geo;
+
+      const paint = () => {
+        const scored = withScores(geo, metricByState, selectedState);
+        const values = Object.values(metricByState);
+        const max = values.length ? Math.max(...values, 1) : 100;
+        if (!map.getSource("states")) {
+          map.addSource("states", { type: "geojson", data: scored });
+          map.addLayer({
+            id: "states-fill",
+            type: "fill",
+            source: "states",
+            paint: {
+              "fill-color": [
+                "interpolate",
+                ["linear"],
+                ["get", "score"],
+                0,
+                "#e2e8f0",
+                max * 0.4,
+                "#86efac",
+                max * 0.7,
+                "#16a34a",
+                max,
+                "#14532d",
+              ],
+              "fill-opacity": 0.82,
+            },
+          });
+          map.addLayer({
+            id: "states-line",
+            type: "line",
+            source: "states",
+            paint: {
+              "line-color": [
+                "case",
+                ["==", ["get", "selected"], 1],
+                "#0ea5e9",
+                "#64748b",
+              ],
+              "line-width": ["case", ["==", ["get", "selected"], 1], 2.2, 0.6],
+            },
+          });
+          map.on("click", "states-fill", (e: MapLayerMouseEvent) => {
+            const f = e.features?.[0];
+            if (!f) return;
+            onSelectRef.current?.(stateName(f.properties));
+          });
+          map.on("mouseenter", "states-fill", () => {
+            map.getCanvas().style.cursor = "pointer";
+          });
+          map.on("mouseleave", "states-fill", () => {
+            map.getCanvas().style.cursor = "";
+          });
+        } else {
+          (map.getSource("states") as GeoJSONSource).setData(scored);
+          map.setPaintProperty("states-fill", "fill-color", [
+            "interpolate",
+            ["linear"],
+            ["get", "score"],
+            0,
+            "#e2e8f0",
+            max * 0.4,
+            "#86efac",
+            max * 0.7,
+            "#16a34a",
+            max,
+            "#14532d",
+          ]);
+        }
+      };
+
+      if (map.isStyleLoaded()) paint();
+      else map.once("load", paint);
+    })();
+
+    return () => {
+      cancelled = true;
+      map.remove();
+      mapRef.current = null;
+    };
+    // mount once
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const max = useMemo(() => Math.max(1, ...Object.values(metricByState), 1), [metricByState]);
-  const selectedFeature = useMemo(() => {
-    if (!geo || !selectedState) return null;
-    return geo.features.find((f) => matchesState(String(f.properties?.NAME_1 || ""), selectedState)) || null;
-  }, [geo, selectedState]);
-
-  const style = (feature?: Feature) => {
-    const name = String(feature?.properties?.NAME_1 || "");
-    const key = Object.keys(metricByState).find((k) => matchesState(k, name));
-    const v = key ? metricByState[key] : 0;
-    const t = v / max;
-    const selected = selectedState && matchesState(selectedState, name);
-    return {
-      fillColor: selected ? "#0d9488" : `rgba(59, 130, 246, ${0.12 + t * 0.55})`,
-      weight: selected ? 2 : 1,
-      color: selected ? "#0f766e" : "rgba(100, 116, 139, 0.45)",
-      fillOpacity: 0.92,
-    };
-  };
+  useEffect(() => {
+    const map = mapRef.current;
+    const geo = geoRef.current;
+    if (!map?.getSource("states") || !geo) return;
+    const scored = withScores(geo, metricByState, selectedState);
+    const values = Object.values(metricByState);
+    const max = values.length ? Math.max(...values, 1) : 100;
+    (map.getSource("states") as GeoJSONSource).setData(scored);
+    try {
+      map.setPaintProperty("states-fill", "fill-color", [
+        "interpolate",
+        ["linear"],
+        ["get", "score"],
+        0,
+        "#e2e8f0",
+        max * 0.4,
+        "#86efac",
+        max * 0.7,
+        "#16a34a",
+        max,
+        "#14532d",
+      ]);
+    } catch {
+      /* style may still be loading */
+    }
+  }, [metricByState, selectedState]);
 
   return (
-    <div className="map-wrap" style={{ height }}>
-      <MapContainer center={[22.5, 82]} zoom={4.6} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
-        <TileLayer
-          attribution='&copy; OSM'
-          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-        />
-        <FlyTo feature={selectedFeature} />
-        {geo && (
-          <GeoJSON
-            key={selectedState || "all"}
-            data={geo}
-            style={style as L.StyleFunction}
-            onEachFeature={(feature, layer) => {
-              const name = String(feature.properties?.NAME_1 || "");
-              layer.bindTooltip(name);
-              layer.on({ click: () => onSelectState(name) });
-            }}
-          />
-        )}
-      </MapContainer>
-    </div>
+    <div
+      ref={ref}
+      className="w-full overflow-hidden rounded-xl border border-line"
+      style={{ height }}
+    />
   );
 }

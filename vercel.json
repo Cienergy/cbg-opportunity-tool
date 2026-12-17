@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/api/agro", "destination": "/api/agro" },
+    { "source": "/api/bhuvan", "destination": "/api/bhuvan" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

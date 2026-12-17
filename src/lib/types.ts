@@ -1,3 +1,19 @@
+export type BusinessMode = "cbg" | "pellet";
+
+export type PillarWeightsCbg = {
+  demand: number;
+  biomass: number;
+  pipeline: number;
+  competition: number;
+};
+
+export type PillarWeightsPellet = {
+  offtake: number;
+  surplus: number;
+  competition: number;
+  logistics: number;
+};
+
 export type ControlParams = {
   netCbgDemandTpd: number;
   netBiomassSurplusKtpa: number;
@@ -7,8 +23,14 @@ export type ControlParams = {
   strawBlendPct: number;
   industrialBlendPct: number;
   energyCropBlendPct: number;
-  /** How many peer-district GAs to include in addressable offtake (policy: supply to nearby GAs). */
   nearbyGaLimit: number;
+  pipelineDirectKm: number;
+  pipelineCascadeKm: number;
+  competitorDefaultTpd: number;
+  sawdustCollectionPct: number;
+  pillarWeightsCbg: PillarWeightsCbg;
+  pillarWeightsPellet: PillarWeightsPellet;
+  cbgStatuses: string[];
 };
 
 export type District = {
@@ -46,6 +68,25 @@ export type District = {
   flagLargeCity: boolean | null;
   flagEstDemand5y: boolean | null;
   govSupport: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  talukaCount?: number;
+  agroSurplusKtpa?: number;
+  sawdustKtpa?: number;
+  bagasseKtpa?: number;
+  sugarMillCount?: number;
+  sawmillCount?: number;
+  pelletUnitCount?: number;
+  pelletCapacityTpd?: number;
+  closedPlantCount?: number;
+  locationCbgCount?: number;
+  mswKtpa?: number;
+  mswShare?: number;
+  gobardhanEligible?: boolean;
+  hasLocationCoverage?: boolean;
+  bhuvanBadge?: "ok" | "warn" | "fail" | "unknown" | null;
+  bhuvanPct?: number | null;
+  desPct?: number | null;
 };
 
 export type GA = {
@@ -93,6 +134,10 @@ export type Plant = {
   address: string | null;
   detailUrl: string | null;
   qaFlag: string | null;
+  kind?: string;
+  source?: string;
+  lat?: number | null;
+  lon?: number | null;
 };
 
 export type Pipeline = {
@@ -112,9 +157,107 @@ export type Pipeline = {
   districts: string | null;
 };
 
+export type Taluka = {
+  state: string | null;
+  district: string | null;
+  taluka: string | null;
+  totalSurplusT: number;
+  totalSurplusKtpa: number;
+  cropProductionT: number;
+  sawdustT: number;
+  lat: number | null;
+  lon: number | null;
+  napierT: number;
+  mswT: number;
+  riceT: number;
+  wheatT: number;
+  maizeT: number;
+  sugarcaneT: number;
+  cottonT: number;
+  soybeanT: number;
+};
+
+export type SugarMill = {
+  sr: number | null;
+  factory: string | null;
+  shortName: string | null;
+  factoryCode: string | null;
+  district: string | null;
+  taluka: string | null;
+  ratedTcd: number | null;
+  status: string | null;
+  include: boolean;
+  caneCrushedT: number | null;
+  bagasseSurplusT: number | null;
+  pressMudT: number | null;
+  caneTrashSurplusT: number | null;
+  state: string | null;
+  kind: "sugar-mill";
+};
+
+export type Sawmill = {
+  sr: number | null;
+  circle: string | null;
+  division: string | null;
+  district: string | null;
+  taluka: string | null;
+  name: string | null;
+  sawUnits: number | null;
+  woodProcessedT: number | null;
+  sawdustGeneratedT: number | null;
+  recoverableSawdustT: number | null;
+  state: string | null;
+  kind: "sawmill";
+};
+
+export type PelletUnit = {
+  district: string | null;
+  taluka: string | null;
+  company: string | null;
+  products: string | null;
+  role: string | null;
+  place: string | null;
+  address: string | null;
+  lat: number | null;
+  lon: number | null;
+  publishedCapacity: string | null;
+  state: string | null;
+  capacityTpd: number;
+  include: boolean;
+  kind: "pellet";
+  status: string;
+};
+
+export type ClosedPlant = {
+  district: string | null;
+  taluka: string | null;
+  name: string | null;
+  status: string | null;
+  products: string | null;
+  place: string | null;
+  address: string | null;
+  lat: number | null;
+  lon: number | null;
+  state: string | null;
+  kind: "closed-pellet";
+};
+
+export type TriangulationRow = {
+  state: string | null;
+  district: string | null;
+  sheetSurplusT: number;
+  bhuvanSurplusT: number;
+  desResidueT: number;
+  pctVsBhuvan: number | null;
+  pctVsDes: number | null;
+  badge: "ok" | "warn" | "fail" | "unknown";
+};
+
 export type Dataset = {
   generatedAt: string;
-  sourceFile: string;
+  product?: string;
+  sourceFiles?: string[];
+  sourceFile?: string;
   controlDefaults: ControlParams;
   assumptions: Record<string, { value: number; note: string | null }>;
   summaryStates: {
@@ -128,12 +271,24 @@ export type Dataset = {
   gas: GA[];
   plants: Plant[];
   pipelines: Pipeline[];
+  talukas?: Taluka[];
+  sugarMills?: SugarMill[];
+  sawmills?: Sawmill[];
+  pelletUnits?: PelletUnit[];
+  closedPlants?: ClosedPlant[];
+  triangulation?: TriangulationRow[];
   meta: {
     districtCount: number;
     gaCount: number;
     plantCount: number;
     pipelineCount: number;
     stateCount: number;
+    talukaCount?: number;
+    sugarMillCount?: number;
+    sawmillCount?: number;
+    pelletUnitCount?: number;
+    closedPlantCount?: number;
+    locationStateCount?: number;
   };
 };
 
@@ -142,15 +297,15 @@ export function normalizeStateName(name: string | null | undefined): string {
   const n = name.trim().toLowerCase();
   const aliases: Record<string, string> = {
     "nct of delhi": "delhi",
-    "delhi": "delhi",
-    "orissa": "odisha",
-    "pondicherry": "puducherry",
+    delhi: "delhi",
+    orissa: "odisha",
+    pondicherry: "puducherry",
     "andaman and nicobar": "andaman & nicobar",
     "andaman and nicobar islands": "andaman & nicobar",
     "dadra and nagar haveli": "dadra & nagar haveli and daman & diu",
     "daman and diu": "dadra & nagar haveli and daman & diu",
     "jammu and kashmir": "jammu & kashmir",
-    "tamilnadu": "tamil nadu",
+    tamilnadu: "tamil nadu",
   };
   return aliases[n] || n;
 }
@@ -159,129 +314,10 @@ export function matchesState(a: string | null | undefined, b: string | null | un
   return normalizeStateName(a) === normalizeStateName(b);
 }
 
-export function fmt(n: number | null | undefined, digits = 1) {
-  if (n == null || Number.isNaN(n)) return "—";
-  return n.toLocaleString("en-IN", { maximumFractionDigits: digits });
-}
-
-export function scoreDistrict(d: District, p: ControlParams) {
-  let score = 0;
-  const reasons: string[] = [];
-
-  if (d.currentDemandTpd >= p.netCbgDemandTpd) {
-    score += 25;
-    reasons.push("Demand ≥ threshold");
-  }
-  if (d.netSurplusKtpa >= p.netBiomassSurplusKtpa) {
-    score += 25;
-    reasons.push("Biomass surplus ≥ threshold");
-  }
-  if (
-    d.pipelineDistanceKm != null &&
-    d.pipelineDistanceKm <= p.nearestPipelineKm
-  ) {
-    score += 20;
-    reasons.push("Pipeline within range");
-  } else if (d.flagNearestPipeline) {
-    score += 10;
-    reasons.push("Pipeline flag");
-  }
-  if (d.futureDemandTpd >= p.netEstDemand5yTpd) {
-    score += 15;
-    reasons.push("5Y demand ≥ threshold");
-  }
-  if (d.plantCount === 0) {
-    score += 10;
-    reasons.push("No existing plants");
-  } else if (d.functionalCompleted === 0 && d.underConstruction > 0) {
-    score += 5;
-    reasons.push("Only under construction");
-  }
-  if (d.govSupport && /high|medium/i.test(d.govSupport)) {
-    score += 5;
-    reasons.push(`Gov support: ${d.govSupport}`);
-  }
-  return { score, reasons };
-}
-
-export function scoreGa(g: GA, p: ControlParams) {
-  let score = 0;
-  const reasons: string[] = [];
-  if (g.currentDemandTpd >= p.netCbgDemandTpd) {
-    score += 25;
-    reasons.push("Demand ≥ threshold");
-  }
-  if (g.netSurplusKtpa >= p.netBiomassSurplusKtpa) {
-    score += 25;
-    reasons.push("Biomass surplus ≥ threshold");
-  }
-  if (g.flagNearestPipeline || (g.pipelineDistanceKm != null && g.pipelineDistanceKm > 0)) {
-    score += 20;
-    reasons.push("Pipeline available");
-  }
-  if (g.futureDemandTpd >= p.netEstDemand5yTpd) {
-    score += 15;
-    reasons.push("5Y demand ≥ threshold");
-  }
-  if (g.plantCount === 0) {
-    score += 10;
-    reasons.push("White space GA");
-  }
-  return { score, reasons };
-}
-
-export type MaParams = ControlParams & {
-  minCapacityTpd: number;
-  statuses: string[];
-  preferLowCompetition: boolean;
-};
-
-export function scoreMaPlant(
-  plant: Plant,
-  district: District | undefined,
-  p: MaParams
-) {
-  if (!plant.status || !p.statuses.includes(plant.status)) {
-    return { score: -1, reasons: ["Status filtered out"] };
-  }
-  const cap = plant.capacityTpd ?? 0;
-  if (cap < p.minCapacityTpd) {
-    return { score: -1, reasons: ["Below min capacity"] };
-  }
-
-  let score = 0;
-  const reasons: string[] = [];
-  if (plant.status === "Functional") {
-    score += 30;
-    reasons.push("Functional");
-  } else if (plant.status === "Completed") {
-    score += 25;
-    reasons.push("Completed");
-  } else if (plant.status === "Under Construction") {
-    score += 15;
-    reasons.push("Under construction");
-  }
-
-  score += Math.min(25, cap);
-  reasons.push(`Capacity ${cap} TPD`);
-
-  if (district) {
-    if (district.currentDemandTpd >= p.netCbgDemandTpd) {
-      score += 15;
-      reasons.push("Strong local demand");
-    }
-    if (district.netSurplusKtpa >= p.netBiomassSurplusKtpa) {
-      score += 15;
-      reasons.push("Strong biomass");
-    }
-    if (district.flagNearestPipeline) {
-      score += 10;
-      reasons.push("Near pipeline");
-    }
-    if (p.preferLowCompetition && district.plantCount <= 2) {
-      score += 10;
-      reasons.push("Low competition");
-    }
-  }
-  return { score, reasons };
-}
+export const DEFAULT_CBG_STATUSES = [
+  "Functional",
+  "Completed",
+  "Under Construction",
+  "Yet to start construction",
+  "Yet to Start",
+];
