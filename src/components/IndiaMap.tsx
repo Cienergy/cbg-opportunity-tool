@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Feature, FeatureCollection, GeoJsonProperties } from "geojson";
 import {
   Map as MaplibreMap,
@@ -9,6 +9,7 @@ import {
 } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { normalizeStateName } from "../lib/types";
+import { MapFallback, canUseWebGL } from "./MapFallback";
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -67,18 +68,26 @@ export function IndiaMap({
   const mapRef = useRef<MaplibreMap | null>(null);
   const geoRef = useRef<FeatureCollection | null>(null);
   const onSelectRef = useRef(onSelectState);
+  const [unsupported, setUnsupported] = useState(() => !canUseWebGL());
   onSelectRef.current = onSelectState;
 
   useEffect(() => {
-    if (!ref.current || mapRef.current) return;
-    const map = new MaplibreMap({
-      container: ref.current,
-      style: "https://tiles.openfreemap.org/styles/positron",
-      center: [82, 22.5],
-      zoom: 3.6,
-      attributionControl: false,
-    });
+    if (unsupported || !ref.current || mapRef.current) return;
+    let map: MaplibreMap;
+    try {
+      map = new MaplibreMap({
+        container: ref.current,
+        style: "https://tiles.openfreemap.org/styles/positron",
+        center: [82, 22.5],
+        zoom: 3.6,
+        attributionControl: false,
+      });
+    } catch {
+      setUnsupported(true);
+      return;
+    }
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    map.on("error", () => setUnsupported(true));
     mapRef.current = map;
 
     let cancelled = false;
@@ -167,9 +176,8 @@ export function IndiaMap({
       map.remove();
       mapRef.current = null;
     };
-    // mount once
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [unsupported]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -197,6 +205,8 @@ export function IndiaMap({
       /* style may still be loading */
     }
   }, [metricByState, selectedState]);
+
+  if (unsupported) return <MapFallback height={height} />;
 
   return (
     <div

@@ -12,8 +12,8 @@ import {
 } from "lucide-react";
 import { useData } from "../lib/DataContext";
 import { CommandPalette } from "./CommandPalette";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { FreshnessBadge } from "./ui";
-import { WorkflowStrip } from "./WorkflowStrip";
 import { cn } from "../lib/utils";
 
 const links = [
@@ -210,8 +210,9 @@ export function Layout() {
               isHome ? "px-0 py-0 md:px-0 md:py-0" : "px-4 py-5 md:px-6 md:py-6"
             )}
           >
-            {!isHome ? <WorkflowStrip /> : null}
-            <Outlet />
+            <ErrorBoundary label="This page hit a problem" resetKey={pathname}>
+              <Outlet />
+            </ErrorBoundary>
           </main>
         </div>
       </div>
