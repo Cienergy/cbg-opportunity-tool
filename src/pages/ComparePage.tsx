@@ -27,17 +27,22 @@ export function ComparePage() {
 
   const maRows = useMemo(() => {
     if (!data) return [];
-    const closed = (data.closedPlants || []).map((p) => ({
-      kind: "closed" as const,
-      name: p.name,
-      district: p.district,
-      state: p.state,
-      status: p.status,
-      capacityTpd: null as number | null,
-      score: 40 + (p.lat ? 10 : 0),
-      reasons: ["Closed / distressed pellet-briquette unit"],
-    }));
-    const plants = data.plants
+    if (mode === "pellet") {
+      return (data.closedPlants || [])
+        .map((p) => ({
+          kind: "closed" as const,
+          name: p.name,
+          district: p.district,
+          state: p.state,
+          status: p.status,
+          capacityTpd: null as number | null,
+          score: 40 + (p.lat ? 10 : 0),
+          reasons: ["Closed / distressed pellet-briquette unit"],
+        }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 150);
+    }
+    return data.plants
       .map((p) => {
         const district = data.districts.find(
           (d) =>
@@ -56,9 +61,10 @@ export function ComparePage() {
           reasons: scored.reasons,
         };
       })
-      .filter((r) => r.score >= 0);
-    return [...plants, ...closed].sort((a, b) => b.score - a.score).slice(0, 150);
-  }, [data, params]);
+      .filter((r) => r.score >= 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 150);
+  }, [data, params, mode]);
 
   if (loading) return <div className="py-16 text-center text-muted">Loading compare desk…</div>;
   if (error || !data) return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
@@ -67,9 +73,13 @@ export function ComparePage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-navy">Compare & M&A Desk</h1>
+          <h1 className="text-2xl font-semibold text-navy">Compare</h1>
           <p className="mt-1 text-sm text-muted">
-            Side-by-side catchments and brownfield / registered plant ranking
+            Side-by-side districts for{" "}
+            <span className="font-medium text-navy">
+              {mode === "pellet" ? "pellets" : "CBG"}
+            </span>
+            , plus brownfield targets for the same mode
           </p>
         </div>
         <div className="flex rounded-lg border border-line bg-white p-0.5 text-xs">
@@ -95,10 +105,10 @@ export function ComparePage() {
           <Card>
             <CardBody className="space-y-3 py-10 text-center">
               <div className="text-sm text-muted">
-                Add 2–3 districts from the Opportunity Scanner (Compare column), then return here.
+                Add 2–3 districts from Find location, then return here.
               </div>
               <Link to="/scan">
-                <Button variant="primary">Open scanner</Button>
+                <Button variant="primary">Find location</Button>
               </Link>
             </CardBody>
           </Card>
@@ -148,7 +158,7 @@ export function ComparePage() {
                     </div>
                     <Link
                       className="text-sm font-medium text-navy-2 hover:underline"
-                      to={`/?state=${encodeURIComponent(d.state || "")}&district=${encodeURIComponent(d.district || "")}`}
+                      to={`/district?state=${encodeURIComponent(d.state || "")}&district=${encodeURIComponent(d.district || "")}`}
                     >
                       Open dossier →
                     </Link>
@@ -161,8 +171,12 @@ export function ComparePage() {
       ) : (
         <Card>
           <CardHeader
-            title="Brownfield / M&A ranking"
-            subtitle="Registered CBG plants + 133 closed pellet/briquette units"
+            title={mode === "pellet" ? "Closed pellet / briquette units" : "Registered CBG plants"}
+            subtitle={
+              mode === "pellet"
+                ? "Brownfield targets for pellets mode"
+                : "Brownfield / M&A ranking for CBG mode"
+            }
           />
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full text-left text-sm">

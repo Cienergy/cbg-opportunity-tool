@@ -35,7 +35,7 @@ export function CommandPalette() {
       .map((d) => ({
         type: "district" as const,
         label: `${d.district}, ${d.state}`,
-        to: `/?state=${encodeURIComponent(d.state || "")}&district=${encodeURIComponent(d.district || "")}`,
+        to: `/district?state=${encodeURIComponent(d.state || "")}&district=${encodeURIComponent(d.district || "")}`,
       }));
     const gas = data.gas
       .filter(

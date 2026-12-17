@@ -38,7 +38,7 @@ export function CatchmentPage() {
   }, [searchParams.get("lat"), searchParams.get("lon"), searchParams.get("district")]);
   const [layers, setLayers] = useState({
     talukas: true,
-    pellets: true,
+    competitors: true,
     closed: true,
     bhuvan: true,
   });
@@ -127,16 +127,19 @@ export function CatchmentPage() {
     const agro = inRadius.talukas.reduce((s, t) => s + (t.totalSurplusT || 0), 0) / 1000;
     const sawdust = inRadius.talukas.reduce((s, t) => s + (t.sawdustT || 0), 0) / 1000;
     const bagasse = inRadius.mills.reduce((s, m) => s + (m.bagasseSurplusT || 0), 0) / 1000;
-    const competitor =
-      inRadius.pellets.reduce((s, p) => s + (p.capacityTpd || 0), 0) * 300 / 1000; // rough t/yr from TPD
+    const isPellet = mode === "pellet";
+    // Pellets: mapped unit capacity. CBG: district plant capacity proxy (plants lack pins).
+    const competitor = isPellet
+      ? (inRadius.pellets.reduce((s, p) => s + (p.capacityTpd || 0), 0) * 300) / 1000
+      : ((selectedDistrict?.capacityTpd || 0) * 300) / 1000;
     return [
       { name: "Agro surplus", value: agro },
       { name: "Sawdust", value: sawdust },
       { name: "Bagasse", value: bagasse },
-      { name: "Competitor use (est.)", value: -competitor },
+      { name: isPellet ? "Pellet use (est.)" : "CBG use (est.)", value: -competitor },
       { name: "Net available", value: agro + sawdust + bagasse - competitor },
     ];
-  }, [inRadius]);
+  }, [inRadius, mode, selectedDistrict]);
 
   useEffect(() => {
     let cancelled = false;
@@ -235,13 +238,28 @@ ${features
     (t) => matchesState(t.state, selectedDistrict.state) && t.district?.toLowerCase() === selectedDistrict.district?.toLowerCase()
   );
 
+  const isPellet = mode === "pellet";
+  const modeLabel = isPellet ? "Pellets" : "CBG";
+  const competitorCount = isPellet
+    ? inRadius.pellets.length
+    : selectedDistrict.plantCount || 0;
+  const showPelletPins = isPellet && layers.competitors;
+  const showClosedPins = isPellet && layers.closed;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-navy">Catchment Explorer</h1>
-          <p className="mt-1 text-sm text-muted">
-            Embedded Canopy view · taluka surplus, anchors, competitors · export for Layer 2
+          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">
+            Step 3 · Map the radius
+          </div>
+          <h1 className="text-2xl font-semibold text-navy">Catchment</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Biomass inside the pin radius for <span className="font-medium text-navy">{modeLabel}</span>
+            {isPellet
+              ? " · amber pins = pellet / briquette units"
+              : " · CBG competition uses district plant counts (plants are not mapped as pins)"}
+            .
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -309,29 +327,33 @@ ${features
               />
               Talukas
             </label>
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={layers.pellets}
-                onChange={(e) => setLayers((l) => ({ ...l, pellets: e.target.checked }))}
-              />
-              Competitors
-            </label>
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={layers.closed}
-                onChange={(e) => setLayers((l) => ({ ...l, closed: e.target.checked }))}
-              />
-              Closed
-            </label>
+            {isPellet && (
+              <>
+                <label className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={layers.competitors}
+                    onChange={(e) => setLayers((l) => ({ ...l, competitors: e.target.checked }))}
+                  />
+                  Pellet units
+                </label>
+                <label className="flex items-center gap-1">
+                  <input
+                    type="checkbox"
+                    checked={layers.closed}
+                    onChange={(e) => setLayers((l) => ({ ...l, closed: e.target.checked }))}
+                  />
+                  Closed
+                </label>
+              </>
+            )}
             <label className="flex items-center gap-1">
               <input
                 type="checkbox"
                 checked={layers.bhuvan}
                 onChange={(e) => setLayers((l) => ({ ...l, bhuvan: e.target.checked }))}
               />
-              Bhuvan LULC
+              Land use
             </label>
           </div>
         </CardBody>
@@ -345,8 +367,8 @@ ${features
                 center={center}
                 radiusKm={radiusKm}
                 talukas={layers.talukas ? inRadius.talukas : []}
-                pellets={layers.pellets ? inRadius.pellets : []}
-                closed={layers.closed ? inRadius.closed : []}
+                pellets={showPelletPins ? inRadius.pellets : []}
+                closed={showClosedPins ? inRadius.closed : []}
                 showBhuvan={layers.bhuvan}
                 bhuvanLayer={bhuvanLulcForState(selectedDistrict.state)}
                 dark={false}
@@ -363,9 +385,10 @@ ${features
             <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-xl border border-line bg-white/90 px-3 py-2 text-xs text-navy shadow-sm backdrop-blur">
               <div className="font-medium">{center.label}</div>
               <div className="text-muted">
-                {radiusKm} km · {inRadius.talukas.length} talukas · {inRadius.pellets.length} competitors ·{" "}
-                {inRadius.closed.length} closed
-                {layers.bhuvan ? " · Bhuvan LULC" : ""}
+                {radiusKm} km · {inRadius.talukas.length} talukas · {competitorCount}{" "}
+                {isPellet ? "pellet units" : "CBG plants (district)"}
+                {isPellet ? ` · ${inRadius.closed.length} closed` : ""}
+                {layers.bhuvan ? " · land use on" : ""}
               </div>
             </div>
           </div>
@@ -374,15 +397,18 @@ ${features
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <Stat label="Net agro surplus" value={`${fmt(waterfall[0]?.value, 0)} KTPA`} />
+            <Stat
+              label={isPellet ? "Pellet units" : "CBG plants"}
+              value={String(competitorCount)}
+            />
             <Stat label="Sugar mills" value={String(inRadius.mills.length)} />
             <Stat label="Sawmills" value={String(inRadius.saws.length)} />
-            <Stat label="Closed plants" value={String(inRadius.closed.length)} />
           </div>
 
           <Card>
             <CardHeader
-              title="Bhuvan vs DES"
-              subtitle="Triangulation badge from Location Analysis"
+              title="Residue cross-check"
+              subtitle="Our estimate vs Bhuvan and DES"
               action={
                 <span
                   className={
@@ -401,8 +427,8 @@ ${features
             />
             <CardBody className="text-sm text-muted">
               {tri
-                ? `Sheet vs Bhuvan ${fmt((tri.pctVsBhuvan || 0) * 100, 1)}% · vs DES ${fmt((tri.pctVsDes || 0) * 100, 1)}%`
-                : "No triangulation row for this district (Location Analysis coverage is MH/GJ/MP/UP)."}
+                ? `vs Bhuvan ${fmt((tri.pctVsBhuvan || 0) * 100, 1)}% · vs DES ${fmt((tri.pctVsDes || 0) * 100, 1)}%`
+                : "No cross-check for this district yet (available for MH, GJ, MP, UP)."}
             </CardBody>
           </Card>
 

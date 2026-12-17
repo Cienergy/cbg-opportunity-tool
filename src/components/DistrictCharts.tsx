@@ -15,7 +15,7 @@ import {
 } from "recharts";
 import type { GasCatchment } from "../lib/gasCatchment";
 import { fmt } from "../lib/feasibility";
-import type { District, Plant } from "../lib/types";
+import type { BusinessMode, District, Plant } from "../lib/types";
 import { Card, CardBody, CardHeader } from "./ui";
 
 const COLORS = ["#16a34a", "#d97706", "#2563eb", "#dc2626", "#0ea5e9", "#1f4e78"];
@@ -24,9 +24,11 @@ type Props = {
   district: District;
   catchment: GasCatchment;
   plants: Plant[];
+  mode?: BusinessMode;
 };
 
-export function DistrictCharts({ district, catchment, plants }: Props) {
+export function DistrictCharts({ district, catchment, plants, mode = "cbg" }: Props) {
+  const isPellet = mode === "pellet";
   const growthStack = [
     {
       period: "Today",
@@ -62,14 +64,19 @@ export function DistrictCharts({ district, catchment, plants }: Props) {
   );
   if (otherBio > 0.5) biomass.push({ name: "Other / residual", value: otherBio });
 
-  const statusMix = ["Functional", "Completed", "Under Construction", "Yet to start construction"]
-    .map((status) => ({
-      name: status,
-      value: plants.filter((p) => (p.status || "") === status).length,
-    }))
-    .filter((x) => x.value > 0);
+  const statusMix = isPellet
+    ? [
+        { name: "Pellet / briquette units", value: district.pelletUnitCount || 0 },
+        { name: "Closed units", value: district.closedPlantCount || 0 },
+      ].filter((x) => x.value > 0)
+    : ["Functional", "Completed", "Under Construction", "Yet to start construction"]
+        .map((status) => ({
+          name: status,
+          value: plants.filter((p) => (p.status || "") === status).length,
+        }))
+        .filter((x) => x.value > 0);
 
-  if (statusMix.length === 0 && district.plantCount > 0) {
+  if (!isPellet && statusMix.length === 0 && district.plantCount > 0) {
     statusMix.push(
       { name: "Functional", value: district.functionalCompleted },
       { name: "Under construction", value: district.underConstruction },
@@ -194,10 +201,15 @@ export function DistrictCharts({ district, catchment, plants }: Props) {
       </Card>
 
       <Card>
-        <CardHeader title="Competition mix" />
+        <CardHeader
+          title={isPellet ? "Pellet competition" : "CBG plant status"}
+          subtitle={isPellet ? "Units in this district" : "Registered CBG plants"}
+        />
         <CardBody className="h-64">
           {statusMix.every((x) => !x.value) ? (
-            <p className="text-sm text-muted">No plants — open district.</p>
+            <p className="text-sm text-muted">
+              {isPellet ? "No pellet / briquette units — open district." : "No CBG plants — open district."}
+            </p>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>

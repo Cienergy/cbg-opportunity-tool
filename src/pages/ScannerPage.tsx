@@ -26,9 +26,16 @@ import { fmt } from "../lib/utils";
 import { cn } from "../lib/utils";
 
 export function ScannerPage() {
-  const { data, params, loading, error, toggleCompare, compareIds } = useData();
-  const [filters, setFilters] = useState<ScanFilters>(DEFAULT_SCAN_FILTERS);
+  const { data, params, mode, loading, error, toggleCompare, compareIds } = useData();
+  const [filters, setFilters] = useState<ScanFilters>({
+    ...DEFAULT_SCAN_FILTERS,
+    mode,
+  });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFilters((f) => (f.mode === mode ? f : { ...f, mode }));
+  }, [mode]);
 
   const locationStates = useMemo(() => {
     if (!data?.talukas?.length) return [] as string[];
@@ -77,6 +84,8 @@ export function ScannerPage() {
   }, [suggestions, selectedId]);
 
   const selected = suggestions.find((s) => s.id === selectedId) || null;
+  const isPellet = mode === "pellet";
+  const modeLabel = isPellet ? "Pellets & briquettes" : "CBG";
 
   const patch = <K extends keyof ScanFilters>(key: K, value: ScanFilters[K]) => {
     setFilters((f) => ({ ...f, [key]: value }));
@@ -89,25 +98,29 @@ export function ScannerPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-navy">Location Scanner</h1>
-          <p className="mt-1 text-sm text-muted">
-            Find the best <span className="font-medium text-navy">taluka centre</span> for a
-            catchment radius — filters from the CBG Location Shortlist checks (pipeline, biomass
-            type / qty, competition, demand).
+          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">
+            Step 1 · Find a site
+          </div>
+          <h1 className="text-2xl font-semibold text-navy">Find location</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Rank taluka centres for <span className="font-medium text-navy">{modeLabel}</span> by
+            biomass, pipeline, and {isPellet ? "pellet" : "CBG"} competition inside your radius.
+            Switch mode in the header to rescore.
           </p>
         </div>
-        <div className="text-xs text-muted">
-          Coverage · {(data.talukas || []).length} talukas · {locationStates.join(", ")}
+        <div className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-muted">
+          <div className="font-medium text-navy">{suggestions.length} matches</div>
+          <div>
+            {filters.state}
+            {filters.district ? ` · ${filters.district}` : ""} · {filters.radiusKm} km
+          </div>
         </div>
       </div>
 
       <Card>
-        <CardBody className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
+        <CardBody className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
           <Field label="State">
-            <Select
-              value={filters.state}
-              onChange={(e) => patch("state", e.target.value)}
-            >
+            <Select value={filters.state} onChange={(e) => patch("state", e.target.value)}>
               {locationStates.map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -125,7 +138,7 @@ export function ScannerPage() {
               ))}
             </Select>
           </Field>
-          <Field label={`Catchment radius · ${filters.radiusKm} km`}>
+          <Field label={`Radius · ${filters.radiusKm} km`}>
             <input
               type="range"
               min={25}
@@ -148,46 +161,61 @@ export function ScannerPage() {
               ))}
             </Select>
           </Field>
-          <Field label="Min biomass in radius (KTPA)">
+          <Field label="Min biomass (KTPA)">
             <Input
               type="number"
               value={filters.minBiomassKtpa}
               onChange={(e) => patch("minBiomassKtpa", Number(e.target.value))}
             />
           </Field>
-          <Field label="Max pipeline distance (km)">
+          <Field label="Max pipeline (km)">
             <Input
               type="number"
               value={filters.maxPipelineKm}
               onChange={(e) => patch("maxPipelineKm", Number(e.target.value))}
             />
           </Field>
-          <Field label="Min district demand (TPD)">
-            <Input
-              type="number"
-              value={filters.minDemandTpd}
-              onChange={(e) => patch("minDemandTpd", Number(e.target.value))}
-            />
-          </Field>
-          <div className="flex flex-col justify-end gap-2 pb-1 text-sm text-muted">
-            <label className="flex items-center gap-2">
+          {isPellet ? (
+            <div className="flex flex-col justify-end gap-2 pb-1 text-sm text-muted">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={filters.requirePipeline}
+                  onChange={(e) => patch("requirePipeline", e.target.checked)}
+                />
+                Pipeline required
+              </label>
+              <div className="text-xs">Competition = pellet / briquette units only</div>
+            </div>
+          ) : (
+            <Field label="Min gas demand (TPD)">
+              <Input
+                type="number"
+                value={filters.minDemandTpd}
+                onChange={(e) => patch("minDemandTpd", Number(e.target.value))}
+              />
+            </Field>
+          )}
+        </CardBody>
+        {!isPellet && (
+          <div className="border-t border-line px-4 py-2 text-xs text-muted">
+            <label className="inline-flex items-center gap-2">
               <input
                 type="checkbox"
                 checked={filters.requirePipeline}
                 onChange={(e) => patch("requirePipeline", e.target.checked)}
               />
-              Pipeline required
+              Pipeline required · Competition = CBG plants in districts inside the radius
             </label>
-            <div className="text-xs">{suggestions.length} taluka matches</div>
           </div>
-        </CardBody>
+        )}
       </Card>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_1.05fr]">
         <Card>
           <CardHeader
-            title="Suggested talukas"
-            subtitle={`Ranked by ${filters.radiusKm} km catchment fit · pin = taluka centre`}
+            title={`Best ${modeLabel.toLowerCase()} sites`}
+            subtitle={`Ranked by ${filters.radiusKm} km catchment fit`}
           />
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full text-left text-sm">
@@ -198,7 +226,7 @@ export function ScannerPage() {
                   <th className="px-3 py-2">Score</th>
                   <th className="px-3 py-2">In radius</th>
                   <th className="px-3 py-2">Pipeline</th>
-                  <th className="px-3 py-2">Checks</th>
+                  <th className="px-3 py-2">Fit</th>
                 </tr>
               </thead>
               <tbody>
@@ -229,12 +257,16 @@ export function ScannerPage() {
                         {fmt(s.biomassInRadiusKtpa, 0)} KTPA
                       </div>
                       <div className="text-muted">
-                        {s.talukasInRadius} talukas · {s.plantsInRadius + s.pelletsInRadius}{" "}
-                        competitors
+                        {s.talukasInRadius} talukas · {s.competitorsInRadius}{" "}
+                        {isPellet ? "pellet units" : "CBG plants"}
                       </div>
                     </td>
                     <td className="px-3 py-2 text-xs">
-                      {s.pipelineKm != null ? `${fmt(s.pipelineKm, 0)} km` : s.pipelineOk ? "Yes" : "—"}
+                      {s.pipelineKm != null
+                        ? `${fmt(s.pipelineKm, 0)} km`
+                        : s.pipelineOk
+                          ? "Yes"
+                          : "—"}
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap gap-1">
@@ -248,7 +280,7 @@ export function ScannerPage() {
                 {!suggestions.length && (
                   <tr>
                     <td colSpan={6} className="px-3 py-10 text-center text-sm text-muted">
-                      No talukas match these filters. Widen radius or lower min biomass.
+                      No talukas match. Widen radius or lower min biomass.
                     </td>
                   </tr>
                 )}
@@ -269,8 +301,8 @@ export function ScannerPage() {
           {selected && (
             <Card>
               <CardHeader
-                title={`${selected.taluka.taluka}`}
-                subtitle={`${selected.taluka.district}, ${selected.taluka.state} · centre pin + ${filters.radiusKm} km radius`}
+                title={selected.taluka.taluka}
+                subtitle={`${selected.taluka.district}, ${selected.taluka.state} · ${filters.radiusKm} km radius`}
                 action={<CapsBadge band={selected.band} score={selected.score} />}
               />
               <CardBody className="space-y-4">
@@ -280,19 +312,36 @@ export function ScannerPage() {
                     label="Biomass in radius"
                     value={`${fmt(selected.biomassInRadiusKtpa, 0)} KTPA`}
                   />
-                  <Stat label="Total surplus" value={`${fmt(selected.totalSurplusInRadiusKtpa, 0)} KTPA`} />
                   <Stat
-                    label="Competition"
-                    value={`${selected.plantsInRadius + selected.pelletsInRadius}`}
-                    hint={`${selected.plantsInRadius} CBG · ${selected.pelletsInRadius} pellet · ${selected.closedInRadius} closed`}
+                    label="Total surplus"
+                    value={`${fmt(selected.totalSurplusInRadiusKtpa, 0)} KTPA`}
                   />
                   <Stat
-                    label="Demand"
-                    value={`${fmt(selected.demandTpd, 1)} TPD`}
+                    label={isPellet ? "Pellet competition" : "CBG competition"}
+                    value={String(selected.competitorsInRadius)}
                     hint={
-                      selected.pipelineKm != null
-                        ? `Pipeline ${fmt(selected.pipelineKm, 0)} km`
-                        : "Pipeline n/a"
+                      isPellet
+                        ? `${selected.pelletsInRadius} units · ${selected.closedInRadius} closed`
+                        : `${selected.plantsInRadius} plants in catchment districts`
+                    }
+                  />
+                  <Stat
+                    label={isPellet ? "Pipeline" : "Gas demand"}
+                    value={
+                      isPellet
+                        ? selected.pipelineKm != null
+                          ? `${fmt(selected.pipelineKm, 0)} km`
+                          : selected.pipelineOk
+                            ? "Yes"
+                            : "—"
+                        : `${fmt(selected.demandTpd, 1)} TPD`
+                    }
+                    hint={
+                      isPellet
+                        ? undefined
+                        : selected.pipelineKm != null
+                          ? `Pipeline ${fmt(selected.pipelineKm, 0)} km`
+                          : "Pipeline n/a"
                     }
                   />
                 </div>
@@ -308,7 +357,7 @@ export function ScannerPage() {
                     >
                       <div>
                         <div className="font-medium text-navy">{c.label}</div>
-                        <div className="text-[11px] text-muted">Cutoff {c.cutoff}</div>
+                        <div className="text-[11px] text-muted">Need {c.cutoff}</div>
                       </div>
                       <div className="tabular text-xs font-semibold">{c.value}</div>
                     </div>
@@ -324,7 +373,7 @@ export function ScannerPage() {
                     </Button>
                   </Link>
                   <Link
-                    to={`/?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}`}
+                    to={`/district?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}`}
                   >
                     <Button variant="secondary">District dossier</Button>
                   </Link>
@@ -336,7 +385,7 @@ export function ScannerPage() {
                   >
                     {compareIds.includes(`${selected.taluka.state}|${selected.taluka.district}`)
                       ? "In compare"
-                      : "Add district to compare"}
+                      : "Add to compare"}
                   </Button>
                 </div>
               </CardBody>

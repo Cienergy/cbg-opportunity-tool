@@ -228,7 +228,7 @@ export function GaPage() {
                     <td className="px-3 py-2">
                       <Link
                         className="text-navy-2 hover:underline"
-                        to={`/?state=${encodeURIComponent(d.state || "")}&district=${encodeURIComponent(d.district || "")}`}
+                        to={`/district?state=${encodeURIComponent(d.state || "")}&district=${encodeURIComponent(d.district || "")}`}
                       >
                         Dossier
                       </Link>

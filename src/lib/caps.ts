@@ -1,4 +1,4 @@
-import type { ControlParams, District, Plant } from "./types";
+import type { BusinessMode, ControlParams, District, Plant } from "./types";
 import { plantsInDistrict } from "./feasibility";
 import { fmt } from "./utils";
 
@@ -37,7 +37,8 @@ export function assessCaps(
     ndviMean?: number | null;
     soilMoisture?: number | null;
     tempC?: number | null;
-  } | null
+  } | null,
+  mode: BusinessMode = "cbg"
 ): CapsAssessment {
   const local = plantsInDistrict(plants, d);
   const functional =
@@ -46,8 +47,9 @@ export function assessCaps(
   const pelletUnits = d.pelletUnitCount || 0;
   const closed = d.closedPlantCount || 0;
   const mills = d.sugarMillCount || 0;
+  const isPellet = mode === "pellet";
 
-  // —— C: Cultivation (crop production / greenness / MSW share inverse) ——
+  // —— C: Cultivation (crop production / greenness) ——
   let cPts = 0;
   const cropProdProxy =
     (d.riceSurplus || 0) + (d.wheatSurplus || 0) + (d.maizeSurplus || 0) + (d.agroSurplusKtpa || 0);
@@ -61,35 +63,47 @@ export function assessCaps(
     else if (live.ndviMean >= 0.35) cPts += 15;
     else cPts += 5;
   } else {
-    cPts += 10; // workbook-only baseline
+    cPts += 10;
   }
   if (live?.soilMoisture != null && live.soilMoisture >= 0.15) cPts += 10;
   cPts = Math.min(100, cPts);
 
-  // —— A: Available residue (net surplus after competitor use) ——
+  // —— A: Available residue ——
   const agro = d.agroSurplusKtpa && d.agroSurplusKtpa > 0 ? d.agroSurplusKtpa : d.netSurplusKtpa;
   const industrial = (d.sawdustKtpa || 0) * (params.sawdustCollectionPct / 100) + (d.bagasseKtpa || 0);
-  const available = agro + industrial;
+  // Pellets lean on dry agro + sawdust/bagasse; CBG on agro net surplus
+  const available = isPellet ? agro + industrial : agro + industrial * 0.35;
   let aPts = 0;
   if (available >= params.netBiomassSurplusKtpa * 2) aPts += 55;
   else if (available >= params.netBiomassSurplusKtpa) aPts += 40;
   else if (available >= params.netBiomassSurplusKtpa * 0.5) aPts += 22;
   else if (available > 0) aPts += 10;
-  if ((d.bagasseKtpa || 0) > 0) aPts += 10;
-  if ((d.sawdustKtpa || 0) > 0) aPts += 10;
-  if (d.gobardhanEligible === false) aPts = Math.min(aPts, 35);
-  if (d.bhuvanBadge === "ok") aPts += 10;
-  else if (d.bhuvanBadge === "warn") aPts += 4;
+  if (isPellet) {
+    if ((d.sawdustKtpa || 0) > 0) aPts += 12;
+    if ((d.bagasseKtpa || 0) > 0) aPts += 10;
+  } else {
+    if ((d.bagasseKtpa || 0) > 0) aPts += 8;
+    if (d.gobardhanEligible === false) aPts = Math.min(aPts, 35);
+  }
+  if (d.bhuvanBadge === "ok") aPts += 8;
+  else if (d.bhuvanBadge === "warn") aPts += 3;
   aPts = Math.min(100, aPts);
 
-  // —— P: Competition ——
+  // —— P: Competition (mode-specific) ——
   let pPts = 0;
-  if (totalPlants === 0 && pelletUnits === 0) pPts = 85;
-  else if (functional === 0 && totalPlants <= 2 && pelletUnits <= 2) pPts = 68;
-  else if (totalPlants + pelletUnits <= 4) pPts = 52;
-  else if (totalPlants + pelletUnits <= 8) pPts = 35;
-  else pPts = 18;
-  if (closed >= 2) pPts = Math.min(100, pPts + 12); // brownfield signal
+  if (isPellet) {
+    if (pelletUnits === 0) pPts = 85;
+    else if (pelletUnits <= 2) pPts = 65;
+    else if (pelletUnits <= 5) pPts = 42;
+    else pPts = 20;
+    if (closed >= 2) pPts = Math.min(100, pPts + 12);
+  } else {
+    if (totalPlants === 0) pPts = 85;
+    else if (functional === 0 && totalPlants <= 2) pPts = 68;
+    else if (totalPlants <= 4) pPts = 48;
+    else if (totalPlants <= 8) pPts = 30;
+    else pPts = 15;
+  }
   pPts = Math.min(100, pPts);
 
   // —— S: Transport (pipeline tier + mill/road anchors) ——
@@ -149,17 +163,29 @@ export function assessCaps(
       label: "Competition",
       level: levelFrom(pPts),
       score: pPts,
-      headline:
-        totalPlants + pelletUnits === 0
-          ? "Open catchment — low competition"
-          : `${totalPlants} CBG · ${pelletUnits} pellet units · ${closed} closed`,
-      detail: `${fmt(d.capacityTpd, 0)} TPD CBG · ${fmt(d.pelletCapacityTpd, 0)} TPD pellet`,
-      metrics: [
-        { label: "CBG plants", value: String(totalPlants) },
-        { label: "Pellet / briquette", value: String(pelletUnits) },
-        { label: "Closed plants", value: String(closed) },
-        { label: "Functional / completed", value: String(functional) },
-      ],
+      headline: isPellet
+        ? pelletUnits === 0
+          ? "Open — no pellet / briquette units"
+          : `${pelletUnits} pellet units · ${closed} closed`
+        : totalPlants === 0
+          ? "Open — no CBG plants"
+          : `${totalPlants} CBG plants · ${functional} live`,
+      detail: isPellet
+        ? `${fmt(d.pelletCapacityTpd, 0)} TPD pellet capacity`
+        : `${fmt(d.capacityTpd, 0)} TPD CBG capacity`,
+      metrics: isPellet
+        ? [
+            { label: "Pellet / briquette units", value: String(pelletUnits) },
+            { label: "Capacity", value: `${fmt(d.pelletCapacityTpd, 0)} TPD` },
+            { label: "Closed / distressed", value: String(closed) },
+            { label: "Sugar mills", value: String(mills) },
+          ]
+        : [
+            { label: "CBG plants", value: String(totalPlants) },
+            { label: "Functional / completed", value: String(functional) },
+            { label: "Capacity", value: `${fmt(d.capacityTpd, 0)} TPD` },
+            { label: "Sugar mills", value: String(mills) },
+          ],
     },
     {
       id: "transport",
@@ -211,8 +237,13 @@ export function assessCaps(
   return { score, factors, summary };
 }
 
-export function rankByCaps(districts: District[], params: ControlParams, plants: Plant[]) {
+export function rankByCaps(
+  districts: District[],
+  params: ControlParams,
+  plants: Plant[],
+  mode: BusinessMode = "cbg"
+) {
   return districts
-    .map((d) => ({ d, caps: assessCaps(d, params, plants) }))
+    .map((d) => ({ d, caps: assessCaps(d, params, plants, null, mode) }))
     .sort((a, b) => b.caps.score - a.caps.score);
 }

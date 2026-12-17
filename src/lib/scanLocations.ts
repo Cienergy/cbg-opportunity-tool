@@ -1,9 +1,16 @@
 /**
  * Location Scanner — taluka-centred catchment scoring.
- * Checks aligned to CBG Location Shortlist (Input sheet cutoffs):
- * offtake, feedstock within radius, pipeline, competition.
+ * Mode-aware: CBG vs pellets use different competition & offtake checks.
  */
-import type { ClosedPlant, ControlParams, District, PelletUnit, Plant, Taluka } from "./types";
+import type {
+  BusinessMode,
+  ClosedPlant,
+  ControlParams,
+  District,
+  PelletUnit,
+  Plant,
+  Taluka,
+} from "./types";
 import { matchesState, normalizeStateName } from "./types";
 import { haversineKm } from "./utils";
 import { fmt } from "./utils";
@@ -30,6 +37,7 @@ export type ScanFilters = {
   maxCompetitors: number | null;
   minDemandTpd: number;
   minScore: number;
+  mode: BusinessMode;
 };
 
 export const DEFAULT_SCAN_FILTERS: ScanFilters = {
@@ -43,6 +51,7 @@ export const DEFAULT_SCAN_FILTERS: ScanFilters = {
   maxCompetitors: null,
   minDemandTpd: 0,
   minScore: 0,
+  mode: "cbg",
 };
 
 export type ScanCheck = {
@@ -66,6 +75,8 @@ export type TalukaSuggestion = {
   plantsInRadius: number;
   pelletsInRadius: number;
   closedInRadius: number;
+  /** Competitors counted for the active mode */
+  competitorsInRadius: number;
   pipelineKm: number | null;
   pipelineOk: boolean;
   demandTpd: number;
@@ -148,9 +159,15 @@ export function suggestTalukaLocations(
   const nearbyPool = talukas.filter((t) => t.lat != null && t.lon != null);
   const R = filters.radiusKm;
 
-  const geoPlants = plants.filter((p) => p.lat != null && p.lon != null);
   const geoPellets = pellets.filter((p) => p.lat != null && p.lon != null);
   const geoClosed = closed.filter((p) => p.lat != null && p.lon != null);
+  // CBG plants usually lack lat/lon — count by district of talukas inside the radius
+  const plantsByDistrict = new Map<string, number>();
+  for (const p of plants) {
+    if (!p.district) continue;
+    const key = `${normalizeStateName(p.state)}|${(p.district || "").toLowerCase()}`;
+    plantsByDistrict.set(key, (plantsByDistrict.get(key) || 0) + 1);
+  }
 
   const rows: TalukaSuggestion[] = [];
 
@@ -162,6 +179,7 @@ export function suggestTalukaLocations(
     let caneT = 0;
     let industrialT = 0;
     let nTalukas = 0;
+    const districtsHit = new Set<string>();
 
     for (const o of nearbyPool) {
       const dKm = haversineKm(center, { lat: o.lat!, lon: o.lon! });
@@ -172,6 +190,9 @@ export function suggestTalukaLocations(
       fieldT += fieldStrawTons(o);
       caneT += o.sugarcaneT || 0;
       industrialT += (o.sawdustT || 0) + (o.mswT || 0) + (o.soybeanT || 0);
+      if (o.district) {
+        districtsHit.add(`${normalizeStateName(o.state)}|${o.district.toLowerCase()}`);
+      }
     }
 
     const biomassKtpa = biomassT / 1000;
@@ -183,10 +204,9 @@ export function suggestTalukaLocations(
     if (biomassKtpa < filters.minBiomassKtpa) continue;
 
     let plantsIn = 0;
-    for (const p of geoPlants) {
-      if (haversineKm(center, { lat: p.lat!, lon: p.lon! }) <= R) plantsIn += 1;
+    for (const key of districtsHit) {
+      plantsIn += plantsByDistrict.get(key) || 0;
     }
-    // Also count plants without coords matching district in radius talukas — skip for speed
 
     let pelletsIn = 0;
     for (const p of geoPellets) {
@@ -197,7 +217,9 @@ export function suggestTalukaLocations(
       if (haversineKm(center, { lat: p.lat!, lon: p.lon! }) <= R) closedIn += 1;
     }
 
-    if (filters.maxCompetitors != null && plantsIn + pelletsIn > filters.maxCompetitors) continue;
+    const isPellet = filters.mode === "pellet";
+    const competitors = isPellet ? pelletsIn : plantsIn;
+    if (filters.maxCompetitors != null && competitors > filters.maxCompetitors) continue;
 
     const district = findDistrict(districts, t.state, t.district);
     const pipelineKm = district?.pipelineDistanceKm ?? null;
@@ -209,41 +231,45 @@ export function suggestTalukaLocations(
     if (filters.requirePipeline && !pipelineOk) continue;
 
     const demandTpd = district?.currentDemandTpd ?? 0;
-    if (demandTpd < filters.minDemandTpd) continue;
+    if (!isPellet && demandTpd < filters.minDemandTpd) continue;
 
-    // Shortlist Input-sheet style checks (catchment radius version)
     const checks: ScanCheck[] = [
       {
-        id: "field",
-        label: "Field straw ≥ 100 KTPA",
-        pass: fieldKtpa >= 100,
-        value: `${fmt(fieldKtpa, 0)} KTPA`,
-        cutoff: "≥ 100",
-      },
-      {
-        id: "cane",
-        label: "Cane trash ≥ 50 KTPA",
-        pass: caneKtpa >= 50,
-        value: `${fmt(caneKtpa, 0)} KTPA`,
-        cutoff: "≥ 50",
-      },
-      {
-        id: "industrial",
-        label: "Industrial / OFMSW ≥ 10 KTPA",
-        pass: industrialKtpa >= 10,
-        value: `${fmt(industrialKtpa, 0)} KTPA`,
-        cutoff: "≥ 10",
-      },
-      {
         id: "biomass",
-        label: `Selected biomass ≥ ${filters.minBiomassKtpa} KTPA`,
+        label: `Biomass in radius ≥ ${filters.minBiomassKtpa} KTPA`,
         pass: biomassKtpa >= filters.minBiomassKtpa,
         value: `${fmt(biomassKtpa, 0)} KTPA`,
         cutoff: `≥ ${filters.minBiomassKtpa}`,
       },
       {
+        id: "field",
+        label: "Field crop residue ≥ 100 KTPA",
+        pass: fieldKtpa >= 100,
+        value: `${fmt(fieldKtpa, 0)} KTPA`,
+        cutoff: "≥ 100",
+      },
+      ...(isPellet
+        ? [
+            {
+              id: "industrial",
+              label: "Sawdust / bagasse / MSW ≥ 10 KTPA",
+              pass: industrialKtpa >= 10,
+              value: `${fmt(industrialKtpa, 0)} KTPA`,
+              cutoff: "≥ 10",
+            } satisfies ScanCheck,
+          ]
+        : [
+            {
+              id: "cane",
+              label: "Cane residue ≥ 50 KTPA",
+              pass: caneKtpa >= 50,
+              value: `${fmt(caneKtpa, 0)} KTPA`,
+              cutoff: "≥ 50",
+            } satisfies ScanCheck,
+          ]),
+      {
         id: "pipeline",
-        label: "Pipeline access",
+        label: "Pipeline within reach",
         pass: pipelineOk,
         value:
           pipelineKm != null
@@ -251,25 +277,30 @@ export function suggestTalukaLocations(
             : district?.pipelineName || (pipelineOk ? "Yes" : "No"),
         cutoff: `≤ ${filters.maxPipelineKm} km`,
       },
-      {
-        id: "demand",
-        label: "GA / district demand ≥ 3 TPD",
-        pass: demandTpd >= 3,
-        value: `${fmt(demandTpd, 1)} TPD`,
-        cutoff: "≥ 3",
-      },
+      ...(isPellet
+        ? []
+        : [
+            {
+              id: "demand",
+              label: "District gas demand ≥ 3 TPD",
+              pass: demandTpd >= 3,
+              value: `${fmt(demandTpd, 1)} TPD`,
+              cutoff: "≥ 3",
+            } satisfies ScanCheck,
+          ]),
       {
         id: "competition",
-        label: "Low competition (≤ 8 units)",
-        pass: plantsIn + pelletsIn <= 8,
-        value: `${plantsIn} CBG · ${pelletsIn} pellet`,
+        label: isPellet ? "Pellet competitors ≤ 8" : "CBG plants ≤ 8",
+        pass: competitors <= 8,
+        value: isPellet
+          ? `${pelletsIn} units${closedIn ? ` · ${closedIn} closed` : ""}`
+          : `${plantsIn} plants`,
         cutoff: "≤ 8",
       },
     ];
 
     const passCount = checks.filter((c) => c.pass).length;
 
-    // Score: feedstock 40 + pipeline 20 + demand 15 + competition 15 + check bonus 10
     let score = 0;
     const target = Math.max(filters.minBiomassKtpa, 50);
     if (biomassKtpa >= target * 3) score += 40;
@@ -283,18 +314,24 @@ export function suggestTalukaLocations(
       else if (pipelineKm <= filters.maxPipelineKm) score += 8;
     } else if (pipelineOk) score += 12;
 
-    if (demandTpd >= 50) score += 15;
-    else if (demandTpd >= 10) score += 10;
-    else if (demandTpd >= 3) score += 6;
+    if (!isPellet) {
+      if (demandTpd >= 50) score += 15;
+      else if (demandTpd >= 10) score += 10;
+      else if (demandTpd >= 3) score += 6;
+    } else {
+      // Pellets: industrial offtake proxies (mills / sawdust)
+      if (industrialKtpa >= 50) score += 15;
+      else if (industrialKtpa >= 10) score += 10;
+      else score += 4;
+    }
 
-    const comp = plantsIn + pelletsIn;
-    if (comp === 0) score += 15;
-    else if (comp <= 3) score += 12;
-    else if (comp <= 8) score += 7;
+    if (competitors === 0) score += 15;
+    else if (competitors <= 3) score += 12;
+    else if (competitors <= 8) score += 7;
     else score += 2;
 
     score += Math.min(10, passCount);
-    if (closedIn >= 1) score += 3; // brownfield signal
+    if (isPellet && closedIn >= 1) score += 3;
     score = Math.min(100, Math.round(score));
 
     if (score < filters.minScore) continue;
@@ -302,8 +339,8 @@ export function suggestTalukaLocations(
     const failed = checks.filter((c) => !c.pass).map((c) => c.label);
     const summary =
       failed.length === 0
-        ? `All shortlist checks pass inside ${R} km`
-        : `${passCount}/${checks.length} checks · weak: ${failed.slice(0, 2).join(", ")}`;
+        ? `Strong fit inside ${R} km`
+        : `${passCount}/${checks.length} checks pass · soft on ${failed[0]?.toLowerCase() || "metrics"}`;
 
     rows.push({
       id: `${t.state}|${t.district}|${t.taluka}`,
@@ -317,6 +354,7 @@ export function suggestTalukaLocations(
       plantsInRadius: plantsIn,
       pelletsInRadius: pelletsIn,
       closedInRadius: closedIn,
+      competitorsInRadius: competitors,
       pipelineKm,
       pipelineOk,
       demandTpd,

@@ -6,16 +6,17 @@ import { FreshnessBadge } from "./ui";
 import { cn } from "../lib/utils";
 
 const links = [
-  { to: "/scan", label: "Find location", end: false },
-  { to: "/", label: "Dossier", end: true },
-  { to: "/gas", label: "GAs", end: false },
-  { to: "/catchment", label: "Catchment", end: false },
-  { to: "/compare", label: "Compare / M&A", end: false },
-  { to: "/thresholds", label: "Thresholds", end: false },
+  { to: "/scan", label: "1. Find location", end: false },
+  { to: "/district", label: "2. District", end: false },
+  { to: "/catchment", label: "3. Catchment", end: false },
+  { to: "/gas", label: "Gas areas", end: false },
+  { to: "/compare", label: "Compare", end: false },
+  { to: "/thresholds", label: "Settings", end: false },
 ];
 
 export function Layout() {
   const { data, mode, setMode } = useData();
+  const modeLabel = mode === "pellet" ? "Pellets & briquettes" : "Compressed biogas (CBG)";
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
@@ -27,12 +28,7 @@ export function Layout() {
             </div>
             <div>
               <div className="text-sm font-semibold text-navy">Canopy Desk</div>
-              <div className="text-[11px] text-muted">
-                Layer 1 ·{" "}
-                {data
-                  ? `${data.meta.districtCount} districts · ${data.meta.talukaCount ?? 0} talukas · ${data.meta.gaCount} GAs`
-                  : "Directional site selection"}
-              </div>
+              <div className="text-[11px] text-muted">Site selection · C–A–P–S</div>
             </div>
           </div>
 
@@ -55,27 +51,30 @@ export function Layout() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
-            <div className="flex rounded-lg border border-line p-0.5">
-              <button
-                type="button"
-                className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-medium",
-                  mode === "cbg" ? "bg-navy text-white" : "text-muted"
-                )}
-                onClick={() => setMode("cbg")}
-              >
-                CBG
-              </button>
-              <button
-                type="button"
-                className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-medium",
-                  mode === "pellet" ? "bg-navy text-white" : "text-muted"
-                )}
-                onClick={() => setMode("pellet")}
-              >
-                Pellets & Briquettes
-              </button>
+            <div className="flex items-center gap-2">
+              <span className="hidden text-[11px] text-muted xl:inline">Business</span>
+              <div className="flex rounded-lg border border-line p-0.5">
+                <button
+                  type="button"
+                  className={cn(
+                    "rounded-md px-2.5 py-1 text-xs font-medium",
+                    mode === "cbg" ? "bg-navy text-white" : "text-muted"
+                  )}
+                  onClick={() => setMode("cbg")}
+                >
+                  CBG
+                </button>
+                <button
+                  type="button"
+                  className={cn(
+                    "rounded-md px-2.5 py-1 text-xs font-medium",
+                    mode === "pellet" ? "bg-navy text-white" : "text-muted"
+                  )}
+                  onClick={() => setMode("pellet")}
+                >
+                  Pellets
+                </button>
+              </div>
             </div>
             <FreshnessBadge generatedAt={data?.generatedAt} />
             <button
@@ -90,6 +89,21 @@ export function Layout() {
               <Command className="h-3.5 w-3.5" />
               K
             </button>
+          </div>
+        </div>
+        <div className="border-t border-line bg-canvas/80 px-4 py-1.5">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+            <div>
+              Scoring for <span className="font-medium text-navy">{modeLabel}</span>
+              {mode === "cbg"
+                ? " · competition = CBG plants · offtake = gas demand + pipeline"
+                : " · competition = pellet / briquette units · offtake = industrial residue"}
+            </div>
+            <div className="hidden sm:block">
+              {data
+                ? `${data.meta.districtCount} districts · ${data.meta.talukaCount ?? 0} talukas`
+                : "Loading…"}
+            </div>
           </div>
         </div>
         <div className="border-t border-line px-4 py-2 lg:hidden">
