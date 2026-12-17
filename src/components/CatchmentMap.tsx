@@ -8,6 +8,7 @@ import {
   type MapLayerMouseEvent,
 } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { styleForBasemap, type BasemapId } from "../lib/basemaps";
 import { pointsBounds, renderSurplusHeat } from "../lib/biomassHeat";
 import type { ClosedPlant, PelletUnit, Taluka } from "../lib/types";
 
@@ -23,7 +24,7 @@ type Props = {
   closed: (ClosedPlant & { distanceKm?: number })[];
   showBhuvan?: boolean;
   bhuvanLayer?: string;
-  dark?: boolean;
+  basemap?: BasemapId;
   onPick?: (lat: number, lon: number) => void;
 };
 
@@ -66,7 +67,7 @@ export function CatchmentMap({
   closed,
   showBhuvan = false,
   bhuvanLayer = "basemap:MH_LULC",
-  dark = false,
+  basemap = "streets",
   onPick,
 }: Props) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -78,12 +79,16 @@ export function CatchmentMap({
   }, [onPick]);
 
   useEffect(() => {
-    if (!ref.current || mapRef.current) return;
+    if (!ref.current) return;
+    markersRef.current.forEach((m) => m.remove());
+    markersRef.current = [];
+    if (mapRef.current) {
+      mapRef.current.remove();
+      mapRef.current = null;
+    }
     const map = new MaplibreMap({
       container: ref.current,
-      style: dark
-        ? "https://tiles.openfreemap.org/styles/dark"
-        : "https://tiles.openfreemap.org/styles/positron",
+      style: styleForBasemap(basemap),
       center: [center.lon, center.lat],
       zoom: 7,
       attributionControl: false,
@@ -99,9 +104,9 @@ export function CatchmentMap({
       map.remove();
       mapRef.current = null;
     };
-    // remount only when basemap theme changes
+    // remount when basemap changes (streets ↔ satellite)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dark]);
+  }, [basemap]);
 
   useEffect(() => {
     const map = mapRef.current;

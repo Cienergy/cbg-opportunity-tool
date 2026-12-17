@@ -15,8 +15,9 @@ export default function App() {
       <HashRouter>
         <Routes>
           <Route element={<Layout />}>
-            <Route index element={<DistrictPage />} />
+            <Route index element={<Navigate to="/scan" replace />} />
             <Route path="scan" element={<ScannerPage />} />
+            <Route path="district" element={<DistrictPage />} />
             <Route path="gas" element={<GaPage />} />
             <Route path="catchment" element={<CatchmentPage />} />
             <Route path="compare" element={<ComparePage />} />

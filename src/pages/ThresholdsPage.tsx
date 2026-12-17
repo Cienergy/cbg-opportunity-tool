@@ -14,121 +14,198 @@ export function ThresholdsPage() {
   const setPelletWeight = (key: keyof ControlParams["pillarWeightsPellet"], value: number) =>
     setParams({ ...params, pillarWeightsPellet: { ...params.pillarWeightsPellet, [key]: value } });
 
+  const isPellet = mode === "pellet";
+
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold text-navy">Thresholds Studio</h1>
+        <h1 className="text-2xl font-semibold text-navy">Settings</h1>
         <p className="mt-1 text-sm text-muted">
-          Tunable policy & sensitivity knobs · currently editing{" "}
-          <span className="font-medium text-navy">{mode === "cbg" ? "CBG" : "Pellets & Briquettes"}</span> defaults
+          Screening gates for{" "}
+          <span className="font-medium text-navy">
+            {isPellet ? "Pellets & briquettes" : "CBG"}
+          </span>
+          . Switch business mode in the header to edit the other set.
         </p>
       </div>
 
       <Card>
-        <CardHeader title="Screening gates" subtitle="Shared demand / surplus / pipeline knobs" />
+        <CardHeader
+          title={isPellet ? "Pellet screening gates" : "CBG screening gates"}
+          subtitle="Shared surplus / pipeline knobs · mode-specific demand"
+        />
         <CardBody className="grid gap-3 md:grid-cols-2">
-          <Field label="Minimum current CBG demand (TPD)">
-            <Input type="number" step="0.1" value={params.netCbgDemandTpd} onChange={(e) => set("netCbgDemandTpd", Number(e.target.value))} />
-          </Field>
+          {!isPellet && (
+            <>
+              <Field label="Minimum current CBG demand (TPD)">
+                <Input
+                  type="number"
+                  step="0.1"
+                  value={params.netCbgDemandTpd}
+                  onChange={(e) => set("netCbgDemandTpd", Number(e.target.value))}
+                />
+              </Field>
+              <Field label="Minimum estimated 5Y demand (TPD)">
+                <Input
+                  type="number"
+                  step="0.1"
+                  value={params.netEstDemand5yTpd}
+                  onChange={(e) => set("netEstDemand5yTpd", Number(e.target.value))}
+                />
+              </Field>
+            </>
+          )}
           <Field label="Minimum biomass surplus (KTPA)">
-            <Input type="number" step="1" value={params.netBiomassSurplusKtpa} onChange={(e) => set("netBiomassSurplusKtpa", Number(e.target.value))} />
+            <Input
+              type="number"
+              step="1"
+              value={params.netBiomassSurplusKtpa}
+              onChange={(e) => set("netBiomassSurplusKtpa", Number(e.target.value))}
+            />
           </Field>
-          <Field label="Minimum estimated 5Y demand (TPD)">
-            <Input type="number" step="0.1" value={params.netEstDemand5yTpd} onChange={(e) => set("netEstDemand5yTpd", Number(e.target.value))} />
-          </Field>
-          <Field label="Nearby GAs in offtake catchment">
-            <Input type="number" min={0} max={20} value={params.nearbyGaLimit} onChange={(e) => set("nearbyGaLimit", Number(e.target.value))} />
-          </Field>
+          {!isPellet && (
+            <Field label="Nearby GAs in offtake catchment">
+              <Input
+                type="number"
+                min={0}
+                max={20}
+                value={params.nearbyGaLimit}
+                onChange={(e) => set("nearbyGaLimit", Number(e.target.value))}
+              />
+            </Field>
+          )}
           <Field label="Direct injection pipeline distance (km)">
-            <Input type="number" value={params.pipelineDirectKm} onChange={(e) => set("pipelineDirectKm", Number(e.target.value))} />
+            <Input
+              type="number"
+              value={params.pipelineDirectKm}
+              onChange={(e) => set("pipelineDirectKm", Number(e.target.value))}
+            />
           </Field>
           <Field label="Cascade reach pipeline distance (km)">
-            <Input type="number" value={params.pipelineCascadeKm} onChange={(e) => set("pipelineCascadeKm", Number(e.target.value))} />
+            <Input
+              type="number"
+              value={params.pipelineCascadeKm}
+              onChange={(e) => set("pipelineCascadeKm", Number(e.target.value))}
+            />
           </Field>
-          <Field label="Competitor default TPD (unpublished)">
-            <Input type="number" value={params.competitorDefaultTpd} onChange={(e) => set("competitorDefaultTpd", Number(e.target.value))} />
-          </Field>
-          <Field label="Sawdust collection efficiency (%)">
-            <Input type="number" min={0} max={100} value={params.sawdustCollectionPct} onChange={(e) => set("sawdustCollectionPct", Number(e.target.value))} />
-          </Field>
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title="CBG pillar weights (%)" subtitle="Demand · Biomass · Pipeline · Competition" />
-        <CardBody className="grid gap-3 md:grid-cols-4">
-          {(["demand", "biomass", "pipeline", "competition"] as const).map((k) => (
-            <Field key={k} label={k}>
+          {isPellet ? (
+            <Field label="Sawdust collection efficiency (%)">
               <Input
                 type="number"
-                value={params.pillarWeightsCbg[k]}
-                onChange={(e) => setCbgWeight(k, Number(e.target.value))}
+                min={0}
+                max={100}
+                value={params.sawdustCollectionPct}
+                onChange={(e) => set("sawdustCollectionPct", Number(e.target.value))}
               />
             </Field>
-          ))}
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title="Pellet pillar weights (%)" subtitle="Offtake · Surplus · Competition · Logistics" />
-        <CardBody className="grid gap-3 md:grid-cols-4">
-          {(["offtake", "surplus", "competition", "logistics"] as const).map((k) => (
-            <Field key={k} label={k}>
+          ) : (
+            <Field label="Competitor default TPD (unpublished)">
               <Input
                 type="number"
-                value={params.pillarWeightsPellet[k]}
-                onChange={(e) => setPelletWeight(k, Number(e.target.value))}
+                value={params.competitorDefaultTpd}
+                onChange={(e) => set("competitorDefaultTpd", Number(e.target.value))}
               />
             </Field>
-          ))}
+          )}
         </CardBody>
       </Card>
 
-      <Card>
-        <CardHeader title="CBG status filter" subtitle="Functional + UC default; include all registered for stress test" />
-        <CardBody className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            {[
-              "Functional",
-              "Completed",
-              "Under Construction",
-              "Yet to start construction",
-            ].map((status) => {
-              const on = params.cbgStatuses.includes(status);
-              return (
-                <button
-                  key={status}
-                  type="button"
-                  className={
-                    on
-                      ? "rounded-full bg-navy px-3 py-1 text-xs text-white"
-                      : "rounded-full border border-line px-3 py-1 text-xs text-muted"
-                  }
-                  onClick={() => {
-                    const next = on
-                      ? params.cbgStatuses.filter((s) => s !== status)
-                      : [...params.cbgStatuses, status];
-                    setParams({ ...params, cbgStatuses: next.length ? next : ["Functional"] });
-                  }}
-                >
-                  {status}
-                </button>
-              );
-            })}
-          </div>
-          <Button
-            variant="secondary"
-            onClick={() =>
-              setParams({
-                ...params,
-                cbgStatuses: ["Functional", "Completed", "Under Construction", "Yet to start construction"],
-              })
-            }
-          >
-            Stress test · all registered
-          </Button>
-        </CardBody>
-      </Card>
+      {isPellet ? (
+        <Card>
+          <CardHeader
+            title="Pellet pillar weights (%)"
+            subtitle="Offtake · Surplus · Competition · Logistics"
+          />
+          <CardBody className="grid gap-3 md:grid-cols-4">
+            {(["offtake", "surplus", "competition", "logistics"] as const).map((k) => (
+              <Field key={k} label={k}>
+                <Input
+                  type="number"
+                  value={params.pillarWeightsPellet[k]}
+                  onChange={(e) => setPelletWeight(k, Number(e.target.value))}
+                />
+              </Field>
+            ))}
+          </CardBody>
+        </Card>
+      ) : (
+        <>
+          <Card>
+            <CardHeader
+              title="CBG pillar weights (%)"
+              subtitle="Demand · Biomass · Pipeline · Competition"
+            />
+            <CardBody className="grid gap-3 md:grid-cols-4">
+              {(["demand", "biomass", "pipeline", "competition"] as const).map((k) => (
+                <Field key={k} label={k}>
+                  <Input
+                    type="number"
+                    value={params.pillarWeightsCbg[k]}
+                    onChange={(e) => setCbgWeight(k, Number(e.target.value))}
+                  />
+                </Field>
+              ))}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="CBG status filter"
+              subtitle="Which plant statuses count as competition"
+            />
+            <CardBody className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  "Functional",
+                  "Completed",
+                  "Under Construction",
+                  "Yet to start construction",
+                ].map((status) => {
+                  const on = params.cbgStatuses.includes(status);
+                  return (
+                    <button
+                      key={status}
+                      type="button"
+                      className={
+                        on
+                          ? "rounded-full bg-navy px-3 py-1 text-xs text-white"
+                          : "rounded-full border border-line px-3 py-1 text-xs text-muted"
+                      }
+                      onClick={() => {
+                        const next = on
+                          ? params.cbgStatuses.filter((s) => s !== status)
+                          : [...params.cbgStatuses, status];
+                        setParams({
+                          ...params,
+                          cbgStatuses: next.length ? next : ["Functional"],
+                        });
+                      }}
+                    >
+                      {status}
+                    </button>
+                  );
+                })}
+              </div>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  setParams({
+                    ...params,
+                    cbgStatuses: [
+                      "Functional",
+                      "Completed",
+                      "Under Construction",
+                      "Yet to start construction",
+                    ],
+                  })
+                }
+              >
+                Include all registered statuses
+              </Button>
+            </CardBody>
+          </Card>
+        </>
+      )}
 
       <div className="flex gap-2">
         <Button variant="primary" onClick={resetParams}>

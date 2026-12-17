@@ -12,8 +12,10 @@ import {
   YAxis,
 } from "recharts";
 import { CatchmentMap } from "../components/CatchmentMap";
+import { MapLayerPanel } from "../components/MapLayerPanel";
 import { Button, Card, CardBody, CardHeader, Field, Select, Stat } from "../components/ui";
 import { useData } from "../lib/DataContext";
+import type { BasemapId } from "../lib/basemaps";
 import { bhuvanLulcForState } from "../lib/bhuvanLayers";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
 import { matchesState } from "../lib/types";
@@ -27,6 +29,15 @@ export function CatchmentPage() {
     if (Number.isFinite(r) && r > 0) return r;
     return mode === "pellet" ? 175 : 45;
   });
+  const [basemap, setBasemap] = useState<BasemapId>("streets");
+  const [layersOpen, setLayersOpen] = useState(true);
+  const [layers, setLayers] = useState({
+    talukas: true,
+    competitors: true,
+    closed: true,
+    bhuvan: true,
+  });
+  const [agro, setAgro] = useState<AgroBundle | null>(null);
 
   useEffect(() => {
     const r = Number(searchParams.get("radius") || "");
@@ -36,13 +47,6 @@ export function CatchmentPage() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [searchParams.get("lat"), searchParams.get("lon"), searchParams.get("district")]);
-  const [layers, setLayers] = useState({
-    talukas: true,
-    pellets: true,
-    closed: true,
-    bhuvan: true,
-  });
-  const [agro, setAgro] = useState<AgroBundle | null>(null);
 
   const state = searchParams.get("state") || "";
   const district = searchParams.get("district") || "";
@@ -127,16 +131,19 @@ export function CatchmentPage() {
     const agro = inRadius.talukas.reduce((s, t) => s + (t.totalSurplusT || 0), 0) / 1000;
     const sawdust = inRadius.talukas.reduce((s, t) => s + (t.sawdustT || 0), 0) / 1000;
     const bagasse = inRadius.mills.reduce((s, m) => s + (m.bagasseSurplusT || 0), 0) / 1000;
-    const competitor =
-      inRadius.pellets.reduce((s, p) => s + (p.capacityTpd || 0), 0) * 300 / 1000; // rough t/yr from TPD
+    const isPellet = mode === "pellet";
+    // Pellets: mapped unit capacity. CBG: district plant capacity proxy (plants lack pins).
+    const competitor = isPellet
+      ? (inRadius.pellets.reduce((s, p) => s + (p.capacityTpd || 0), 0) * 300) / 1000
+      : ((selectedDistrict?.capacityTpd || 0) * 300) / 1000;
     return [
       { name: "Agro surplus", value: agro },
       { name: "Sawdust", value: sawdust },
       { name: "Bagasse", value: bagasse },
-      { name: "Competitor use (est.)", value: -competitor },
+      { name: isPellet ? "Pellet use (est.)" : "CBG use (est.)", value: -competitor },
       { name: "Net available", value: agro + sawdust + bagasse - competitor },
     ];
-  }, [inRadius]);
+  }, [inRadius, mode, selectedDistrict]);
 
   useEffect(() => {
     let cancelled = false;
@@ -235,13 +242,22 @@ ${features
     (t) => matchesState(t.state, selectedDistrict.state) && t.district?.toLowerCase() === selectedDistrict.district?.toLowerCase()
   );
 
+  const isPellet = mode === "pellet";
+  const modeLabel = isPellet ? "Pellets" : "CBG";
+  const competitorCount = isPellet
+    ? inRadius.pellets.length
+    : selectedDistrict.plantCount || 0;
+  const showPelletPins = isPellet && layers.competitors;
+  const showClosedPins = isPellet && layers.closed;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-navy">Catchment Explorer</h1>
-          <p className="mt-1 text-sm text-muted">
-            Embedded Canopy view · taluka surplus, anchors, competitors · export for Layer 2
+          <h1 className="text-2xl font-semibold tracking-tight text-navy">Catchment</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Pin a centre, set radius, toggle layers · scoring for{" "}
+            <span className="font-medium text-navy">{modeLabel}</span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -255,7 +271,7 @@ ${features
       </div>
 
       <Card>
-        <CardBody className="grid gap-3 md:grid-cols-4">
+        <CardBody className="grid gap-3 md:grid-cols-3">
           <Field label="State">
             <Select
               value={state || selectedDistrict.state || ""}
@@ -297,47 +313,13 @@ ${features
               max={300}
               value={radiusKm}
               onChange={(e) => setRadiusKm(Number(e.target.value))}
-              className="w-full"
+              className="mt-2 w-full"
             />
           </Field>
-          <div className="flex flex-wrap items-end gap-3 pb-2 text-xs text-muted">
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={layers.talukas}
-                onChange={(e) => setLayers((l) => ({ ...l, talukas: e.target.checked }))}
-              />
-              Talukas
-            </label>
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={layers.pellets}
-                onChange={(e) => setLayers((l) => ({ ...l, pellets: e.target.checked }))}
-              />
-              Competitors
-            </label>
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={layers.closed}
-                onChange={(e) => setLayers((l) => ({ ...l, closed: e.target.checked }))}
-              />
-              Closed
-            </label>
-            <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={layers.bhuvan}
-                onChange={(e) => setLayers((l) => ({ ...l, bhuvan: e.target.checked }))}
-              />
-              Bhuvan LULC
-            </label>
-          </div>
         </CardBody>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+      <div className="grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
         <Card className="overflow-hidden xl:min-h-full">
           <div className="relative h-[min(72vh,720px)] min-h-[480px] w-full">
             <div className="absolute inset-0">
@@ -345,11 +327,11 @@ ${features
                 center={center}
                 radiusKm={radiusKm}
                 talukas={layers.talukas ? inRadius.talukas : []}
-                pellets={layers.pellets ? inRadius.pellets : []}
-                closed={layers.closed ? inRadius.closed : []}
+                pellets={showPelletPins ? inRadius.pellets : []}
+                closed={showClosedPins ? inRadius.closed : []}
                 showBhuvan={layers.bhuvan}
                 bhuvanLayer={bhuvanLulcForState(selectedDistrict.state)}
-                dark={false}
+                basemap={basemap}
                 onPick={(lat, lon) =>
                   setSearchParams({
                     state: state || selectedDistrict.state || "",
@@ -360,12 +342,31 @@ ${features
                 }
               />
             </div>
-            <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-xl border border-line bg-white/90 px-3 py-2 text-xs text-navy shadow-sm backdrop-blur">
+            <MapLayerPanel
+              basemap={basemap}
+              onBasemap={setBasemap}
+              open={layersOpen}
+              onOpenChange={setLayersOpen}
+              layers={{
+                ...layers,
+                showCompetitors: isPellet,
+                showClosed: isPellet,
+              }}
+              onLayers={(patch) => setLayers((l) => ({ ...l, ...patch }))}
+            />
+            <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-xl border border-line bg-white/95 px-3 py-2 text-xs text-navy shadow-sm backdrop-blur">
               <div className="font-medium">{center.label}</div>
               <div className="text-muted">
-                {radiusKm} km · {inRadius.talukas.length} talukas · {inRadius.pellets.length} competitors ·{" "}
-                {inRadius.closed.length} closed
-                {layers.bhuvan ? " · Bhuvan LULC" : ""}
+                {radiusKm} km · {inRadius.talukas.length} talukas · {competitorCount}{" "}
+                {isPellet
+                  ? competitorCount === 1
+                    ? "pellet unit"
+                    : "pellet units"
+                  : competitorCount === 1
+                    ? "CBG plant (district)"
+                    : "CBG plants (district)"}
+                {isPellet ? ` · ${inRadius.closed.length} closed` : ""}
+                {basemap === "satellite" ? " · satellite" : ""}
               </div>
             </div>
           </div>
@@ -374,15 +375,18 @@ ${features
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <Stat label="Net agro surplus" value={`${fmt(waterfall[0]?.value, 0)} KTPA`} />
+            <Stat
+              label={isPellet ? "Pellet units" : "CBG plants"}
+              value={String(competitorCount)}
+            />
             <Stat label="Sugar mills" value={String(inRadius.mills.length)} />
             <Stat label="Sawmills" value={String(inRadius.saws.length)} />
-            <Stat label="Closed plants" value={String(inRadius.closed.length)} />
           </div>
 
           <Card>
             <CardHeader
-              title="Bhuvan vs DES"
-              subtitle="Triangulation badge from Location Analysis"
+              title="Residue cross-check"
+              subtitle="Our estimate vs Bhuvan and DES"
               action={
                 <span
                   className={
@@ -401,8 +405,8 @@ ${features
             />
             <CardBody className="text-sm text-muted">
               {tri
-                ? `Sheet vs Bhuvan ${fmt((tri.pctVsBhuvan || 0) * 100, 1)}% · vs DES ${fmt((tri.pctVsDes || 0) * 100, 1)}%`
-                : "No triangulation row for this district (Location Analysis coverage is MH/GJ/MP/UP)."}
+                ? `vs Bhuvan ${fmt((tri.pctVsBhuvan || 0) * 100, 1)}% · vs DES ${fmt((tri.pctVsDes || 0) * 100, 1)}%`
+                : "No cross-check for this district yet (available for MH, GJ, MP, UP)."}
             </CardBody>
           </Card>
 

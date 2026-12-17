@@ -317,7 +317,7 @@ export function assessDistrictPellet(d: District, params: ControlParams): Feasib
         { label: "Sugar mills", value: String(mills) },
         { label: "Sawmills", value: String(saws) },
         { label: "Bagasse", value: `${fmt(d.bagasseKtpa, 1)} KTPA` },
-        { label: "Coverage", value: d.hasLocationCoverage ? "Location Analysis" : "Limited" },
+        { label: "Coverage", value: d.hasLocationCoverage ? "Taluka-level" : "District-level" },
       ],
     },
     {
@@ -358,7 +358,7 @@ export function assessDistrictPellet(d: District, params: ControlParams): Feasib
       level: levelFrom(logisticsPts),
       headline:
         logisticsPts >= 75 ? "Dense collection network" : logisticsPts >= 45 ? "Workable logistics" : "Thin logistics footprint",
-      detail: d.hasLocationCoverage ? "Taluka-level Location Analysis" : "Macro-only coverage",
+      detail: d.hasLocationCoverage ? "Taluka-level surplus map" : "District-level coverage only",
       metrics: [
         { label: "Talukas mapped", value: String(d.talukaCount ?? 0) },
         { label: "Sawmills", value: String(saws) },
@@ -394,18 +394,17 @@ export type LiveSignals = {
   tempC?: number | null;
 };
 
-/** District scoring is C–A–P–S: Cultivation → Available residue → Competition → Transport */
+/** District scoring is C–A–P–S (mode-aware competition & residue mix). */
 export function assessDistrict(
   d: District,
   params: ControlParams,
   plants: Plant[] = [],
   _catchment?: GasCatchment | null,
-  _mode: BusinessMode = "cbg",
+  mode: BusinessMode = "cbg",
   live?: LiveSignals | null
 ): Feasibility {
   void _catchment;
-  void _mode;
-  const caps = assessCaps(d, params, plants, live);
+  const caps = assessCaps(d, params, plants, live, mode);
   const pillars: Pillar[] = caps.factors.map((f) => ({
     id: f.id,
     label: `${f.letter} · ${f.label}`,

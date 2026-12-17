@@ -18,6 +18,7 @@ import {
 import { useData } from "../lib/DataContext";
 import {
   assessDistrict,
+  districtKey,
   fmt,
   plantsInDistrict,
   rankDistricts,
@@ -29,7 +30,7 @@ import { matchesState, type District } from "../lib/types";
 import { cn } from "../lib/utils";
 
 export function DistrictPage() {
-  const { data, params, mode, loading, error } = useData();
+  const { data, params, mode, loading, error, toggleCompare, compareIds } = useData();
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("");
@@ -245,6 +246,9 @@ export function DistrictPage() {
           <div>
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <CapsBadge band={feasibility.band} score={feasibility.score} />
+              <span className="rounded-full border border-line px-2.5 py-1 text-xs text-muted">
+                {mode === "pellet" ? "Pellets" : "CBG"}
+              </span>
               {selected.gobardhanEligible != null && (
                 <span
                   className={cn(
@@ -252,7 +256,7 @@ export function DistrictPage() {
                     selected.gobardhanEligible ? "bg-invest-bg text-invest" : "bg-pass-bg text-pass"
                   )}
                 >
-                  GOBARdhan 2026 · {selected.gobardhanEligible ? "Eligible (<50% MSW)" : "MSW guardrail"}
+                  GOBARdhan · {selected.gobardhanEligible ? "Eligible" : "MSW guardrail"}
                 </span>
               )}
               {selected.bhuvanBadge && selected.bhuvanBadge !== "unknown" && (
@@ -261,12 +265,20 @@ export function DistrictPage() {
                 </span>
               )}
             </div>
-            <h1 className="text-3xl font-semibold text-navy">{selected.district}</h1>
+            <h1 className="text-3xl font-semibold tracking-tight text-navy">{selected.district}</h1>
             <p className="mt-1 text-sm text-muted">
               {selected.state} · {feasibility.summary}
             </p>
           </div>
           <div className="no-print flex flex-wrap gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => toggleCompare(districtKey(selected.state, selected.district))}
+            >
+              {compareIds.includes(districtKey(selected.state, selected.district))
+                ? "In compare"
+                : "Add to compare"}
+            </Button>
             <Button variant="secondary" onClick={() => window.print()}>
               <Printer className="h-4 w-4" /> PDF memo
             </Button>
@@ -284,8 +296,17 @@ export function DistrictPage() {
           <Stat label="C–A–P–S score" value={feasibility.score} />
           <Stat label="Agro surplus" value={`${fmt(selected.agroSurplusKtpa || selected.netSurplusKtpa, 0)} KTPA`} />
           <Stat
-            label="Competition"
-            value={`${selected.plantCount} CBG · ${selected.pelletUnitCount || 0} pellet`}
+            label={mode === "pellet" ? "Pellet competition" : "CBG competition"}
+            value={
+              mode === "pellet"
+                ? `${selected.pelletUnitCount || 0} units`
+                : `${selected.plantCount} plants`
+            }
+            hint={
+              mode === "pellet"
+                ? `${selected.closedPlantCount || 0} closed · ${fmt(selected.pelletCapacityTpd, 0)} TPD`
+                : `${localPlants.filter((p) => /functional|completed/i.test(p.status || "")).length} live`
+            }
           />
           <Stat
             label="Pipeline"
@@ -303,7 +324,7 @@ export function DistrictPage() {
                   ? "Sample signals (API key unbound on this host)"
                   : agro?.ok
                     ? "Agromonitoring NDVI · soil · weather"
-                    : "Workbook-only — live feed unavailable"
+                    : "Live feed unavailable — using district residue data"
             }
           />
           <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -363,22 +384,49 @@ export function DistrictPage() {
           </Card>
         )}
 
-        <DistrictCharts district={selected} catchment={catchment} plants={localPlants} />
+        <DistrictCharts
+          district={selected}
+          catchment={catchment}
+          plants={localPlants}
+          mode={mode}
+        />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
-            <CardHeader title="Local plants" subtitle={`${localPlants.length} in district`} />
+            <CardHeader
+              title={mode === "pellet" ? "Pellet / briquette units" : "Local CBG plants"}
+              subtitle={
+                mode === "pellet"
+                  ? `${selected.pelletUnitCount || 0} active · ${selected.closedPlantCount || 0} closed`
+                  : `${localPlants.length} in district`
+              }
+            />
             <div className="max-h-64 overflow-auto">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-white text-xs text-muted">
                   <tr className="border-b border-line">
-                    <th className="px-3 py-2">Plant</th>
+                    <th className="px-3 py-2">{mode === "pellet" ? "Unit" : "Plant"}</th>
                     <th className="px-3 py-2">Status</th>
                     <th className="px-3 py-2">TPD</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {localPlants.slice(0, 40).map((p) => (
+                  {mode === "pellet"
+                    ? (data.pelletUnits || [])
+                        .filter(
+                          (p) =>
+                            matchesState(p.state, selected.state) &&
+                            p.district?.toLowerCase() === selected.district?.toLowerCase()
+                        )
+                        .slice(0, 40)
+                        .map((p, i) => (
+                          <tr key={`${p.company}-${i}`} className="border-b border-line/70">
+                            <td className="px-3 py-2">{p.company || "—"}</td>
+                            <td className="px-3 py-2 text-xs text-muted">{p.status || "operating"}</td>
+                            <td className="px-3 py-2 tabular">{fmt(p.capacityTpd, 0)}</td>
+                          </tr>
+                        ))
+                    : localPlants.slice(0, 40).map((p) => (
                     <tr key={`${p.projectId}-${p.plantName}`} className="border-b border-line/70">
                       <td className="px-3 py-2">{p.plantName}</td>
                       <td className="px-3 py-2 text-xs text-muted">{p.status}</td>
@@ -391,30 +439,67 @@ export function DistrictPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Offtake GAs" subtitle="Home + nearby" />
+            <CardHeader
+              title={mode === "pellet" ? "Industrial anchors" : "Offtake GAs"}
+              subtitle={
+                mode === "pellet"
+                  ? `${selected.sugarMillCount || 0} sugar mills · ${selected.sawmillCount || 0} sawmills`
+                  : "Home + nearby"
+              }
+            />
             <div className="max-h-64 overflow-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-white text-xs text-muted">
-                  <tr className="border-b border-line">
-                    <th className="px-3 py-2">Role</th>
-                    <th className="px-3 py-2">GA</th>
-                    <th className="px-3 py-2">Demand</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {gaRows.slice(0, 40).map((row) => (
-                    <tr key={`${row.role}-${row.ga.gaId}`} className="border-b border-line/70">
-                      <td className="px-3 py-2 text-xs uppercase text-muted">{row.role}</td>
-                      <td className="px-3 py-2">
-                        <Link className="text-navy-2 hover:underline" to={`/gas?ga=${encodeURIComponent(String(row.ga.gaId || ""))}`}>
-                          {row.ga.area}
-                        </Link>
-                      </td>
-                      <td className="px-3 py-2 tabular">{fmt(row.ga.currentDemandTpd, 1)} TPD</td>
+              {mode === "pellet" ? (
+                <div className="space-y-2 p-3 text-sm">
+                  <div className="flex justify-between rounded-lg bg-canvas px-3 py-2">
+                    <span className="text-muted">Sugar mills</span>
+                    <span className="tabular font-semibold">{selected.sugarMillCount || 0}</span>
+                  </div>
+                  <div className="flex justify-between rounded-lg bg-canvas px-3 py-2">
+                    <span className="text-muted">Sawmills</span>
+                    <span className="tabular font-semibold">{selected.sawmillCount || 0}</span>
+                  </div>
+                  <div className="flex justify-between rounded-lg bg-canvas px-3 py-2">
+                    <span className="text-muted">Sawdust</span>
+                    <span className="tabular font-semibold">
+                      {fmt(selected.sawdustKtpa, 0)} KTPA
+                    </span>
+                  </div>
+                  <div className="flex justify-between rounded-lg bg-canvas px-3 py-2">
+                    <span className="text-muted">Bagasse</span>
+                    <span className="tabular font-semibold">
+                      {fmt(selected.bagasseKtpa, 0)} KTPA
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <table className="w-full text-left text-sm">
+                  <thead className="sticky top-0 bg-white text-xs text-muted">
+                    <tr className="border-b border-line">
+                      <th className="px-3 py-2">Role</th>
+                      <th className="px-3 py-2">GA</th>
+                      <th className="px-3 py-2">Demand</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {gaRows.slice(0, 40).map((row) => (
+                      <tr key={`${row.role}-${row.ga.gaId}`} className="border-b border-line/70">
+                        <td className="px-3 py-2 text-xs uppercase text-muted">{row.role}</td>
+                        <td className="px-3 py-2">
+                          <Link
+                            className="text-navy-2 hover:underline"
+                            to={`/gas?ga=${encodeURIComponent(String(row.ga.gaId || ""))}`}
+                          >
+                            {row.ga.area}
+                          </Link>
+                        </td>
+                        <td className="px-3 py-2 tabular">
+                          {fmt(row.ga.currentDemandTpd, 1)} TPD
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           </Card>
         </div>
