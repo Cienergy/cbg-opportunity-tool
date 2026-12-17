@@ -386,7 +386,13 @@ ${features
               <div className="font-medium">{center.label}</div>
               <div className="text-muted">
                 {radiusKm} km · {inRadius.talukas.length} talukas · {competitorCount}{" "}
-                {isPellet ? "pellet units" : "CBG plants (district)"}
+                {isPellet
+                  ? competitorCount === 1
+                    ? "pellet unit"
+                    : "pellet units"
+                  : competitorCount === 1
+                    ? "CBG plant (district)"
+                    : "CBG plants (district)"}
                 {isPellet ? ` · ${inRadius.closed.length} closed` : ""}
                 {layers.bhuvan ? " · land use on" : ""}
               </div>

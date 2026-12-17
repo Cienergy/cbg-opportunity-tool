@@ -63,15 +63,17 @@ export function ThresholdsPage() {
               onChange={(e) => set("netBiomassSurplusKtpa", Number(e.target.value))}
             />
           </Field>
-          <Field label="Nearby GAs in offtake catchment">
-            <Input
-              type="number"
-              min={0}
-              max={20}
-              value={params.nearbyGaLimit}
-              onChange={(e) => set("nearbyGaLimit", Number(e.target.value))}
-            />
-          </Field>
+          {!isPellet && (
+            <Field label="Nearby GAs in offtake catchment">
+              <Input
+                type="number"
+                min={0}
+                max={20}
+                value={params.nearbyGaLimit}
+                onChange={(e) => set("nearbyGaLimit", Number(e.target.value))}
+              />
+            </Field>
+          )}
           <Field label="Direct injection pipeline distance (km)">
             <Input
               type="number"

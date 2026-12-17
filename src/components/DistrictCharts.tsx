@@ -102,82 +102,134 @@ export function DistrictCharts({ district, catchment, plants, mode = "cbg" }: Pr
     },
   ];
 
+  const residueMix = [
+    { name: "Agro surplus", value: district.agroSurplusKtpa || district.netSurplusKtpa || 0 },
+    { name: "Sawdust", value: district.sawdustKtpa || 0 },
+    { name: "Bagasse", value: district.bagasseKtpa || 0 },
+  ].filter((x) => x.value > 0);
+
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card>
-        <CardHeader
-          title="Addressable demand"
-          subtitle={`${fmt(catchment.growthMultiple, 1)}× · ${fmt(catchment.cagrPct, 1)}% CAGR`}
-        />
-        <CardBody className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={growthStack}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="period" tick={{ fontSize: 12 }} />
-              <YAxis unit=" TPD" width={48} tick={{ fontSize: 12 }} />
-              <Tooltip />
-              <Legend />
-              <Bar dataKey="Home GA" stackId="a" fill="#0ea5e9" />
-              <Bar dataKey="Nearby GAs" stackId="a" fill="#d97706" radius={[2, 2, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </CardBody>
-      </Card>
+      {!isPellet && (
+        <>
+          <Card>
+            <CardHeader
+              title="Addressable demand"
+              subtitle={`${fmt(catchment.growthMultiple, 1)}× · ${fmt(catchment.cagrPct, 1)}% CAGR`}
+            />
+            <CardBody className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={growthStack}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="period" tick={{ fontSize: 12 }} />
+                  <YAxis unit=" TPD" width={48} tick={{ fontSize: 12 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="Home GA" stackId="a" fill="#0ea5e9" />
+                  <Bar dataKey="Nearby GAs" stackId="a" fill="#d97706" radius={[2, 2, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardBody>
+          </Card>
 
-      <Card>
-        <CardHeader title="Growth path" />
-        <CardBody className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={trajectory}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="year" />
-              <YAxis width={48} />
-              <Tooltip />
-              <Legend />
-              <Area type="monotone" dataKey="district" name="District only" stroke="#2563eb" fill="#dbeafe" />
-              <Area type="monotone" dataKey="addressable" name="With nearby GAs" stroke="#16a34a" fill="#dcfce7" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </CardBody>
-      </Card>
+          <Card>
+            <CardHeader title="Growth path" />
+            <CardBody className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trajectory}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="year" />
+                  <YAxis width={48} />
+                  <Tooltip />
+                  <Legend />
+                  <Area
+                    type="monotone"
+                    dataKey="district"
+                    name="District only"
+                    stroke="#2563eb"
+                    fill="#dbeafe"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="addressable"
+                    name="With nearby GAs"
+                    stroke="#16a34a"
+                    fill="#dcfce7"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </CardBody>
+          </Card>
 
-      <Card>
-        <CardHeader title="Nearby GA offtake" />
-        <CardBody className="h-72">
-          {gaBars.length === 0 ? (
-            <p className="text-sm text-muted">No GA matches found for this district / peers.</p>
-          ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={gaBars} layout="vertical" margin={{ left: 24, right: 12 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis type="number" />
-                <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="now" name="Today TPD" fill="#2563eb" />
-                <Bar dataKey="y5" name="5Y TPD" fill="#16a34a" />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </CardBody>
-      </Card>
+          <Card>
+            <CardHeader title="Nearby GA offtake" />
+            <CardBody className="h-72">
+              {gaBars.length === 0 ? (
+                <p className="text-sm text-muted">No GA matches found for this district / peers.</p>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={gaBars} layout="vertical" margin={{ left: 24, right: 12 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis type="number" />
+                    <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="now" name="Today TPD" fill="#2563eb" />
+                    <Bar dataKey="y5" name="5Y TPD" fill="#16a34a" />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </CardBody>
+          </Card>
 
-      <Card>
-        <CardHeader title="CGD network growth" />
-        <CardBody className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={infraGrowth}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="metric" />
-              <YAxis width={40} />
-              <Tooltip />
-              <Legend />
-              <Bar dataKey="Today" fill="#d97706" radius={[2, 2, 0, 0]} />
-              <Bar dataKey="Year 5" fill="#16a34a" radius={[2, 2, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </CardBody>
-      </Card>
+          <Card>
+            <CardHeader title="CGD network growth" />
+            <CardBody className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={infraGrowth}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="metric" />
+                  <YAxis width={40} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="Today" fill="#d97706" radius={[2, 2, 0, 0]} />
+                  <Bar dataKey="Year 5" fill="#16a34a" radius={[2, 2, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardBody>
+          </Card>
+        </>
+      )}
+
+      {isPellet && (
+        <Card>
+          <CardHeader title="Residue for pellets" subtitle="KTPA available in district" />
+          <CardBody className="h-64">
+            {residueMix.length === 0 ? (
+              <p className="text-sm text-muted">No residue break-up for this district.</p>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={residueMix}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={48}
+                    outerRadius={88}
+                    paddingAngle={2}
+                  >
+                    {residueMix.map((_, i) => (
+                      <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(v) => `${fmt(Number(v), 1)} KTPA`} />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
+          </CardBody>
+        </Card>
+      )}
 
       <Card>
         <CardHeader title="Biomass mix" subtitle="KTPA" />

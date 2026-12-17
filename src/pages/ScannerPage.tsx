@@ -35,6 +35,7 @@ export function ScannerPage() {
 
   useEffect(() => {
     setFilters((f) => (f.mode === mode ? f : { ...f, mode }));
+    setSelectedId(null);
   }, [mode]);
 
   const locationStates = useMemo(() => {
@@ -86,6 +87,7 @@ export function ScannerPage() {
   const selected = suggestions.find((s) => s.id === selectedId) || null;
   const isPellet = mode === "pellet";
   const modeLabel = isPellet ? "Pellets & briquettes" : "CBG";
+  const sitesTitle = isPellet ? "Best pellet sites" : "Best CBG sites";
 
   const patch = <K extends keyof ScanFilters>(key: K, value: ScanFilters[K]) => {
     setFilters((f) => ({ ...f, [key]: value }));
@@ -214,7 +216,7 @@ export function ScannerPage() {
       <div className="grid gap-4 xl:grid-cols-[1fr_1.05fr]">
         <Card>
           <CardHeader
-            title={`Best ${modeLabel.toLowerCase()} sites`}
+            title={sitesTitle}
             subtitle={`Ranked by ${filters.radiusKm} km catchment fit`}
           />
           <div className="max-h-[70vh] overflow-auto">
