@@ -228,8 +228,21 @@ export function ComparePage() {
 
           {dossiers.length === 0 ? (
             <Card>
-              <CardBody className="py-12 text-center text-sm text-muted">
-                Add 2–3 districts above to see a side-by-side C–A–P–S compare.
+              <CardBody className="flex flex-col items-center gap-4 py-12 text-center">
+                <div className="max-w-sm">
+                  <div className="font-display text-xl font-semibold text-navy">
+                    Shortlist is empty
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                    Add 2–3 districts with the picker above, or pin them from Find while you
+                    browse talukas.
+                  </p>
+                </div>
+                <Link to="/scan">
+                  <Button variant="primary">
+                    Go to Find
+                  </Button>
+                </Link>
               </CardBody>
             </Card>
           ) : (

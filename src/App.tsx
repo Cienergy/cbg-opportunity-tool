@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { DataProvider } from "./lib/DataContext";
 import { Layout } from "./components/Layout";
+import { HomePage } from "./pages/HomePage";
 import { DistrictPage } from "./pages/DistrictPage";
 import { GaPage } from "./pages/GaPage";
 import { ScannerPage } from "./pages/ScannerPage";
@@ -15,14 +16,14 @@ export default function App() {
       <HashRouter>
         <Routes>
           <Route element={<Layout />}>
-            <Route index element={<Navigate to="/scan" replace />} />
+            <Route index element={<HomePage />} />
             <Route path="scan" element={<ScannerPage />} />
             <Route path="district" element={<DistrictPage />} />
             <Route path="gas" element={<GaPage />} />
             <Route path="catchment" element={<CatchmentPage />} />
             <Route path="compare" element={<ComparePage />} />
             <Route path="thresholds" element={<ThresholdsPage />} />
-            <Route path="*" element={<Navigate to="/scan" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
       </HashRouter>

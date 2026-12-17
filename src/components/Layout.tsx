@@ -1,11 +1,23 @@
-import { NavLink, Outlet, Link } from "react-router-dom";
-import { Command, Leaf, MapPinned, Building2, CircleDot, Flame, Scale, SlidersHorizontal } from "lucide-react";
+import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
+import {
+  Command,
+  Leaf,
+  MapPinned,
+  Building2,
+  CircleDot,
+  Flame,
+  Scale,
+  SlidersHorizontal,
+  Home,
+} from "lucide-react";
 import { useData } from "../lib/DataContext";
 import { CommandPalette } from "./CommandPalette";
 import { FreshnessBadge } from "./ui";
+import { WorkflowStrip } from "./WorkflowStrip";
 import { cn } from "../lib/utils";
 
 const links = [
+  { to: "/", label: "Home", icon: Home, end: true },
   { to: "/scan", label: "Find", icon: MapPinned },
   { to: "/district", label: "District", icon: Building2 },
   { to: "/catchment", label: "Catchment", icon: CircleDot },
@@ -16,6 +28,8 @@ const links = [
 
 export function Layout() {
   const { data, mode, setMode, compareIds } = useData();
+  const { pathname } = useLocation();
+  const isHome = pathname === "/" || pathname === "";
 
   return (
     <div className="canopy-grain relative min-h-screen text-ink">
@@ -24,7 +38,7 @@ export function Layout() {
       <div className="relative mx-auto flex min-h-screen max-w-[1500px]">
         {/* Brand rail */}
         <aside className="no-print sticky top-0 hidden h-screen w-[220px] shrink-0 flex-col border-r border-line/60 bg-card/55 px-4 py-5 backdrop-blur-md lg:flex">
-          <Link to="/scan" className="group mb-8 block px-1">
+          <Link to="/" className="group mb-8 block px-1">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-navy text-leaf-soft transition group-hover:scale-[1.03]">
                 <Leaf className="h-5 w-5" />
@@ -47,6 +61,7 @@ export function Layout() {
                 <NavLink
                   key={l.to}
                   to={l.to}
+                  end={l.end}
                   className={({ isActive }) =>
                     cn(
                       "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-muted transition duration-200 hover:bg-mist/70 hover:text-navy",
@@ -106,10 +121,9 @@ export function Layout() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Compact top bar (mobile + desktop utility) */}
           <header className="no-print sticky top-0 z-40 border-b border-line/60 bg-card/70 backdrop-blur-md">
             <div className="flex items-center gap-3 px-4 py-3">
-              <Link to="/scan" className="flex items-center gap-2 lg:hidden">
+              <Link to="/" className="flex items-center gap-2 lg:hidden">
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-navy text-leaf-soft">
                   <Leaf className="h-4 w-4" />
                 </div>
@@ -117,10 +131,16 @@ export function Layout() {
               </Link>
 
               <div className="hidden text-sm text-muted lg:block">
-                Layer 1 site selection ·{" "}
-                <span className="font-semibold text-navy">
-                  {mode === "pellet" ? "Pellets & briquettes" : "Compressed biogas"}
-                </span>
+                {isHome ? (
+                  <span>Welcome · pick a business mode, then find sites</span>
+                ) : (
+                  <>
+                    Layer 1 site selection ·{" "}
+                    <span className="font-semibold text-navy">
+                      {mode === "pellet" ? "Pellets & briquettes" : "Compressed biogas"}
+                    </span>
+                  </>
+                )}
               </div>
 
               <div className="ml-auto flex items-center gap-2">
@@ -168,6 +188,7 @@ export function Layout() {
                   <NavLink
                     key={l.to}
                     to={l.to}
+                    end={l.end}
                     className={({ isActive }) =>
                       cn(
                         "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs text-muted",
@@ -183,7 +204,13 @@ export function Layout() {
             </div>
           </header>
 
-          <main className="animate-fade flex-1 px-4 py-5 md:px-6 md:py-6">
+          <main
+            className={cn(
+              "animate-fade flex-1",
+              isHome ? "px-0 py-0 md:px-0 md:py-0" : "px-4 py-5 md:px-6 md:py-6"
+            )}
+          >
+            {!isHome ? <WorkflowStrip /> : null}
             <Outlet />
           </main>
         </div>
