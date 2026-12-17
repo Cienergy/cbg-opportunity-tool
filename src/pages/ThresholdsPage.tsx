@@ -1,4 +1,4 @@
-import { Button, Card, CardBody, CardHeader, Field, Input } from "../components/ui";
+import { Button, Card, CardBody, CardHeader, Field, Input, PageIntro } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import type { ControlParams } from "../lib/types";
 
@@ -18,16 +18,19 @@ export function ThresholdsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold text-navy">Settings</h1>
-        <p className="mt-1 text-sm text-muted">
-          Screening gates for{" "}
-          <span className="font-medium text-navy">
-            {isPellet ? "Pellets & briquettes" : "CBG"}
-          </span>
-          . Switch business mode in the header to edit the other set.
-        </p>
-      </div>
+      <PageIntro
+        eyebrow="Controls"
+        title="Settings"
+        body={
+          <>
+            Screening gates for{" "}
+            <span className="font-semibold text-navy">
+              {isPellet ? "Pellets & briquettes" : "CBG"}
+            </span>
+            . Switch business mode in the rail to edit the other set.
+          </>
+        }
+      />
 
       <Card>
         <CardHeader

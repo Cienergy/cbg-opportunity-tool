@@ -21,7 +21,7 @@ type Props = {
   onOpenChange: (v: boolean) => void;
 };
 
-/** Kepler / HFN-inspired floating layer + basemap control. */
+/** Floating layer + basemap control — light field-desk chrome. */
 export function MapLayerPanel({
   basemap,
   onBasemap,
@@ -35,16 +35,16 @@ export function MapLayerPanel({
       <button
         type="button"
         onClick={() => onOpenChange(!open)}
-        className="inline-flex items-center gap-2 rounded-xl border border-line bg-white/95 px-3 py-2 text-sm font-medium text-navy shadow-sm backdrop-blur hover:bg-white"
+        className="inline-flex items-center gap-2 rounded-xl border border-line/80 bg-card/95 px-3 py-2 text-sm font-semibold text-navy shadow-[0_1px_0_rgba(20,36,26,0.05)] backdrop-blur hover:border-leaf/40"
       >
-        <Layers className="h-4 w-4" />
+        <Layers className="h-4 w-4 text-leaf" />
         Map layers
       </button>
 
       {open && (
-        <div className="space-y-3 rounded-xl border border-line bg-white/95 p-3 text-sm shadow-lg backdrop-blur">
+        <div className="animate-rise space-y-3 rounded-2xl border border-line/80 bg-card/95 p-3.5 text-sm shadow-[0_8px_30px_rgba(20,36,26,0.08)] backdrop-blur">
           <div>
-            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+            <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
               Basemap
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -52,10 +52,10 @@ export function MapLayerPanel({
                 type="button"
                 onClick={() => onBasemap("streets")}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-lg border px-2 py-2 text-xs",
+                  "flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-medium transition",
                   basemap === "streets"
-                    ? "border-navy bg-canvas font-medium text-navy"
-                    : "border-line text-muted hover:bg-canvas"
+                    ? "border-leaf/50 bg-mist text-navy"
+                    : "border-line text-muted hover:bg-mist/50"
                 )}
               >
                 <MapIcon className="h-4 w-4" />
@@ -65,10 +65,10 @@ export function MapLayerPanel({
                 type="button"
                 onClick={() => onBasemap("satellite")}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-lg border px-2 py-2 text-xs",
+                  "flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-medium transition",
                   basemap === "satellite"
-                    ? "border-navy bg-canvas font-medium text-navy"
-                    : "border-line text-muted hover:bg-canvas"
+                    ? "border-leaf/50 bg-mist text-navy"
+                    : "border-line text-muted hover:bg-mist/50"
                 )}
               >
                 <Satellite className="h-4 w-4" />
@@ -78,7 +78,7 @@ export function MapLayerPanel({
           </div>
 
           <div>
-            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+            <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
               Overlays
             </div>
             <div className="space-y-1.5 text-xs">
@@ -122,15 +122,15 @@ export function MapLayerPanel({
           </div>
 
           <div>
-            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
+            <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
               Earth observation
             </div>
             <ul className="space-y-1.5 text-[11px] text-muted">
               {EARTH_OBS_SOURCES.map((s) => (
                 <li key={s.id} className="leading-snug">
-                  <span className="font-medium text-navy">{s.name}</span>
+                  <span className="font-semibold text-navy">{s.name}</span>
                   {s.status === "wired" || s.status === "basemap" ? (
-                    <span className="ml-1 text-invest">· in map</span>
+                    <span className="ml-1 text-leaf">· live</span>
                   ) : (
                     <span className="ml-1">· portal</span>
                   )}

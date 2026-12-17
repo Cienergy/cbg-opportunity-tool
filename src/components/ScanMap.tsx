@@ -226,7 +226,10 @@ export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 
   }, [suggestions, selectedId, radiusKm]);
 
   return (
-    <div className="relative w-full overflow-hidden rounded-xl border border-line" style={{ height }}>
+    <div
+      className="relative w-full overflow-hidden rounded-2xl border border-line/80 shadow-[0_1px_0_rgba(20,36,26,0.04)]"
+      style={{ height }}
+    >
       <div ref={ref} className="h-full w-full" />
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-line bg-white/95 px-2.5 py-1.5 text-[11px] text-muted shadow-sm">
         {suggestions.length} taluka pins · green = stronger catchment score

@@ -2,27 +2,32 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  --font-sans: "Manrope", "Segoe UI", sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --color-navy: #0b1220;
-  --color-navy-2: #1d4ed8;
-  --color-canvas: #f4f6f8;
-  --color-card: #ffffff;
-  --color-line: #e5e7eb;
-  --color-ink: #0f172a;
-  --color-muted: #64748b;
-  --color-invest: #15803d;
-  --color-invest-bg: #dcfce7;
-  --color-watch: #b45309;
-  --color-watch-bg: #fef3c7;
-  --color-pass: #b91c1c;
-  --color-pass-bg: #fee2e2;
-  --color-biomass: #16a34a;
-  --color-mill: #2563eb;
-  --color-competitor: #d97706;
-  --color-closed: #dc2626;
-  --color-pipe: #0ea5e9;
+  /* Moss field desk — cool canopy greens, not cream/terracotta or purple */
+  --color-navy: #14241a;
+  --color-navy-2: #2f5d42;
+  --color-canvas: #e8f0eb;
+  --color-card: #f7fbf8;
+  --color-line: #c5d6cb;
+  --color-ink: #14241a;
+  --color-muted: #5c7364;
+  --color-leaf: #3d7a55;
+  --color-leaf-soft: #7cb892;
+  --color-mist: #d4e4dc;
+  --color-invest: #2f6b4f;
+  --color-invest-bg: #d7ebe0;
+  --color-watch: #8a6a3a;
+  --color-watch-bg: #f3e9d6;
+  --color-pass: #9b3d3d;
+  --color-pass-bg: #f3dede;
+  --color-biomass: #3d7a55;
+  --color-mill: #3a6d8c;
+  --color-competitor: #b07a3a;
+  --color-closed: #9b3d3d;
+  --color-pipe: #4a8aa3;
 }
 
 @layer base {
@@ -35,18 +40,85 @@
   body {
     margin: 0;
     font-family: var(--font-sans);
-    background: var(--color-canvas);
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
+    background-color: var(--color-canvas);
+    background-image:
+      radial-gradient(1200px 600px at 12% -10%, rgba(124, 184, 146, 0.35), transparent 55%),
+      radial-gradient(900px 500px at 100% 0%, rgba(212, 228, 220, 0.9), transparent 50%),
+      linear-gradient(180deg, #eef5f0 0%, #e2ebe5 45%, #dce8e1 100%);
+    background-attachment: fixed;
   }
 
   * {
     box-sizing: border-box;
   }
 
+  .font-display {
+    font-family: var(--font-display);
+  }
+
   .tabular {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
+  }
+
+  .canopy-grain {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  }
+
+  .canopy-contours {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='none'%3E%3Cpath d='M10 40c40 10 70-20 110 0s70-10 110 10' stroke='%233d7a55' stroke-opacity='0.08' stroke-width='1'/%3E%3Cpath d='M0 90c45 15 80-25 120 0s75-5 120 15' stroke='%233d7a55' stroke-opacity='0.07' stroke-width='1'/%3E%3Cpath d='M20 150c40 12 75-18 115 5s70-8 105 12' stroke='%233d7a55' stroke-opacity='0.06' stroke-width='1'/%3E%3C/svg%3E");
+  }
+
+  @keyframes canopy-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes canopy-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .animate-rise {
+    animation: canopy-rise 0.45s ease-out both;
+  }
+
+  .animate-fade {
+    animation: canopy-fade 0.35s ease-out both;
+  }
+
+  .stagger-1 {
+    animation-delay: 0.05s;
+  }
+  .stagger-2 {
+    animation-delay: 0.1s;
+  }
+  .stagger-3 {
+    animation-delay: 0.16s;
+  }
+
+  /* Soft field silhouette behind home hero — not a floating card */
+  .canopy-home-field {
+    background-image:
+      radial-gradient(circle at 30% 55%, rgba(124, 184, 146, 0.35) 0%, transparent 42%),
+      radial-gradient(circle at 68% 35%, rgba(61, 122, 85, 0.18) 0%, transparent 38%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 480' fill='none'%3E%3Cpath d='M80 320c40-90 110-140 200-150 70-8 120 20 170 10 55-12 95-55 140-40 30 10 45 40 50 80' stroke='%233d7a55' stroke-opacity='0.22' stroke-width='1.4'/%3E%3Cpath d='M40 360c60-70 140-100 230-95 85 5 130 45 200 35 55-8 95-40 140-25' stroke='%233d7a55' stroke-opacity='0.16' stroke-width='1.2'/%3E%3Ccircle cx='420' cy='210' r='5' fill='%233d7a55' fill-opacity='0.35'/%3E%3Ccircle cx='290' cy='185' r='3.5' fill='%233d7a55' fill-opacity='0.28'/%3E%3C/svg%3E");
+    background-position: center right;
+    background-repeat: no-repeat;
+    background-size: cover, cover, min(100%, 640px) auto;
+    mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 100%);
   }
 }
 

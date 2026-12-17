@@ -4,6 +4,14 @@ import { Search } from "lucide-react";
 import { useData } from "../lib/DataContext";
 import { matchesState } from "../lib/types";
 
+const shortcuts = [
+  { type: "go" as const, label: "Home", to: "/" },
+  { type: "go" as const, label: "Find location", to: "/scan" },
+  { type: "go" as const, label: "Catchment map", to: "/catchment" },
+  { type: "go" as const, label: "Compare districts", to: "/compare" },
+  { type: "go" as const, label: "District brief", to: "/district" },
+];
+
 export function CommandPalette() {
   const { data } = useData();
   const navigate = useNavigate();
@@ -23,8 +31,12 @@ export function CommandPalette() {
   }, []);
 
   const hits = useMemo(() => {
-    if (!data || q.trim().length < 1) return [];
     const query = q.trim().toLowerCase();
+    if (!query) return shortcuts;
+
+    const navHits = shortcuts.filter((s) => s.label.toLowerCase().includes(query));
+    if (!data) return navHits;
+
     const districts = data.districts
       .filter(
         (d) =>
@@ -62,55 +74,54 @@ export function CommandPalette() {
         label: `${t.taluka}, ${t.district}`,
         to: `/catchment?state=${encodeURIComponent(t.state || "")}&district=${encodeURIComponent(t.district || "")}&taluka=${encodeURIComponent(t.taluka || "")}`,
       }));
-    return [...districts, ...gas, ...talukas];
+    return [...navHits, ...districts, ...gas, ...talukas];
   }, [data, q]);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-navy/40 p-4 pt-[12vh] no-print" onClick={() => setOpen(false)}>
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-navy/40 p-4 pt-[12vh] no-print"
+      onClick={() => setOpen(false)}
+    >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-white shadow-xl"
+        className="w-full max-w-xl overflow-hidden rounded-2xl border border-line/80 bg-card/95 shadow-[0_12px_40px_rgba(20,36,26,0.18)] backdrop-blur"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2 border-b border-line px-3 py-3">
+        <div className="flex items-center gap-2 border-b border-line/70 px-3 py-3">
           <Search className="h-4 w-4 text-muted" />
           <input
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Jump to district, GA, taluka…"
+            placeholder="Go to a tool, or search district / GA / taluka…"
             className="w-full bg-transparent text-sm outline-none"
           />
           <kbd className="rounded border border-line px-1.5 py-0.5 text-[10px] text-muted">esc</kbd>
         </div>
         <div className="max-h-80 overflow-auto p-2">
-          {hits.length === 0 ? (
-            <div className="px-3 py-6 text-center text-sm text-muted">Type to search · Cmd/Ctrl + K</div>
-          ) : (
-            hits.map((h) => (
-              <button
-                key={h.to + h.label}
-                type="button"
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-canvas"
-                onClick={() => {
-                  navigate(h.to);
-                  setOpen(false);
-                  setQ("");
-                }}
-              >
-                <span>{h.label}</span>
-                <span className="text-[11px] uppercase tracking-wide text-muted">{h.type}</span>
-              </button>
-            ))
-          )}
+          {hits.map((h) => (
+            <button
+              key={h.to + h.label}
+              type="button"
+              className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-mist/70"
+              onClick={() => {
+                navigate(h.to);
+                setOpen(false);
+                setQ("");
+              }}
+            >
+              <span className="font-medium text-navy">{h.label}</span>
+              <span className="text-[11px] uppercase tracking-wide text-muted">{h.type}</span>
+            </button>
+          ))}
         </div>
         {data && q.length >= 2 && (
-          <div className="border-t border-line px-3 py-2 text-[11px] text-muted">
+          <div className="border-t border-line/70 px-3 py-2 text-[11px] text-muted">
             Tip: open catchment for{" "}
-            {data.districts.find((d) => matchesState(d.state, q) || d.district?.toLowerCase().includes(q.toLowerCase()))?.district ||
-              "a district"}{" "}
-            via Catchment Explorer
+            {data.districts.find(
+              (d) => matchesState(d.state, q) || d.district?.toLowerCase().includes(q.toLowerCase())
+            )?.district || "a district"}
           </div>
         )}
       </div>
