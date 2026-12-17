@@ -6,7 +6,7 @@ import { FreshnessBadge } from "./ui";
 import { cn } from "../lib/utils";
 
 const links = [
-  { to: "/scan", label: "Scanner", end: false },
+  { to: "/scan", label: "Find location", end: false },
   { to: "/", label: "Dossier", end: true },
   { to: "/gas", label: "GAs", end: false },
   { to: "/catchment", label: "Catchment", end: false },

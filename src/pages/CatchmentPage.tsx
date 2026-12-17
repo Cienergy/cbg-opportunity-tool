@@ -22,7 +22,20 @@ import { fmt, haversineKm } from "../lib/utils";
 export function CatchmentPage() {
   const { data, mode, loading, error } = useData();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [radiusKm, setRadiusKm] = useState(mode === "pellet" ? 175 : 45);
+  const [radiusKm, setRadiusKm] = useState(() => {
+    const r = Number(new URLSearchParams(window.location.hash.split("?")[1] || "").get("radius"));
+    if (Number.isFinite(r) && r > 0) return r;
+    return mode === "pellet" ? 175 : 45;
+  });
+
+  useEffect(() => {
+    const r = Number(searchParams.get("radius") || "");
+    if (Number.isFinite(r) && r > 0) setRadiusKm(r);
+  }, [searchParams]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [searchParams.get("lat"), searchParams.get("lon"), searchParams.get("district")]);
   const [layers, setLayers] = useState({
     talukas: true,
     pellets: true,

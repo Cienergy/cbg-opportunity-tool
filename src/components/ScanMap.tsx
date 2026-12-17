@@ -1,0 +1,236 @@
+import { useEffect, useRef } from "react";
+import type { Feature, FeatureCollection } from "geojson";
+import {
+  Map as MaplibreMap,
+  NavigationControl,
+  Popup,
+  setWorkerUrl,
+  type GeoJSONSource,
+  type MapLayerMouseEvent,
+} from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import type { TalukaSuggestion } from "../lib/scanLocations";
+
+setWorkerUrl(maplibreWorkerUrl);
+
+type Props = {
+  suggestions: TalukaSuggestion[];
+  selectedId: string | null;
+  radiusKm: number;
+  onSelect: (id: string) => void;
+  height?: number;
+};
+
+function circlePolygon(lat: number, lon: number, radiusKm: number, points = 64) {
+  const coords: [number, number][] = [];
+  const R = 6371;
+  for (let i = 0; i <= points; i++) {
+    const bearing = (i / points) * 2 * Math.PI;
+    const lat1 = (lat * Math.PI) / 180;
+    const lon1 = (lon * Math.PI) / 180;
+    const ang = radiusKm / R;
+    const lat2 = Math.asin(
+      Math.sin(lat1) * Math.cos(ang) + Math.cos(lat1) * Math.sin(ang) * Math.cos(bearing)
+    );
+    const lon2 =
+      lon1 +
+      Math.atan2(
+        Math.sin(bearing) * Math.sin(ang) * Math.cos(lat1),
+        Math.cos(ang) - Math.sin(lat1) * Math.sin(lat2)
+      );
+    coords.push([(lon2 * 180) / Math.PI, (lat2 * 180) / Math.PI]);
+  }
+  return {
+    type: "Feature" as const,
+    properties: {},
+    geometry: { type: "Polygon" as const, coordinates: [coords] },
+  };
+}
+
+export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 560 }: Props) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<MaplibreMap | null>(null);
+  const popupRef = useRef<Popup | null>(null);
+  const onSelectRef = useRef(onSelect);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
+
+  useEffect(() => {
+    if (!ref.current || mapRef.current) return;
+    const map = new MaplibreMap({
+      container: ref.current,
+      style: "https://tiles.openfreemap.org/styles/positron",
+      center: [72.5, 22.5],
+      zoom: 6,
+      attributionControl: false,
+    });
+    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    map.on("load", () => map.resize());
+    requestAnimationFrame(() => map.resize());
+    mapRef.current = map;
+    return () => {
+      popupRef.current?.remove();
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const sync = () => {
+      const features = suggestions
+        .filter((s) => s.taluka.lat != null && s.taluka.lon != null)
+        .map((s) => ({
+          type: "Feature" as const,
+          properties: {
+            id: s.id,
+            score: s.score,
+            selected: s.id === selectedId ? 1 : 0,
+            name: s.taluka.taluka,
+            district: s.taluka.district,
+            surplus: Math.round(s.biomassInRadiusKtpa),
+          },
+          geometry: {
+            type: "Point" as const,
+            coordinates: [s.taluka.lon!, s.taluka.lat!],
+          },
+        }));
+
+      const fc = { type: "FeatureCollection" as const, features };
+      const src = map.getSource("scan-pins") as GeoJSONSource | undefined;
+      if (src) src.setData(fc);
+      else {
+        map.addSource("scan-pins", { type: "geojson", data: fc });
+        map.addLayer({
+          id: "scan-pins-halo",
+          type: "circle",
+          source: "scan-pins",
+          paint: {
+            "circle-radius": ["case", ["==", ["get", "selected"], 1], 16, 10],
+            "circle-color": "#0ea5e9",
+            "circle-opacity": ["case", ["==", ["get", "selected"], 1], 0.25, 0],
+          },
+        });
+        map.addLayer({
+          id: "scan-pins-circle",
+          type: "circle",
+          source: "scan-pins",
+          paint: {
+            "circle-radius": [
+              "interpolate",
+              ["linear"],
+              ["get", "score"],
+              30,
+              5,
+              70,
+              8,
+              100,
+              11,
+            ],
+            "circle-color": [
+              "interpolate",
+              ["linear"],
+              ["get", "score"],
+              30,
+              "#94a3b8",
+              45,
+              "#ca8a04",
+              70,
+              "#16a34a",
+              100,
+              "#14532d",
+            ],
+            "circle-stroke-width": ["case", ["==", ["get", "selected"], 1], 2.5, 1],
+            "circle-stroke-color": ["case", ["==", ["get", "selected"], 1], "#0284c7", "#fff"],
+            "circle-opacity": 0.9,
+          },
+        });
+
+        map.on("mouseenter", "scan-pins-circle", () => {
+          map.getCanvas().style.cursor = "pointer";
+        });
+        map.on("mouseleave", "scan-pins-circle", () => {
+          map.getCanvas().style.cursor = "";
+        });
+        map.on("click", "scan-pins-circle", (e: MapLayerMouseEvent) => {
+          const f = e.features?.[0];
+          const id = f?.properties?.id;
+          if (typeof id === "string") onSelectRef.current(id);
+        });
+      }
+
+      const selected = suggestions.find((s) => s.id === selectedId);
+      if (selected?.taluka.lat != null && selected.taluka.lon != null) {
+        const circle = circlePolygon(selected.taluka.lat, selected.taluka.lon, radiusKm);
+        const rSrc = map.getSource("scan-radius") as GeoJSONSource | undefined;
+        if (rSrc) rSrc.setData(circle);
+        else {
+          map.addSource("scan-radius", { type: "geojson", data: circle });
+          map.addLayer(
+            {
+              id: "scan-radius-fill",
+              type: "fill",
+              source: "scan-radius",
+              paint: { "fill-color": "#16a34a", "fill-opacity": 0.1 },
+            },
+            "scan-pins-halo"
+          );
+          map.addLayer(
+            {
+              id: "scan-radius-line",
+              type: "line",
+              source: "scan-radius",
+              paint: { "line-color": "#14532d", "line-width": 2 },
+            },
+            "scan-pins-halo"
+          );
+        }
+
+        popupRef.current?.remove();
+        popupRef.current = new Popup({ closeButton: false, offset: 12 })
+          .setLngLat([selected.taluka.lon, selected.taluka.lat])
+          .setHTML(
+            `<strong>${selected.taluka.taluka}</strong><br/>${selected.taluka.district} · score ${selected.score}<br/>${radiusKm} km catchment · ${Math.round(selected.biomassInRadiusKtpa)} KTPA`
+          )
+          .addTo(map);
+
+        map.easeTo({
+          center: [selected.taluka.lon, selected.taluka.lat],
+          zoom: radiusKm > 150 ? 6.2 : radiusKm > 80 ? 7 : 8,
+        });
+      } else if (features.length) {
+        const empty: FeatureCollection = {
+          type: "FeatureCollection",
+          features: [] as Feature[],
+        };
+        const rSrc = map.getSource("scan-radius") as GeoJSONSource | undefined;
+        if (rSrc) rSrc.setData(empty);
+        popupRef.current?.remove();
+        const lngs = features.map((f) => f.geometry.coordinates[0]);
+        const lats = features.map((f) => f.geometry.coordinates[1]);
+        map.fitBounds(
+          [
+            [Math.min(...lngs), Math.min(...lats)],
+            [Math.max(...lngs), Math.max(...lats)],
+          ],
+          { padding: 48, maxZoom: 8 }
+        );
+      }
+    };
+
+    if (map.isStyleLoaded()) sync();
+    else map.once("load", sync);
+  }, [suggestions, selectedId, radiusKm]);
+
+  return (
+    <div className="relative w-full overflow-hidden rounded-xl border border-line" style={{ height }}>
+      <div ref={ref} className="h-full w-full" />
+      <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-line bg-white/95 px-2.5 py-1.5 text-[11px] text-muted shadow-sm">
+        {suggestions.length} taluka pins · green = stronger catchment score
+      </div>
+    </div>
+  );
+}
