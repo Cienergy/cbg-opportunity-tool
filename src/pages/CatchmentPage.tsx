@@ -1,0 +1,406 @@
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { CatchmentMap } from "../components/CatchmentMap";
+import { Button, Card, CardBody, CardHeader, Field, Select, Stat } from "../components/ui";
+import { useData } from "../lib/DataContext";
+import { matchesState } from "../lib/types";
+import { fmt, haversineKm } from "../lib/utils";
+
+export function CatchmentPage() {
+  const { data, mode, loading, error } = useData();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [radiusKm, setRadiusKm] = useState(mode === "pellet" ? 175 : 45);
+  const [layers, setLayers] = useState({
+    talukas: true,
+    pellets: true,
+    closed: true,
+  });
+
+  const state = searchParams.get("state") || "";
+  const district = searchParams.get("district") || "";
+
+  const selectedDistrict = useMemo(() => {
+    if (!data) return null;
+    if (state && district) {
+      return (
+        data.districts.find(
+          (d) => matchesState(d.state, state) && d.district?.toLowerCase() === district.toLowerCase()
+        ) || null
+      );
+    }
+    return data.districts.find((d) => d.hasLocationCoverage && d.lat != null) || data.districts[0] || null;
+  }, [data, state, district]);
+
+  const center = useMemo(() => {
+    const pinLat = searchParams.get("lat");
+    const pinLon = searchParams.get("lon");
+    if (pinLat && pinLon) {
+      return { lat: Number(pinLat), lon: Number(pinLon), label: "Dropped PIN" };
+    }
+    if (selectedDistrict?.lat != null && selectedDistrict?.lon != null) {
+      return {
+        lat: selectedDistrict.lat,
+        lon: selectedDistrict.lon,
+        label: `${selectedDistrict.district}`,
+      };
+    }
+    // fallback Pune-ish for demo when coords missing
+    return { lat: 18.52, lon: 73.85, label: selectedDistrict?.district || "Center" };
+  }, [searchParams, selectedDistrict]);
+
+  const inRadius = useMemo(() => {
+    if (!data) {
+      return { talukas: [], pellets: [], closed: [], mills: [], saws: [] };
+    }
+    const talukas = (data.talukas || [])
+      .filter((t) => t.lat != null && t.lon != null)
+      .map((t) => ({
+        ...t,
+        distanceKm: haversineKm(center, { lat: t.lat!, lon: t.lon! }),
+      }))
+      .filter((t) => t.distanceKm <= radiusKm)
+      .sort((a, b) => a.distanceKm - b.distanceKm);
+
+    const pellets = (data.pelletUnits || [])
+      .filter((p) => p.lat != null && p.lon != null)
+      .map((p) => ({
+        ...p,
+        distanceKm: haversineKm(center, { lat: p.lat!, lon: p.lon! }),
+      }))
+      .filter((p) => p.distanceKm <= radiusKm);
+
+    const closed = (data.closedPlants || [])
+      .filter((p) => p.lat != null && p.lon != null)
+      .map((p) => ({
+        ...p,
+        distanceKm: haversineKm(center, { lat: p.lat!, lon: p.lon! }),
+      }))
+      .filter((p) => p.distanceKm <= radiusKm);
+
+    const mills = (data.sugarMills || []).filter((m) =>
+      talukas.some(
+        (t) =>
+          matchesState(t.state, m.state) &&
+          t.district?.toLowerCase() === (m.district || "").toLowerCase()
+      )
+    );
+    const saws = (data.sawmills || []).filter((m) =>
+      talukas.some(
+        (t) =>
+          matchesState(t.state, m.state) &&
+          t.district?.toLowerCase() === (m.district || "").toLowerCase()
+      )
+    );
+
+    return { talukas, pellets, closed, mills, saws };
+  }, [data, center, radiusKm]);
+
+  const waterfall = useMemo(() => {
+    const agro = inRadius.talukas.reduce((s, t) => s + (t.totalSurplusT || 0), 0) / 1000;
+    const sawdust = inRadius.talukas.reduce((s, t) => s + (t.sawdustT || 0), 0) / 1000;
+    const bagasse = inRadius.mills.reduce((s, m) => s + (m.bagasseSurplusT || 0), 0) / 1000;
+    const competitor =
+      inRadius.pellets.reduce((s, p) => s + (p.capacityTpd || 0), 0) * 300 / 1000; // rough t/yr from TPD
+    return [
+      { name: "Agro surplus", value: agro },
+      { name: "Sawdust", value: sawdust },
+      { name: "Bagasse", value: bagasse },
+      { name: "Competitor use (est.)", value: -competitor },
+      { name: "Net available", value: agro + sawdust + bagasse - competitor },
+    ];
+  }, [inRadius]);
+
+  const seasonality = useMemo(() => {
+    // Proxy climate/greenness curves from crop mix until Canopy live bridge is wired.
+    const rice = inRadius.talukas.reduce((s, t) => s + t.riceT, 0);
+    const wheat = inRadius.talukas.reduce((s, t) => s + t.wheatT, 0);
+    const sugar = inRadius.talukas.reduce((s, t) => s + t.sugarcaneT, 0);
+    const base = Math.max(1, rice + wheat + sugar);
+    return [
+      { month: "Jan", rainfall: 8, greenness: 35 + (wheat / base) * 40 },
+      { month: "Mar", rainfall: 12, greenness: 30 + (wheat / base) * 25 },
+      { month: "May", rainfall: 25, greenness: 28 },
+      { month: "Jul", rainfall: 220, greenness: 55 + (rice / base) * 35 },
+      { month: "Sep", rainfall: 160, greenness: 62 + (sugar / base) * 20 },
+      { month: "Nov", rainfall: 30, greenness: 48 },
+    ];
+  }, [inRadius]);
+
+  const exportGeo = (type: "geojson" | "kml") => {
+    const features = inRadius.talukas
+      .filter((t) => t.lat != null && t.lon != null)
+      .map((t) => ({
+        type: "Feature" as const,
+        properties: {
+          taluka: t.taluka,
+          district: t.district,
+          state: t.state,
+          surplusT: t.totalSurplusT,
+          distanceKm: t.distanceKm,
+        },
+        geometry: { type: "Point" as const, coordinates: [t.lon!, t.lat!] },
+      }));
+    const fc = {
+      type: "FeatureCollection",
+      features: [
+        ...features,
+        {
+          type: "Feature",
+          properties: { name: "catchment-center", radiusKm },
+          geometry: { type: "Point", coordinates: [center.lon, center.lat] },
+        },
+      ],
+    };
+    if (type === "geojson") {
+      const blob = new Blob([JSON.stringify(fc, null, 2)], { type: "application/geo+json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `canopy-catchment-${radiusKm}km.geojson`;
+      a.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
+    const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Canopy Catchment</name>
+${features
+  .map(
+    (f) => `<Placemark><name>${f.properties.taluka}</name><Point><coordinates>${f.geometry.coordinates.join(",")},0</coordinates></Point></Placemark>`
+  )
+  .join("\n")}
+</Document></kml>`;
+    const blob = new Blob([kml], { type: "application/vnd.google-earth.kml+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `canopy-catchment-${radiusKm}km.kml`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  if (loading) return <div className="py-16 text-center text-muted">Loading catchment…</div>;
+  if (error || !data || !selectedDistrict) {
+    return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
+  }
+
+  const states = [...new Set(data.districts.map((d) => d.state).filter(Boolean))].sort() as string[];
+  const districts = data.districts
+    .filter((d) => !state || matchesState(d.state, state || selectedDistrict.state))
+    .map((d) => d.district)
+    .filter(Boolean) as string[];
+
+  const tri = (data.triangulation || []).find(
+    (t) => matchesState(t.state, selectedDistrict.state) && t.district?.toLowerCase() === selectedDistrict.district?.toLowerCase()
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-navy">Catchment Explorer</h1>
+          <p className="mt-1 text-sm text-muted">
+            Embedded Canopy view · taluka surplus, anchors, competitors · export for Layer 2
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => exportGeo("geojson")}>
+            Export GeoJSON
+          </Button>
+          <Button variant="secondary" onClick={() => exportGeo("kml")}>
+            Export KML
+          </Button>
+        </div>
+      </div>
+
+      <Card>
+        <CardBody className="grid gap-3 md:grid-cols-4">
+          <Field label="State">
+            <Select
+              value={state || selectedDistrict.state || ""}
+              onChange={(e) =>
+                setSearchParams({
+                  state: e.target.value,
+                  district: "",
+                })
+              }
+            >
+              {states.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="District">
+            <Select
+              value={district || selectedDistrict.district || ""}
+              onChange={(e) =>
+                setSearchParams({
+                  state: state || selectedDistrict.state || "",
+                  district: e.target.value,
+                })
+              }
+            >
+              {districts.map((d) => (
+                <option key={`${state || selectedDistrict.state}-${d}`} value={d}>
+                  {d}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={`Radius · ${radiusKm} km`}>
+            <input
+              type="range"
+              min={15}
+              max={300}
+              value={radiusKm}
+              onChange={(e) => setRadiusKm(Number(e.target.value))}
+              className="w-full"
+            />
+          </Field>
+          <div className="flex flex-wrap items-end gap-3 pb-2 text-xs text-muted">
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={layers.talukas}
+                onChange={(e) => setLayers((l) => ({ ...l, talukas: e.target.checked }))}
+              />
+              Talukas
+            </label>
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={layers.pellets}
+                onChange={(e) => setLayers((l) => ({ ...l, pellets: e.target.checked }))}
+              />
+              Competitors
+            </label>
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={layers.closed}
+                onChange={(e) => setLayers((l) => ({ ...l, closed: e.target.checked }))}
+              />
+              Closed
+            </label>
+          </div>
+        </CardBody>
+      </Card>
+
+      <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+        <Card className="overflow-hidden bg-navy xl:min-h-full">
+          <div className="relative h-[min(72vh,720px)] min-h-[480px] w-full">
+            <div className="absolute inset-0">
+              <CatchmentMap
+                center={center}
+                radiusKm={radiusKm}
+                talukas={layers.talukas ? inRadius.talukas : []}
+                pellets={layers.pellets ? inRadius.pellets : []}
+                closed={layers.closed ? inRadius.closed : []}
+                onPick={(lat, lon) =>
+                  setSearchParams({
+                    state: state || selectedDistrict.state || "",
+                    district: district || selectedDistrict.district || "",
+                    lat: String(lat),
+                    lon: String(lon),
+                  })
+                }
+              />
+            </div>
+            <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-xl border border-white/10 bg-navy/70 px-3 py-2 text-xs text-white backdrop-blur">
+              <div className="font-medium">{center.label}</div>
+              <div className="opacity-80">
+                {radiusKm} km · {inRadius.talukas.length} talukas · {inRadius.pellets.length} competitors ·{" "}
+                {inRadius.closed.length} closed
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Stat label="Net agro surplus" value={`${fmt(waterfall[0]?.value, 0)} KTPA`} />
+            <Stat label="Sugar mills" value={String(inRadius.mills.length)} />
+            <Stat label="Sawmills" value={String(inRadius.saws.length)} />
+            <Stat label="Closed plants" value={String(inRadius.closed.length)} />
+          </div>
+
+          <Card>
+            <CardHeader
+              title="Bhuvan vs DES"
+              subtitle="Triangulation badge from Location Analysis"
+              action={
+                <span
+                  className={
+                    tri?.badge === "ok"
+                      ? "text-invest"
+                      : tri?.badge === "warn"
+                        ? "text-watch"
+                        : tri?.badge === "fail"
+                          ? "text-pass"
+                          : "text-muted"
+                  }
+                >
+                  {tri?.badge || "n/a"}
+                </span>
+              }
+            />
+            <CardBody className="text-sm text-muted">
+              {tri
+                ? `Sheet vs Bhuvan ${fmt((tri.pctVsBhuvan || 0) * 100, 1)}% · vs DES ${fmt((tri.pctVsDes || 0) * 100, 1)}%`
+                : "No triangulation row for this district (Location Analysis coverage is MH/GJ/MP/UP)."}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Net surplus waterfall"
+              subtitle="KTPA inside radius"
+            />
+            <CardBody className="h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={waterfall}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-15} textAnchor="end" height={60} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="value" fill="#16a34a" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="3-yr rainfall & greenness"
+              subtitle="Proxy from crop seasonality · Canopy live bridge offline"
+            />
+            <CardBody className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={seasonality}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Area type="monotone" dataKey="rainfall" stroke="#0ea5e9" fill="#bae6fd" name="Rainfall idx" />
+                  <Area type="monotone" dataKey="greenness" stroke="#16a34a" fill="#bbf7d0" name="Greenness idx" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </CardBody>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

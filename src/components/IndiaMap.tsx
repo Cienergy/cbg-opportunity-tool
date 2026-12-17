@@ -1,78 +1,105 @@
-import { useEffect, useMemo, useState } from "react";
-import { MapContainer, TileLayer, GeoJSON, useMap } from "react-leaflet";
-import type { FeatureCollection, Feature, Geometry } from "geojson";
+import { useEffect, useState } from "react";
+import { GeoJSON, MapContainer, TileLayer, useMap } from "react-leaflet";
+import type { Feature, FeatureCollection, Geometry } from "geojson";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { matchesState } from "../lib/types";
+import { normalizeStateName } from "../lib/types";
 
 type Props = {
-  selectedState: string | null;
-  onSelectState: (state: string | null) => void;
+  selectedState?: string | null;
   metricByState?: Record<string, number>;
+  onSelectState?: (state: string | null) => void;
   height?: number;
 };
 
-function FlyTo({ feature }: { feature: Feature<Geometry> | null }) {
+function FitIndia() {
   const map = useMap();
   useEffect(() => {
-    if (!feature) {
-      map.setView([22.5, 82], 4.6);
-      return;
-    }
-    const layer = L.geoJSON(feature);
-    const b = layer.getBounds();
-    if (b.isValid()) map.fitBounds(b.pad(0.1));
-  }, [feature, map]);
+    map.setView([22.5, 82], 4.3);
+  }, [map]);
   return null;
 }
 
-export function IndiaMap({ selectedState, onSelectState, metricByState = {}, height = 280 }: Props) {
+export function IndiaMap({
+  selectedState,
+  metricByState = {},
+  onSelectState,
+  height = 280,
+}: Props) {
   const [geo, setGeo] = useState<FeatureCollection | null>(null);
 
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}data/india-states.geojson`)
-      .then((r) => r.json())
-      .then(setGeo)
-      .catch(console.error);
+    let cancelled = false;
+    (async () => {
+      const res = await fetch(`${import.meta.env.BASE_URL}data/india-states.geojson`);
+      const json = (await res.json()) as FeatureCollection;
+      if (!cancelled) setGeo(json);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const max = useMemo(() => Math.max(1, ...Object.values(metricByState), 1), [metricByState]);
-  const selectedFeature = useMemo(() => {
-    if (!geo || !selectedState) return null;
-    return geo.features.find((f) => matchesState(String(f.properties?.NAME_1 || ""), selectedState)) || null;
-  }, [geo, selectedState]);
-
-  const style = (feature?: Feature) => {
-    const name = String(feature?.properties?.NAME_1 || "");
-    const key = Object.keys(metricByState).find((k) => matchesState(k, name));
-    const v = key ? metricByState[key] : 0;
-    const t = v / max;
-    const selected = selectedState && matchesState(selectedState, name);
-    return {
-      fillColor: selected ? "#0d9488" : `rgba(59, 130, 246, ${0.12 + t * 0.55})`,
-      weight: selected ? 2 : 1,
-      color: selected ? "#0f766e" : "rgba(100, 116, 139, 0.45)",
-      fillOpacity: 0.92,
-    };
-  };
+  const values = Object.values(metricByState);
+  const max = values.length ? Math.max(...values) : 100;
 
   return (
-    <div className="map-wrap" style={{ height }}>
-      <MapContainer center={[22.5, 82]} zoom={4.6} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
+    <div className="overflow-hidden rounded-xl border border-line" style={{ height }}>
+      <MapContainer
+        center={[22.5, 82]}
+        zoom={4.3}
+        style={{ height: "100%", width: "100%", background: "#0f172a" }}
+        zoomControl={false}
+        attributionControl={false}
+      >
         <TileLayer
-          attribution='&copy; OSM'
-          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+          attribution="Tiles &copy; Esri"
         />
-        <FlyTo feature={selectedFeature} />
+        <FitIndia />
         {geo && (
           <GeoJSON
-            key={selectedState || "all"}
+            key={`${selectedState}-${max}`}
             data={geo}
-            style={style as L.StyleFunction}
-            onEachFeature={(feature, layer) => {
-              const name = String(feature.properties?.NAME_1 || "");
-              layer.bindTooltip(name);
-              layer.on({ click: () => onSelectState(name) });
+            style={(feature) => {
+              const name = String(
+                feature?.properties?.st_nm ||
+                  feature?.properties?.NAME_1 ||
+                  feature?.properties?.name ||
+                  ""
+              );
+              const score = metricByState[name] ?? metricByState[Object.keys(metricByState).find((k) => normalizeStateName(k) === normalizeStateName(name)) || ""] ?? 0;
+              const t = max ? score / max : 0;
+              const selected = selectedState && normalizeStateName(selectedState) === normalizeStateName(name);
+              return {
+                fillColor: score
+                  ? `rgba(22, 163, 74, ${0.15 + t * 0.7})`
+                  : "rgba(148, 163, 184, 0.15)",
+                weight: selected ? 2 : 0.6,
+                color: selected ? "#38bdf8" : "#334155",
+                fillOpacity: 0.85,
+              };
+            }}
+            onEachFeature={(feature: Feature<Geometry>, layer) => {
+              const name = String(
+                feature.properties?.st_nm ||
+                  feature.properties?.NAME_1 ||
+                  feature.properties?.name ||
+                  ""
+              );
+              layer.on({
+                click: () => onSelectState?.(name),
+                mouseover: (e) => {
+                  const target = e.target as L.Path;
+                  target.setStyle({ weight: 2, color: "#e2e8f0" });
+                },
+                mouseout: (e) => {
+                  const target = e.target as L.Path;
+                  const selected = selectedState && normalizeStateName(selectedState) === normalizeStateName(name);
+                  target.setStyle({ weight: selected ? 2 : 0.6, color: selected ? "#38bdf8" : "#334155" });
+                },
+              });
+              layer.bindTooltip(name, { sticky: true });
             }}
           />
         )}

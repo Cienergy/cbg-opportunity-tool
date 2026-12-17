@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-navy: #0f172a;
+  --color-navy-2: #1f4e78;
+  --color-canvas: #f8fafc;
+  --color-card: #ffffff;
+  --color-line: #e2e8f0;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+  --color-invest: #15803d;
+  --color-invest-bg: #dcfce7;
+  --color-watch: #b45309;
+  --color-watch-bg: #fef3c7;
+  --color-pass: #b91c1c;
+  --color-pass-bg: #fee2e2;
+  --color-biomass: #16a34a;
+  --color-mill: #2563eb;
+  --color-competitor: #d97706;
+  --color-closed: #dc2626;
+  --color-pipe: #0ea5e9;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  .tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  body {
+    background: white;
+  }
+
+  .dossier-print {
+    break-inside: avoid;
+  }
+}
+
+.print-only {
+  display: none;
+}

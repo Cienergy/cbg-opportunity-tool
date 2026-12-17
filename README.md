@@ -1,19 +1,30 @@
-# CBG Feasibility Desk
+# Canopy Desk
 
-District-first internal tool for investors and BD / sales strategy.
+**Layer 1 directional site-selection & IC decision platform** for Cienergy bioenergy.
 
-**Job to be done:** given a district, decide plant feasibility across four pillars:
+Unifies:
 
-1. **Demand** — current & 5Y CBG offtake, CNG/PNG base  
-2. **Biomass** — net / crop surplus vs feedstock already used  
-3. **Pipeline** — nearest NG pipeline, distance, capacity  
-4. **Competition** — registered plants, status mix, capacity  
+1. **CBG Feasibility Desk** — 624 districts, 309 Gas Authorizations, pipelines  
+2. **Location Analysis PAN India** — 1,235 talukas, sugar mills, sawmills, pellet/briquette units, closed plants  
+3. **Canopy-style catchment view** — radius explorer with surplus waterfall + Layer 2 GeoJSON/KML export  
 
-## Pages
+## Business modes
 
-- **District feasibility** — search / map → Invest·Watch·Pass dossier  
-- **Scan opportunities** — ranked shortlist that opens a district dossier  
-- **Thresholds** — Control-sheet style knobs  
+- **CBG** — Demand (home + nearby GAs) · Biomass · Pipeline · Competition → Invest / Watch / Pass  
+- **Pellets & Briquettes** — Industrial offtake · Dry surplus · Competition/closed plants · Road logistics  
+
+## Surfaces
+
+| Surface | Route |
+| --- | --- |
+| Opportunity Scanner | `#/scan` |
+| District / IC dossier | `#/` |
+| GA dossier | `#/gas` |
+| Catchment Explorer | `#/catchment` |
+| Compare & M&A | `#/compare` |
+| Thresholds Studio | `#/thresholds` |
+
+`Cmd/Ctrl + K` opens the command palette.
 
 ## Local
 
@@ -23,4 +34,13 @@ npm run data
 npm run dev
 ```
 
-Source workbook: `data/CBG Analysis with Summary 3Y. incl.xlsx`
+### Source workbooks
+
+- `data/CBG Analysis with Summary 3Y. incl.xlsx`
+- `data/Location Analysis - PAN India (Investor v5).xlsx`
+
+`npm run data` merges both into `public/data/dataset.json`.
+
+## Stack
+
+React + TypeScript + Vite · Tailwind CSS · MapLibre GL · Leaflet (India choropleth) · Recharts · Lucide

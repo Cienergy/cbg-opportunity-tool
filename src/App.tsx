@@ -3,9 +3,11 @@ import { DataProvider } from "./lib/DataContext";
 import { Layout } from "./components/Layout";
 import { DistrictPage } from "./pages/DistrictPage";
 import { GaPage } from "./pages/GaPage";
-import { ScanPage } from "./pages/ScanPage";
+import { ScannerPage } from "./pages/ScannerPage";
+import { CatchmentPage } from "./pages/CatchmentPage";
+import { ComparePage } from "./pages/ComparePage";
 import { ThresholdsPage } from "./pages/ThresholdsPage";
-import "./styles/app.css";
+import "./index.css";
 
 export default function App() {
   return (
@@ -14,10 +16,12 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<DistrictPage />} />
+            <Route path="scan" element={<ScannerPage />} />
             <Route path="gas" element={<GaPage />} />
-            <Route path="scan" element={<ScanPage />} />
+            <Route path="catchment" element={<CatchmentPage />} />
+            <Route path="compare" element={<ComparePage />} />
             <Route path="thresholds" element={<ThresholdsPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/scan" replace />} />
           </Route>
         </Routes>
       </HashRouter>

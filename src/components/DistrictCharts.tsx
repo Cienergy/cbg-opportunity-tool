@@ -16,8 +16,9 @@ import {
 import type { GasCatchment } from "../lib/gasCatchment";
 import { fmt } from "../lib/feasibility";
 import type { District, Plant } from "../lib/types";
+import { Card, CardBody, CardHeader } from "./ui";
 
-const COLORS = ["#0d9488", "#f59e0b", "#3b82f6", "#f43f5e", "#8b5cf6", "#10b981"];
+const COLORS = ["#16a34a", "#d97706", "#2563eb", "#dc2626", "#0ea5e9", "#1f4e78"];
 
 type Props = {
   district: District;
@@ -61,12 +62,12 @@ export function DistrictCharts({ district, catchment, plants }: Props) {
   );
   if (otherBio > 0.5) biomass.push({ name: "Other / residual", value: otherBio });
 
-  const statusMix = ["Functional", "Completed", "Under Construction", "Yet to start construction"].map(
-    (status) => ({
-      name: status.replace(" construction", "").replace("Yet to start", "Yet to start"),
+  const statusMix = ["Functional", "Completed", "Under Construction", "Yet to start construction"]
+    .map((status) => ({
+      name: status,
       value: plants.filter((p) => (p.status || "") === status).length,
-    })
-  ).filter((x) => x.value > 0);
+    }))
+    .filter((x) => x.value > 0);
 
   if (statusMix.length === 0 && district.plantCount > 0) {
     statusMix.push(
@@ -81,7 +82,6 @@ export function DistrictCharts({ district, catchment, plants }: Props) {
       name: `${l.ga.gaId || ""} ${l.ga.area || ""}`.trim().slice(0, 28),
       now: Number((l.ga.currentDemandTpd || 0).toFixed(2)),
       y5: Number((l.ga.futureDemandTpd || 0).toFixed(2)),
-      role: l.role,
     }))
     .sort((a, b) => b.y5 - a.y5)
     .slice(0, 10);
@@ -96,91 +96,87 @@ export function DistrictCharts({ district, catchment, plants }: Props) {
   ];
 
   return (
-    <div className="charts-grid">
-      <div className="panel">
-        <div className="panel-head">
-          <h2>Addressable demand</h2>
-          <span className="muted">
-            {fmt(catchment.growthMultiple, 1)}× · {fmt(catchment.cagrPct, 1)}% CAGR
-          </span>
-        </div>
-        <div className="panel-body chart-box">
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card>
+        <CardHeader
+          title="Addressable demand"
+          subtitle={`${fmt(catchment.growthMultiple, 1)}× · ${fmt(catchment.cagrPct, 1)}% CAGR`}
+        />
+        <CardBody className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={growthStack}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(15,23,42,0.05)" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis dataKey="period" tick={{ fontSize: 12 }} />
               <YAxis unit=" TPD" width={48} tick={{ fontSize: 12 }} />
               <Tooltip />
               <Legend />
-              <Bar dataKey="Home GA" stackId="a" fill="#0d9488" radius={[0, 0, 0, 0]} />
-              <Bar dataKey="Nearby GAs" stackId="a" fill="#f59e0b" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="Home GA" stackId="a" fill="#0ea5e9" />
+              <Bar dataKey="Nearby GAs" stackId="a" fill="#d97706" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
-        </div>
-      </div>
+        </CardBody>
+      </Card>
 
-      <div className="panel">
-        <div className="panel-head">
-          <h2>Growth path</h2>
-        </div>
-        <div className="panel-body chart-box">
+      <Card>
+        <CardHeader title="Growth path" />
+        <CardBody className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={trajectory}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(15,23,42,0.06)" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis dataKey="year" />
               <YAxis width={48} />
               <Tooltip />
               <Legend />
-              <Area type="monotone" dataKey="district" name="District only" stroke="#3b82f6" fill="rgba(59,130,246,0.18)" />
-              <Area type="monotone" dataKey="addressable" name="With nearby GAs" stroke="#0d9488" fill="rgba(13,148,136,0.18)" />
+              <Area type="monotone" dataKey="district" name="District only" stroke="#2563eb" fill="#dbeafe" />
+              <Area type="monotone" dataKey="addressable" name="With nearby GAs" stroke="#16a34a" fill="#dcfce7" />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
-      </div>
+        </CardBody>
+      </Card>
 
-      <div className="panel">
-        <div className="panel-head"><h2>Nearby GA offtake</h2></div>
-        <div className="panel-body chart-box tall">
+      <Card>
+        <CardHeader title="Nearby GA offtake" />
+        <CardBody className="h-72">
           {gaBars.length === 0 ? (
-            <p className="muted">No GA matches found for this district / peers.</p>
+            <p className="text-sm text-muted">No GA matches found for this district / peers.</p>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={gaBars} layout="vertical" margin={{ left: 24, right: 12 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(15,23,42,0.06)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis type="number" />
                 <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="now" name="Today TPD" fill="#3b82f6" />
-                <Bar dataKey="y5" name="5Y TPD" fill="#0d9488" />
+                <Bar dataKey="now" name="Today TPD" fill="#2563eb" />
+                <Bar dataKey="y5" name="5Y TPD" fill="#16a34a" />
               </BarChart>
             </ResponsiveContainer>
           )}
-        </div>
-      </div>
+        </CardBody>
+      </Card>
 
-      <div className="panel">
-        <div className="panel-head"><h2>CGD network growth</h2></div>
-        <div className="panel-body chart-box">
+      <Card>
+        <CardHeader title="CGD network growth" />
+        <CardBody className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={infraGrowth}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(15,23,42,0.06)" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis dataKey="metric" />
               <YAxis width={40} />
               <Tooltip />
               <Legend />
-              <Bar dataKey="Today" fill="#f59e0b" radius={[2, 2, 0, 0]} />
-              <Bar dataKey="Year 5" fill="#0d9488" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="Today" fill="#d97706" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="Year 5" fill="#16a34a" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
-        </div>
-      </div>
+        </CardBody>
+      </Card>
 
-      <div className="panel">
-        <div className="panel-head"><h2>Biomass mix</h2><span className="muted">KTPA</span></div>
-        <div className="panel-body chart-box">
+      <Card>
+        <CardHeader title="Biomass mix" subtitle="KTPA" />
+        <CardBody className="h-64">
           {biomass.length === 0 ? (
-            <p className="muted">No crop surplus break-up for this district.</p>
+            <p className="text-sm text-muted">No crop surplus break-up for this district.</p>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -194,14 +190,14 @@ export function DistrictCharts({ district, catchment, plants }: Props) {
               </PieChart>
             </ResponsiveContainer>
           )}
-        </div>
-      </div>
+        </CardBody>
+      </Card>
 
-      <div className="panel">
-        <div className="panel-head"><h2>Competition mix</h2></div>
-        <div className="panel-body chart-box">
+      <Card>
+        <CardHeader title="Competition mix" />
+        <CardBody className="h-64">
           {statusMix.every((x) => !x.value) ? (
-            <p className="muted">No plants — open district.</p>
+            <p className="text-sm text-muted">No plants — open district.</p>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -215,8 +211,8 @@ export function DistrictCharts({ district, catchment, plants }: Props) {
               </PieChart>
             </ResponsiveContainer>
           )}
-        </div>
-      </div>
+        </CardBody>
+      </Card>
     </div>
   );
 }
