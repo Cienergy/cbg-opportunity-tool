@@ -1,68 +1,81 @@
 import { NavLink, Outlet, Link } from "react-router-dom";
-import { Command, Leaf } from "lucide-react";
+import { Command, Leaf, MapPinned, Building2, CircleDot, Flame, Scale, SlidersHorizontal } from "lucide-react";
 import { useData } from "../lib/DataContext";
 import { CommandPalette } from "./CommandPalette";
 import { FreshnessBadge } from "./ui";
 import { cn } from "../lib/utils";
 
 const links = [
-  { to: "/scan", label: "Find", end: false },
-  { to: "/district", label: "District", end: false },
-  { to: "/catchment", label: "Catchment", end: false },
-  { to: "/gas", label: "Gas", end: false },
-  { to: "/compare", label: "Compare", end: false },
-  { to: "/thresholds", label: "Settings", end: false },
+  { to: "/scan", label: "Find", icon: MapPinned },
+  { to: "/district", label: "District", icon: Building2 },
+  { to: "/catchment", label: "Catchment", icon: CircleDot },
+  { to: "/gas", label: "Gas", icon: Flame },
+  { to: "/compare", label: "Compare", icon: Scale },
+  { to: "/thresholds", label: "Settings", icon: SlidersHorizontal },
 ];
 
 export function Layout() {
   const { data, mode, setMode, compareIds } = useData();
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
-      <header className="no-print sticky top-0 z-40 border-b border-line/80 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2.5">
-          <Link to="/scan" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-navy text-white">
-              <Leaf className="h-3.5 w-3.5" />
-            </div>
-            <div className="leading-tight">
-              <div className="text-sm font-semibold tracking-tight text-navy">Canopy Desk</div>
-              <div className="text-[10px] text-muted">
-                {mode === "pellet" ? "Pellets mode" : "CBG mode"}
+    <div className="canopy-grain relative min-h-screen text-ink">
+      <div className="canopy-contours pointer-events-none fixed inset-0 opacity-80" aria-hidden />
+
+      <div className="relative mx-auto flex min-h-screen max-w-[1500px]">
+        {/* Brand rail */}
+        <aside className="no-print sticky top-0 hidden h-screen w-[220px] shrink-0 flex-col border-r border-line/60 bg-card/55 px-4 py-5 backdrop-blur-md lg:flex">
+          <Link to="/scan" className="group mb-8 block px-1">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-navy text-leaf-soft transition group-hover:scale-[1.03]">
+                <Leaf className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="font-display text-xl font-semibold leading-none tracking-tight text-navy">
+                  Canopy
+                </div>
+                <div className="mt-1 text-[11px] font-medium uppercase tracking-[0.16em] text-muted">
+                  Desk
+                </div>
               </div>
             </div>
           </Link>
 
-          <nav className="ml-1 hidden items-center gap-0.5 md:flex">
-            {links.map((l) => (
-              <NavLink
-                key={l.to}
-                to={l.to}
-                end={l.end}
-                className={({ isActive }) =>
-                  cn(
-                    "rounded-md px-2.5 py-1.5 text-sm text-muted transition hover:bg-canvas hover:text-navy",
-                    isActive && "bg-canvas font-medium text-navy"
-                  )
-                }
-              >
-                {l.label}
-                {l.to === "/compare" && compareIds.length > 0 ? (
-                  <span className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-navy px-1 text-[10px] text-white">
-                    {compareIds.length}
-                  </span>
-                ) : null}
-              </NavLink>
-            ))}
+          <nav className="flex flex-1 flex-col gap-1">
+            {links.map((l) => {
+              const Icon = l.icon;
+              return (
+                <NavLink
+                  key={l.to}
+                  to={l.to}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-muted transition duration-200 hover:bg-mist/70 hover:text-navy",
+                      isActive && "bg-mist font-semibold text-navy"
+                    )
+                  }
+                >
+                  <Icon className="h-4 w-4 opacity-80" />
+                  <span>{l.label}</span>
+                  {l.to === "/compare" && compareIds.length > 0 ? (
+                    <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-leaf px-1.5 text-[10px] font-semibold text-white">
+                      {compareIds.length}
+                    </span>
+                  ) : null}
+                </NavLink>
+              );
+            })}
           </nav>
 
-          <div className="ml-auto flex items-center gap-2">
-            <div className="flex rounded-lg border border-line bg-canvas/60 p-0.5">
+          <div className="mt-auto space-y-3 border-t border-line/70 pt-4">
+            <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+              Business
+            </div>
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-line/80 bg-white/50 p-1">
               <button
                 type="button"
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-medium transition",
-                  mode === "cbg" ? "bg-navy text-white shadow-sm" : "text-muted"
+                  "rounded-lg px-2 py-2 text-xs font-semibold transition",
+                  mode === "cbg" ? "bg-navy text-white" : "text-muted hover:text-navy"
                 )}
                 onClick={() => setMode("cbg")}
               >
@@ -71,53 +84,111 @@ export function Layout() {
               <button
                 type="button"
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-medium transition",
-                  mode === "pellet" ? "bg-navy text-white shadow-sm" : "text-muted"
+                  "rounded-lg px-2 py-2 text-xs font-semibold transition",
+                  mode === "pellet" ? "bg-navy text-white" : "text-muted hover:text-navy"
                 )}
                 onClick={() => setMode("pellet")}
               >
                 Pellets
               </button>
             </div>
-            <FreshnessBadge generatedAt={data?.generatedAt} />
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs text-muted hover:bg-canvas"
-              onClick={() =>
-                window.dispatchEvent(
-                  new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true })
-                )
-              }
-            >
-              <Command className="h-3.5 w-3.5" />
-              K
-            </button>
+            <div className="px-1 text-[11px] leading-snug text-muted">
+              {mode === "pellet"
+                ? "Competition = pellet units · industrial residue offtake"
+                : "Competition = CBG plants · gas demand + pipeline"}
+            </div>
+            {data ? (
+              <div className="px-1 text-[11px] text-muted">
+                {data.meta.districtCount} districts · {data.meta.talukaCount ?? 0} talukas
+              </div>
+            ) : null}
           </div>
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Compact top bar (mobile + desktop utility) */}
+          <header className="no-print sticky top-0 z-40 border-b border-line/60 bg-card/70 backdrop-blur-md">
+            <div className="flex items-center gap-3 px-4 py-3">
+              <Link to="/scan" className="flex items-center gap-2 lg:hidden">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-navy text-leaf-soft">
+                  <Leaf className="h-4 w-4" />
+                </div>
+                <span className="font-display text-lg font-semibold text-navy">Canopy</span>
+              </Link>
+
+              <div className="hidden text-sm text-muted lg:block">
+                Layer 1 site selection ·{" "}
+                <span className="font-semibold text-navy">
+                  {mode === "pellet" ? "Pellets & briquettes" : "Compressed biogas"}
+                </span>
+              </div>
+
+              <div className="ml-auto flex items-center gap-2">
+                <div className="flex rounded-xl border border-line/80 bg-white/50 p-0.5 lg:hidden">
+                  <button
+                    type="button"
+                    className={cn(
+                      "rounded-lg px-2.5 py-1 text-xs font-semibold",
+                      mode === "cbg" ? "bg-navy text-white" : "text-muted"
+                    )}
+                    onClick={() => setMode("cbg")}
+                  >
+                    CBG
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(
+                      "rounded-lg px-2.5 py-1 text-xs font-semibold",
+                      mode === "pellet" ? "bg-navy text-white" : "text-muted"
+                    )}
+                    onClick={() => setMode("pellet")}
+                  >
+                    Pellets
+                  </button>
+                </div>
+                <FreshnessBadge generatedAt={data?.generatedAt} />
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 rounded-xl border border-line/80 bg-white/50 px-2.5 py-1.5 text-xs text-muted transition hover:border-leaf/40 hover:text-navy"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true })
+                    )
+                  }
+                >
+                  <Command className="h-3.5 w-3.5" />
+                  K
+                </button>
+              </div>
+            </div>
+
+            <div className="border-t border-line/50 px-3 py-1.5 lg:hidden">
+              <div className="flex gap-1 overflow-x-auto">
+                {links.map((l) => (
+                  <NavLink
+                    key={l.to}
+                    to={l.to}
+                    className={({ isActive }) =>
+                      cn(
+                        "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs text-muted",
+                        isActive && "bg-mist font-semibold text-navy"
+                      )
+                    }
+                  >
+                    {l.label}
+                    {l.to === "/compare" && compareIds.length > 0 ? ` · ${compareIds.length}` : ""}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          </header>
+
+          <main className="animate-fade flex-1 px-4 py-5 md:px-6 md:py-6">
+            <Outlet />
+          </main>
         </div>
-        <div className="border-t border-line px-3 py-1.5 md:hidden">
-          <div className="flex gap-1 overflow-x-auto">
-            {links.map((l) => (
-              <NavLink
-                key={l.to}
-                to={l.to}
-                end={l.end}
-                className={({ isActive }) =>
-                  cn(
-                    "whitespace-nowrap rounded-md px-2.5 py-1 text-xs text-muted",
-                    isActive && "bg-canvas font-medium text-navy"
-                  )
-                }
-              >
-                {l.label}
-                {l.to === "/compare" && compareIds.length > 0 ? ` (${compareIds.length})` : ""}
-              </NavLink>
-            ))}
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-[1440px] px-4 py-5">
-        <Outlet />
-      </main>
+      </div>
+
       <CommandPalette />
     </div>
   );

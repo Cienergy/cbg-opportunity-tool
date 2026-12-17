@@ -8,6 +8,7 @@ import {
   Field,
   Input,
   LevelPill,
+  PageIntro,
   Select,
   Stat,
   CapsBadge,
@@ -156,15 +157,16 @@ export function GaPage() {
       </aside>
 
       <section className="space-y-4">
-        <div>
-          <div className="mb-2">
-            <CapsBadge band={feasibility.band} score={feasibility.score} />
-          </div>
-          <h1 className="text-3xl font-semibold text-navy">{selected.area}</h1>
-          <p className="mt-1 text-sm text-muted">
-            {selected.state} · {selected.entity} · {feasibility.summary}
-          </p>
-        </div>
+        <PageIntro
+          eyebrow="Gas demand"
+          title={selected.area}
+          body={
+            <>
+              {selected.state} · {selected.entity} · {feasibility.summary}
+            </>
+          }
+          action={<CapsBadge band={feasibility.band} score={feasibility.score} />}
+        />
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Stat label="Current demand" value={`${fmt(selected.currentDemandTpd, 1)} TPD`} />

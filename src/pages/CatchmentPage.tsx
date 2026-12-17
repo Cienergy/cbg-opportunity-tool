@@ -13,7 +13,7 @@ import {
 } from "recharts";
 import { CatchmentMap } from "../components/CatchmentMap";
 import { MapLayerPanel } from "../components/MapLayerPanel";
-import { Button, Card, CardBody, CardHeader, Field, Select, Stat } from "../components/ui";
+import { Button, Card, CardBody, CardHeader, Field, PageIntro, Select, Stat } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import type { BasemapId } from "../lib/basemaps";
 import { bhuvanLulcForState } from "../lib/bhuvanLayers";
@@ -252,23 +252,26 @@ ${features
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-navy">Catchment</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted">
-            Pin a centre, set radius, toggle layers · scoring for{" "}
-            <span className="font-medium text-navy">{modeLabel}</span>
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => exportGeo("geojson")}>
-            Export GeoJSON
-          </Button>
-          <Button variant="secondary" onClick={() => exportGeo("kml")}>
-            Export KML
-          </Button>
-        </div>
-      </div>
+      <PageIntro
+        eyebrow="Map workspace"
+        title="Catchment"
+        body={
+          <>
+            Drop a pin, set the radius, and read biomass layers for{" "}
+            <span className="font-semibold text-navy">{modeLabel}</span>.
+          </>
+        }
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => exportGeo("geojson")}>
+              Export GeoJSON
+            </Button>
+            <Button variant="secondary" onClick={() => exportGeo("kml")}>
+              Export KML
+            </Button>
+          </div>
+        }
+      />
 
       <Card>
         <CardBody className="grid gap-3 md:grid-cols-3">
@@ -354,7 +357,7 @@ ${features
               }}
               onLayers={(patch) => setLayers((l) => ({ ...l, ...patch }))}
             />
-            <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-xl border border-line bg-white/95 px-3 py-2 text-xs text-navy shadow-sm backdrop-blur">
+            <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-xl border border-line/80 bg-card/95 px-3 py-2 text-xs text-navy shadow-[0_1px_0_rgba(20,36,26,0.05)] backdrop-blur">
               <div className="font-medium">{center.label}</div>
               <div className="text-muted">
                 {radiusKm} km · {inRadius.talukas.length} talukas · {competitorCount}{" "}

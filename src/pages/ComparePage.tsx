@@ -10,6 +10,7 @@ import {
   Field,
   Input,
   LevelPill,
+  PageIntro,
   Select,
 } from "../components/ui";
 import { useData } from "../lib/DataContext";
@@ -107,37 +108,40 @@ export function ComparePage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-navy">Compare</h1>
-          <p className="mt-1 text-sm text-muted">
-            Up to 3 districts · scored for{" "}
-            <span className="font-medium text-navy">{isPellet ? "pellets" : "CBG"}</span>
-          </p>
-        </div>
-        <div className="flex rounded-lg border border-line bg-white p-0.5 text-xs">
-          <button
-            type="button"
-            className={cn(
-              "rounded-md px-3 py-1.5",
-              tab === "compare" ? "bg-navy text-white" : "text-muted"
-            )}
-            onClick={() => setTab("compare")}
-          >
-            Districts ({selected.length}/3)
-          </button>
-          <button
-            type="button"
-            className={cn(
-              "rounded-md px-3 py-1.5",
-              tab === "ma" ? "bg-navy text-white" : "text-muted"
-            )}
-            onClick={() => setTab("ma")}
-          >
-            Brownfield
-          </button>
-        </div>
-      </div>
+      <PageIntro
+        eyebrow="Side by side"
+        title="Compare"
+        body={
+          <>
+            Up to three districts, scored for{" "}
+            <span className="font-semibold text-navy">{isPellet ? "pellets" : "CBG"}</span>.
+          </>
+        }
+        action={
+          <div className="flex rounded-xl border border-line/80 bg-card/80 p-1 text-xs backdrop-blur-sm">
+            <button
+              type="button"
+              className={cn(
+                "rounded-lg px-3 py-1.5 font-semibold",
+                tab === "compare" ? "bg-navy text-white" : "text-muted"
+              )}
+              onClick={() => setTab("compare")}
+            >
+              Districts ({selected.length}/3)
+            </button>
+            <button
+              type="button"
+              className={cn(
+                "rounded-lg px-3 py-1.5 font-semibold",
+                tab === "ma" ? "bg-navy text-white" : "text-muted"
+              )}
+              onClick={() => setTab("ma")}
+            >
+              Brownfield
+            </button>
+          </div>
+        }
+      />
 
       {tab === "compare" ? (
         <div className="space-y-4">

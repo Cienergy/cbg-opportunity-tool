@@ -12,6 +12,7 @@ import {
   Field,
   Input,
   LevelPill,
+  PageIntro,
   Select,
   Stat,
 } from "../components/ui";
@@ -242,54 +243,57 @@ export function DistrictPage() {
       </aside>
 
       <section className="space-y-4 dossier-print">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <CapsBadge band={feasibility.band} score={feasibility.score} />
-              <span className="rounded-full border border-line px-2.5 py-1 text-xs text-muted">
-                {mode === "pellet" ? "Pellets" : "CBG"}
-              </span>
-              {selected.gobardhanEligible != null && (
-                <span
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-xs font-medium",
-                    selected.gobardhanEligible ? "bg-invest-bg text-invest" : "bg-pass-bg text-pass"
-                  )}
-                >
-                  GOBARdhan · {selected.gobardhanEligible ? "Eligible" : "MSW guardrail"}
-                </span>
-              )}
-              {selected.bhuvanBadge && selected.bhuvanBadge !== "unknown" && (
-                <span className="rounded-full border border-line px-2.5 py-1 text-xs text-muted">
-                  Bhuvan/DES · {selected.bhuvanBadge}
-                </span>
-              )}
-            </div>
-            <h1 className="text-3xl font-semibold tracking-tight text-navy">{selected.district}</h1>
-            <p className="mt-1 text-sm text-muted">
+        <PageIntro
+          eyebrow="District brief"
+          title={selected.district}
+          body={
+            <>
               {selected.state} · {feasibility.summary}
-            </p>
-          </div>
-          <div className="no-print flex flex-wrap gap-2">
-            <Button
-              variant="ghost"
-              onClick={() => toggleCompare(districtKey(selected.state, selected.district))}
-            >
-              {compareIds.includes(districtKey(selected.state, selected.district))
-                ? "In compare"
-                : "Add to compare"}
-            </Button>
-            <Button variant="secondary" onClick={() => window.print()}>
-              <Printer className="h-4 w-4" /> PDF memo
-            </Button>
-            <Link
-              to={`/catchment?state=${encodeURIComponent(selected.state || "")}&district=${encodeURIComponent(selected.district || "")}`}
-            >
-              <Button variant="primary">
-                <MapPinned className="h-4 w-4" /> Catchment
+            </>
+          }
+          action={
+            <div className="no-print flex flex-wrap gap-2">
+              <Button
+                variant="ghost"
+                onClick={() => toggleCompare(districtKey(selected.state, selected.district))}
+              >
+                {compareIds.includes(districtKey(selected.state, selected.district))
+                  ? "In compare"
+                  : "Add to compare"}
               </Button>
-            </Link>
-          </div>
+              <Button variant="secondary" onClick={() => window.print()}>
+                <Printer className="h-4 w-4" /> PDF memo
+              </Button>
+              <Link
+                to={`/catchment?state=${encodeURIComponent(selected.state || "")}&district=${encodeURIComponent(selected.district || "")}`}
+              >
+                <Button variant="primary">
+                  <MapPinned className="h-4 w-4" /> Catchment
+                </Button>
+              </Link>
+            </div>
+          }
+        />
+        <div className="mb-1 flex flex-wrap items-center gap-2">
+          <CapsBadge band={feasibility.band} score={feasibility.score} />
+          <span className="rounded-lg border border-line/80 px-2.5 py-1 text-xs text-muted">
+            {mode === "pellet" ? "Pellets" : "CBG"}
+          </span>
+          {selected.gobardhanEligible != null && (
+            <span
+              className={cn(
+                "rounded-lg px-2.5 py-1 text-xs font-medium",
+                selected.gobardhanEligible ? "bg-invest-bg text-invest" : "bg-pass-bg text-pass"
+              )}
+            >
+              GOBARdhan · {selected.gobardhanEligible ? "Eligible" : "MSW guardrail"}
+            </span>
+          )}
+          {selected.bhuvanBadge && selected.bhuvanBadge !== "unknown" && (
+            <span className="rounded-lg border border-line/80 px-2.5 py-1 text-xs text-muted">
+              Bhuvan/DES · {selected.bhuvanBadge}
+            </span>
+          )}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

@@ -201,7 +201,7 @@ export function IndiaMap({
   return (
     <div
       ref={ref}
-      className="w-full overflow-hidden rounded-xl border border-line"
+      className="w-full overflow-hidden rounded-2xl border border-line/80 shadow-[0_1px_0_rgba(20,36,26,0.04)]"
       style={{ height }}
     />
   );

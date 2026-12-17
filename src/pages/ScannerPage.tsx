@@ -11,6 +11,7 @@ import {
   Field,
   Input,
   LevelPill,
+  PageIntro,
   Select,
   Stat,
 } from "../components/ui";
@@ -99,22 +100,27 @@ export function ScannerPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-navy">Find location</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted">
-            Best taluka centres for <span className="font-medium text-navy">{modeLabel}</span> —
-            biomass, pipeline, and {isPellet ? "pellet" : "CBG"} competition in the radius.
-          </p>
-        </div>
-        <div className="rounded-xl border border-line bg-white px-3 py-2 text-xs text-muted">
-          <div className="font-medium text-navy">{suggestions.length} matches</div>
-          <div>
-            {filters.state}
-            {filters.district ? ` · ${filters.district}` : ""} · {filters.radiusKm} km
+      <PageIntro
+        eyebrow="Site search"
+        title="Find a taluka centre"
+        body={
+          <>
+            Rank catchments for <span className="font-semibold text-navy">{modeLabel}</span> by
+            biomass, pipeline reach, and {isPellet ? "pellet" : "CBG"} competition.
+          </>
+        }
+        action={
+          <div className="animate-rise stagger-2 rounded-2xl border border-line/80 bg-card/80 px-4 py-3 text-right text-xs text-muted backdrop-blur-sm">
+            <div className="font-display text-2xl font-semibold tabular text-navy">
+              {suggestions.length}
+            </div>
+            <div className="mt-0.5">
+              matches · {filters.state}
+              {filters.district ? ` · ${filters.district}` : ""} · {filters.radiusKm} km
+            </div>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       <Card>
         <CardBody className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
@@ -218,14 +224,14 @@ export function ScannerPage() {
           />
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 bg-white text-xs text-muted">
-                <tr className="border-b border-line">
-                  <th className="px-3 py-2">#</th>
-                  <th className="px-3 py-2">Taluka</th>
-                  <th className="px-3 py-2">Score</th>
-                  <th className="px-3 py-2">In radius</th>
-                  <th className="px-3 py-2">Pipeline</th>
-                  <th className="px-3 py-2">Fit</th>
+              <thead className="sticky top-0 bg-card/95 text-xs text-muted backdrop-blur">
+                <tr className="border-b border-line/70">
+                  <th className="px-3 py-2.5 font-semibold">#</th>
+                  <th className="px-3 py-2.5 font-semibold">Taluka</th>
+                  <th className="px-3 py-2.5 font-semibold">Score</th>
+                  <th className="px-3 py-2.5 font-semibold">In radius</th>
+                  <th className="px-3 py-2.5 font-semibold">Pipeline</th>
+                  <th className="px-3 py-2.5 font-semibold">Fit</th>
                 </tr>
               </thead>
               <tbody>
@@ -233,8 +239,8 @@ export function ScannerPage() {
                   <tr
                     key={s.id}
                     className={cn(
-                      "cursor-pointer border-b border-line/70 hover:bg-canvas/80",
-                      selectedId === s.id && "bg-canvas"
+                      "cursor-pointer border-b border-line/60 transition hover:bg-mist/50",
+                      selectedId === s.id && "bg-mist/70"
                     )}
                     onClick={() => setSelectedId(s.id)}
                   >
