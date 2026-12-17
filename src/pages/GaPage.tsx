@@ -10,10 +10,10 @@ import {
   LevelPill,
   Select,
   Stat,
-  VerdictBadge,
+  CapsBadge,
 } from "../components/ui";
 import { useData } from "../lib/DataContext";
-import { assessGa, fmt, rankGas, type Pillar } from "../lib/feasibility";
+import { assessGa, fmt, rankGas } from "../lib/feasibility";
 import { gaCoversDistrict } from "../lib/gasCatchment";
 import { matchesState, type GA } from "../lib/types";
 import { cn } from "../lib/utils";
@@ -23,7 +23,7 @@ export function GaPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("");
-  const [activePillar, setActivePillar] = useState<Pillar["id"]>("demand");
+  const [activePillar, setActivePillar] = useState<string>("demand");
 
   const ranked = useMemo(() => {
     if (!data) return [];
@@ -158,7 +158,7 @@ export function GaPage() {
       <section className="space-y-4">
         <div>
           <div className="mb-2">
-            <VerdictBadge verdict={feasibility.verdict} score={feasibility.score} />
+            <CapsBadge band={feasibility.band} score={feasibility.score} />
           </div>
           <h1 className="text-3xl font-semibold text-navy">{selected.area}</h1>
           <p className="mt-1 text-sm text-muted">

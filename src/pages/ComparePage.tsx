@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, Card, CardBody, CardHeader, LevelPill, VerdictBadge } from "../components/ui";
+import { Button, CapsBadge, Card, CardBody, CardHeader, LevelPill } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { assessDistrict, fmt, scoreMaPlant } from "../lib/feasibility";
 import { districtKey } from "../lib/feasibility";
@@ -115,7 +115,7 @@ export function ComparePage() {
                   <CardHeader
                     title={d.district}
                     subtitle={d.state || ""}
-                    action={<VerdictBadge verdict={feasibility.verdict} score={feasibility.score} />}
+                    action={<CapsBadge band={feasibility.band} score={feasibility.score} />}
                   />
                   <CardBody className="space-y-3">
                     <div className="text-sm text-muted">{feasibility.summary}</div>

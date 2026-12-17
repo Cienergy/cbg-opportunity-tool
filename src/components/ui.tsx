@@ -110,37 +110,59 @@ export function Field({
   );
 }
 
-export function VerdictBadge({
-  verdict,
+export function CapsBadge({
+  band,
   score,
 }: {
-  verdict: "Invest" | "Watch" | "Pass";
+  band: "high" | "med" | "low";
   score?: number;
 }) {
+  const label = band === "high" ? "High" : band === "med" ? "Med" : "Low";
   const styles =
-    verdict === "Invest"
+    band === "high"
       ? "bg-invest-bg text-invest"
-      : verdict === "Watch"
+      : band === "med"
         ? "bg-watch-bg text-watch"
         : "bg-pass-bg text-pass";
   return (
     <span className={cn("inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold", styles)}>
-      {verdict}
+      {label}
       {score != null ? <span className="tabular opacity-80">{score}</span> : null}
     </span>
   );
 }
 
+/** @deprecated use CapsBadge */
+export function VerdictBadge({
+  band,
+  verdict,
+  score,
+}: {
+  band?: "high" | "med" | "low";
+  verdict?: "high" | "med" | "low" | string;
+  score?: number;
+}) {
+  const b = (band || verdict || "med") as "high" | "med" | "low";
+  const normalized = b === "high" || b === "med" || b === "low" ? b : "med";
+  return <CapsBadge band={normalized} score={score} />;
+}
+
 export function LevelPill({ level }: { level: string }) {
+  const normalized =
+    level === "strong" || level === "high"
+      ? "high"
+      : level === "ok" || level === "med"
+        ? "med"
+        : "low";
   const styles =
-    level === "strong"
+    normalized === "high"
       ? "bg-invest-bg text-invest"
-      : level === "ok"
+      : normalized === "med"
         ? "bg-watch-bg text-watch"
         : "bg-pass-bg text-pass";
   return (
     <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide", styles)}>
-      {level}
+      {normalized}
     </span>
   );
 }

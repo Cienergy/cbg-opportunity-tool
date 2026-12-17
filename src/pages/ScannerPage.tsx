@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { IndiaMap } from "../components/IndiaMap";
-import { Card, CardBody, CardHeader, Field, Input, Select, VerdictBadge } from "../components/ui";
+import { CapsBadge, Card, CardBody, CardHeader, Field, Input, LevelPill, Select } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { fmt, rankDistricts } from "../lib/feasibility";
 import { cn } from "../lib/utils";
@@ -20,7 +20,7 @@ export function ScannerPage() {
     let rows = rankDistricts(data.districts, params, data.plants, mode);
     if (state) rows = rows.filter((r) => r.d.state === state);
     if (requirePipeline) rows = rows.filter((r) => r.d.flagNearestPipeline);
-    if (whitespace) rows = rows.filter((r) => (mode === "cbg" ? r.d.plantCount === 0 : (r.d.pelletUnitCount || 0) === 0));
+    if (whitespace) rows = rows.filter((r) => r.d.plantCount === 0 && (r.d.pelletUnitCount || 0) === 0);
     if (sugarOrBrownfield) {
       rows = rows.filter(
         (r) => (r.d.sugarMillCount || 0) > 0 || (r.d.closedPlantCount || 0) > 0
@@ -49,7 +49,7 @@ export function ScannerPage() {
         <div>
           <h1 className="text-2xl font-semibold text-navy">Opportunity Scanner</h1>
           <p className="mt-1 text-sm text-muted">
-            Nationwide shortlist · {mode === "cbg" ? "CBG" : "Pellets & Briquettes"} mode · open a row for the IC dossier
+            C–A–P–S shortlist · Cultivation · Available residue · Competition · Transport
           </p>
         </div>
         <div className="flex rounded-lg border border-line bg-white p-0.5 text-xs">
@@ -82,7 +82,7 @@ export function ScannerPage() {
               ))}
             </Select>
           </Field>
-          <Field label="Min score">
+          <Field label="Min C–A–P–S score">
             <Input type="number" value={minScore} onChange={(e) => setMinScore(Number(e.target.value))} />
           </Field>
           <label className="flex items-end gap-2 pb-2 text-sm text-muted">
@@ -107,7 +107,7 @@ export function ScannerPage() {
 
       <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
         <Card>
-          <CardHeader title={`${ranked.length} districts`} subtitle="Ranked by Canopy Desk score" />
+          <CardHeader title={`${ranked.length} districts`} subtitle="Ranked by C–A–P–S score" />
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-white text-xs text-muted">
@@ -115,9 +115,9 @@ export function ScannerPage() {
                   <th className="px-3 py-2">#</th>
                   <th className="px-3 py-2">District</th>
                   <th className="px-3 py-2">Score</th>
-                  <th className="px-3 py-2">Verdict</th>
+                  <th className="px-3 py-2">Band</th>
+                  <th className="px-3 py-2">C / A / P / S</th>
                   <th className="px-3 py-2">Surplus</th>
-                  <th className="px-3 py-2">Anchors</th>
                   <th className="px-3 py-2">Compare</th>
                 </tr>
               </thead>
@@ -138,15 +138,17 @@ export function ScannerPage() {
                       </td>
                       <td className="px-3 py-2 tabular font-semibold">{feasibility.score}</td>
                       <td className="px-3 py-2">
-                        <VerdictBadge verdict={feasibility.verdict} />
+                        <CapsBadge band={feasibility.band} />
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap gap-1">
+                          {feasibility.pillars.map((p) => (
+                            <LevelPill key={p.id} level={p.level} />
+                          ))}
+                        </div>
                       </td>
                       <td className="px-3 py-2 tabular">
-                        {fmt(mode === "pellet" ? d.agroSurplusKtpa || d.netSurplusKtpa : d.netSurplusKtpa, 0)} KTPA
-                      </td>
-                      <td className="px-3 py-2 text-xs text-muted">
-                        {mode === "cbg"
-                          ? `${d.plantCount} plants · ${fmt(d.currentDemandTpd, 1)} TPD`
-                          : `${d.sugarMillCount || 0} mills · ${d.pelletUnitCount || 0} units · ${d.closedPlantCount || 0} closed`}
+                        {fmt(d.agroSurplusKtpa || d.netSurplusKtpa, 0)} KTPA
                       </td>
                       <td className="px-3 py-2">
                         <button
@@ -170,7 +172,7 @@ export function ScannerPage() {
 
         <div className="space-y-4">
           <Card>
-            <CardHeader title="Choropleth" subtitle="State max score in current filter" />
+            <CardHeader title="Choropleth" subtitle="State max C–A–P–S score in filter" />
             <CardBody>
               <IndiaMap
                 selectedState={state || null}
@@ -182,7 +184,7 @@ export function ScannerPage() {
           </Card>
           {view === "gas" && (
             <Card>
-              <CardHeader title="Jump to GAs" subtitle="GA dossiers remain available in CBG offtake view" />
+              <CardHeader title="Jump to GAs" subtitle="GA dossiers for offtake view" />
               <CardBody>
                 <Link to="/gas" className="text-sm font-medium text-navy-2 hover:underline">
                   Open GA feasibility →

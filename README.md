@@ -1,46 +1,33 @@
 # Canopy Desk
 
-**Layer 1 directional site-selection & IC decision platform** for Cienergy bioenergy.
+Layer-1 site selection for CBG and pellets/briquettes. Districts are scored with **C–A–P–S**:
 
-Unifies:
+1. **C — Cultivation** (crop / NDVI / soil signals)
+2. **A — Available residue** (net surplus after competitor use)
+3. **P — Competition** (CBG + pellet/briquette density, closed plants)
+4. **S — Transport** (pipeline tier, mills, haul anchors)
 
-1. **CBG Feasibility Desk** — 624 districts, 309 Gas Authorizations, pipelines  
-2. **Location Analysis PAN India** — 1,235 talukas, sugar mills, sawmills, pellet/briquette units, closed plants  
-3. **Canopy-style catchment view** — radius explorer with surplus waterfall + Layer 2 GeoJSON/KML export  
+Bands are **High / Med / Low** (no Invest language).
 
-## Business modes
+## Maps
 
-- **CBG** — Demand (home + nearby GAs) · Biomass · Pipeline · Competition → Invest / Watch / Pass  
-- **Pellets & Briquettes** — Industrial offtake · Dry surplus · Competition/closed plants · Road logistics  
+MapLibre GL + OpenFreeMap basemaps (no Leaflet). Catchment heat/bubbles follow the Canopy (SBF / BIP) surplus ramp. Optional **ISRO Bhuvan** LULC WMS overlay.
 
-## Surfaces
+## Live APIs
 
-| Surface | Route |
-| --- | --- |
-| Opportunity Scanner | `#/scan` |
-| District / IC dossier | `#/` |
-| GA dossier | `#/gas` |
-| Catchment Explorer | `#/catchment` |
-| Compare & M&A | `#/compare` |
-| Thresholds Studio | `#/thresholds` |
+- `GET /api/agro?action=bundle&lat=&lon=` — Agromonitoring weather, soil, NDVI (`AGROMONITORING_API_KEY`)
+- `GET /api/bhuvan?action=catalog|tile-template|probe` — Bhuvan WMS helpers
 
-`Cmd/Ctrl + K` opens the command palette.
-
-## Local
+## Scripts
 
 ```bash
-npm install
-npm run data
-npm run dev
+npm run data      # rebuild public/data/dataset.json from Excel
+npm run dev       # Vite + local /api middleware
+npm run build
+npm run build:gh  # GitHub Pages base path
 ```
 
-### Source workbooks
+## Data
 
 - `data/CBG Analysis with Summary 3Y. incl.xlsx`
 - `data/Location Analysis - PAN India (Investor v5).xlsx`
-
-`npm run data` merges both into `public/data/dataset.json`.
-
-## Stack
-
-React + TypeScript + Vite · Tailwind CSS · MapLibre GL · Leaflet (India choropleth) · Recharts · Lucide

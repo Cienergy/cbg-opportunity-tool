@@ -8,6 +8,7 @@ import {
   type MapLayerMouseEvent,
 } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { pointsBounds, renderSurplusHeat } from "../lib/biomassHeat";
 import type { ClosedPlant, PelletUnit, Taluka } from "../lib/types";
 
 setWorkerUrl(maplibreWorkerUrl);
@@ -20,7 +21,8 @@ type Props = {
   talukas: (Taluka & { distanceKm?: number })[];
   pellets: (PelletUnit & { distanceKm?: number })[];
   closed: (ClosedPlant & { distanceKm?: number })[];
-  sugarMillCount?: number;
+  showBhuvan?: boolean;
+  bhuvanLayer?: string;
   dark?: boolean;
   onPick?: (lat: number, lon: number) => void;
 };
@@ -51,18 +53,29 @@ function circlePolygon(lat: number, lon: number, radiusKm: number, points = 64) 
   };
 }
 
+/** Same-origin Bhuvan WMS proxy (avoids browser CORS on NRSC). */
+function bhuvanTileUrl(layer: string) {
+  return `/api/bhuvan?action=proxy&layer=${encodeURIComponent(layer)}&bbox={bbox-epsg-3857}`;
+}
+
 export function CatchmentMap({
   center,
   radiusKm,
   talukas,
   pellets,
   closed,
-  dark = true,
+  showBhuvan = false,
+  bhuvanLayer = "basemap:MH_LULC",
+  dark = false,
   onPick,
 }: Props) {
   const ref = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
+  const onPickRef = useRef(onPick);
+  useEffect(() => {
+    onPickRef.current = onPick;
+  }, [onPick]);
 
   useEffect(() => {
     if (!ref.current || mapRef.current) return;
@@ -76,7 +89,7 @@ export function CatchmentMap({
       attributionControl: false,
     });
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    map.on("click", (e: MapLayerMouseEvent) => onPick?.(e.lngLat.lat, e.lngLat.lng));
+    map.on("click", (e: MapLayerMouseEvent) => onPickRef.current?.(e.lngLat.lat, e.lngLat.lng));
     map.on("load", () => map.resize());
     requestAnimationFrame(() => map.resize());
     mapRef.current = map;
@@ -86,6 +99,8 @@ export function CatchmentMap({
       map.remove();
       mapRef.current = null;
     };
+    // remount only when basemap theme changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dark]);
 
   useEffect(() => {
@@ -94,40 +109,118 @@ export function CatchmentMap({
 
     const sync = () => {
       const circle = circlePolygon(center.lat, center.lon, radiusKm);
-      const source = map.getSource("radius") as GeoJSONSource | undefined;
-      if (source) source.setData(circle);
+      const radiusSrc = map.getSource("radius") as GeoJSONSource | undefined;
+      if (radiusSrc) radiusSrc.setData(circle);
       else {
         map.addSource("radius", { type: "geojson", data: circle });
         map.addLayer({
           id: "radius-fill",
           type: "fill",
           source: "radius",
-          paint: { "fill-color": "#16a34a", "fill-opacity": 0.12 },
+          paint: { "fill-color": "#16a34a", "fill-opacity": 0.08 },
         });
         map.addLayer({
           id: "radius-line",
           type: "line",
           source: "radius",
-          paint: { "line-color": "#22c55e", "line-width": 2 },
+          paint: { "line-color": "#14532d", "line-width": 2.5 },
         });
       }
 
-      const heat = {
+      // Bhuvan LULC WMS overlay (proxied)
+      const bhuvanId = "bhuvan-lulc";
+      if (map.getLayer("bhuvan-raster")) map.removeLayer("bhuvan-raster");
+      if (map.getSource(bhuvanId)) map.removeSource(bhuvanId);
+      if (showBhuvan) {
+        map.addSource(bhuvanId, {
+          type: "raster",
+          tiles: [bhuvanTileUrl(bhuvanLayer)],
+          tileSize: 256,
+          attribution: "ISRO Bhuvan",
+        });
+        const before = map.getLayer("radius-fill") ? "radius-fill" : undefined;
+        map.addLayer(
+          {
+            id: "bhuvan-raster",
+            type: "raster",
+            source: bhuvanId,
+            paint: { "raster-opacity": 0.5 },
+          },
+          before
+        );
+      }
+
+      // Canopy surplus heat (canvas → image overlay)
+      const heatPoints = talukas
+        .filter((t) => t.lat != null && t.lon != null && (t.totalSurplusT || 0) > 0)
+        .map((t) => ({
+          lat: t.lat!,
+          lon: t.lon!,
+          surplusKtpa: (t.totalSurplusT || 0) / 1000,
+        }));
+      if (heatPoints.length) {
+        const bounds = pointsBounds(heatPoints, 0.35);
+        const heat = renderSurplusHeat(heatPoints, bounds, {
+          size: 384,
+          clipCircle: { lat: center.lat, lon: center.lon, radiusKm },
+        });
+        if (heat.url) {
+          const coords: [[number, number], [number, number], [number, number], [number, number]] = [
+            [heat.west, heat.north],
+            [heat.east, heat.north],
+            [heat.east, heat.south],
+            [heat.west, heat.south],
+          ];
+          const heatSrc = map.getSource("surplus-heat") as GeoJSONSource | undefined;
+          // image source
+          if (map.getSource("surplus-heat-img")) {
+            const src = map.getSource("surplus-heat-img") as unknown as {
+              updateImage: (o: { url: string }) => void;
+              setCoordinates: (c: typeof coords) => void;
+            };
+            src.updateImage({ url: heat.url });
+            src.setCoordinates(coords);
+          } else {
+            map.addSource("surplus-heat-img", {
+              type: "image",
+              url: heat.url,
+              coordinates: coords,
+            });
+            map.addLayer(
+              {
+                id: "surplus-heat-layer",
+                type: "raster",
+                source: "surplus-heat-img",
+                paint: { "raster-opacity": 0.9, "raster-fade-duration": 0 },
+              },
+              "radius-line"
+            );
+          }
+          void heatSrc;
+        }
+      }
+
+      // Bubble anchors (taluka surplus)
+      const bubbles = {
         type: "FeatureCollection" as const,
         features: talukas
           .filter((t) => t.lat != null && t.lon != null)
           .map((t) => ({
             type: "Feature" as const,
-            properties: { surplus: t.totalSurplusT || 0, name: t.taluka },
+            properties: {
+              surplus: t.totalSurplusT || 0,
+              name: t.taluka,
+              ktpa: ((t.totalSurplusT || 0) / 1000).toFixed(1),
+            },
             geometry: { type: "Point" as const, coordinates: [t.lon!, t.lat!] },
           })),
       };
-      const heatSrc = map.getSource("talukas") as GeoJSONSource | undefined;
-      if (heatSrc) heatSrc.setData(heat);
+      const bubbleSrc = map.getSource("talukas") as GeoJSONSource | undefined;
+      if (bubbleSrc) bubbleSrc.setData(bubbles);
       else {
-        map.addSource("talukas", { type: "geojson", data: heat });
+        map.addSource("talukas", { type: "geojson", data: bubbles });
         map.addLayer({
-          id: "taluka-heat",
+          id: "taluka-bubbles",
           type: "circle",
           source: "talukas",
           paint: {
@@ -138,14 +231,14 @@ export function CatchmentMap({
               0,
               4,
               50000,
-              10,
+              9,
               250000,
-              18,
+              16,
             ],
-            "circle-color": "#16a34a",
-            "circle-opacity": 0.55,
-            "circle-stroke-width": 1,
-            "circle-stroke-color": "#bbf7d0",
+            "circle-color": "#22c55e",
+            "circle-opacity": 0.35,
+            "circle-stroke-width": 1.25,
+            "circle-stroke-color": "#166534",
           },
         });
       }
@@ -154,30 +247,36 @@ export function CatchmentMap({
       markersRef.current = [];
 
       const centerEl = document.createElement("div");
-      centerEl.className = "h-3 w-3 rounded-full border-2 border-white bg-sky-400 shadow";
-      markersRef.current.push(new Marker({ element: centerEl }).setLngLat([center.lon, center.lat]).addTo(map));
+      centerEl.className =
+        "h-3.5 w-3.5 rounded-full border-2 border-white bg-sky-500 shadow-[0_0_0_3px_rgba(14,165,233,0.35)]";
+      markersRef.current.push(
+        new Marker({ element: centerEl }).setLngLat([center.lon, center.lat]).addTo(map)
+      );
 
       for (const p of pellets.slice(0, 80)) {
         if (p.lat == null || p.lon == null) continue;
         const el = document.createElement("div");
-        el.className = "h-2.5 w-2.5 rounded-full bg-amber-500 shadow";
+        el.className = "h-2.5 w-2.5 rounded-full border border-white bg-amber-500 shadow";
         el.title = p.company || "Pellet unit";
         markersRef.current.push(new Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map));
       }
       for (const c of closed.slice(0, 40)) {
         if (c.lat == null || c.lon == null) continue;
         const el = document.createElement("div");
-        el.className = "h-2.5 w-2.5 rounded-full bg-red-600 shadow";
+        el.className = "h-2.5 w-2.5 rounded-full border border-white bg-red-600 shadow";
         el.title = c.name || "Closed plant";
         markersRef.current.push(new Marker({ element: el }).setLngLat([c.lon, c.lat]).addTo(map));
       }
 
-      map.easeTo({ center: [center.lon, center.lat], zoom: radiusKm > 120 ? 6.2 : radiusKm > 60 ? 7 : 8 });
+      map.easeTo({
+        center: [center.lon, center.lat],
+        zoom: radiusKm > 120 ? 6.2 : radiusKm > 60 ? 7 : 8,
+      });
     };
 
     if (map.isStyleLoaded()) sync();
     else map.once("load", sync);
-  }, [center.lat, center.lon, radiusKm, talukas, pellets, closed]);
+  }, [center.lat, center.lon, radiusKm, talukas, pellets, closed, showBhuvan, bhuvanLayer]);
 
   return <div ref={ref} className="h-full w-full rounded-xl" />;
 }

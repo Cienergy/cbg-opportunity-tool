@@ -5,6 +5,7 @@ import { IndiaMap } from "../components/IndiaMap";
 import { DistrictCharts } from "../components/DistrictCharts";
 import {
   Button,
+  CapsBadge,
   Card,
   CardBody,
   CardHeader,
@@ -13,7 +14,6 @@ import {
   LevelPill,
   Select,
   Stat,
-  VerdictBadge,
 } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import {
@@ -24,6 +24,7 @@ import {
   type Pillar,
 } from "../lib/feasibility";
 import { buildGasCatchment } from "../lib/gasCatchment";
+import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
 import { matchesState, type District } from "../lib/types";
 import { cn } from "../lib/utils";
 
@@ -32,7 +33,9 @@ export function DistrictPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("");
-  const [activePillar, setActivePillar] = useState<string>("demand");
+  const [activePillar, setActivePillar] = useState<string>("cultivation");
+  const [agro, setAgro] = useState<AgroBundle | null>(null);
+  const [agroLoading, setAgroLoading] = useState(false);
 
   const states = useMemo(() => {
     if (!data) return [];
@@ -82,10 +85,41 @@ export function DistrictPage() {
     return buildGasCatchment(selected, data.gas, nearby.map((n) => n.d), params.nearbyGaLimit ?? 8);
   }, [data, selected, nearby, params.nearbyGaLimit]);
 
+  useEffect(() => {
+    if (!selected?.lat || !selected?.lon) {
+      setAgro(null);
+      return;
+    }
+    let cancelled = false;
+    setAgroLoading(true);
+    fetchAgroBundle(selected.lat, selected.lon)
+      .then((b) => {
+        if (!cancelled) setAgro(b);
+      })
+      .catch(() => {
+        if (!cancelled) setAgro(null);
+      })
+      .finally(() => {
+        if (!cancelled) setAgroLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected?.lat, selected?.lon, selected?.district]);
+
+  const live = useMemo(
+    () => ({
+      ndviMean: latestNdvi(agro),
+      soilMoisture: agro?.soil?.moisture ?? null,
+      tempC: agro?.weather?.tempC ?? null,
+    }),
+    [agro]
+  );
+
   const feasibility = useMemo(() => {
     if (!data || !selected) return null;
-    return assessDistrict(selected, params, data.plants, catchment, mode);
-  }, [data, selected, params, catchment, mode]);
+    return assessDistrict(selected, params, data.plants, catchment, mode, live);
+  }, [data, selected, params, catchment, mode, live]);
 
   const localPlants = useMemo(() => {
     if (!data || !selected) return [];
@@ -119,9 +153,10 @@ export function DistrictPage() {
 
   useEffect(() => {
     if (!feasibility) return;
-    const first = mode === "pellet" ? "offtake" : "demand";
-    if (!feasibility.pillars.some((p) => p.id === activePillar)) setActivePillar(first);
-  }, [mode, feasibility, activePillar]);
+    if (!feasibility.pillars.some((p) => p.id === activePillar)) {
+      setActivePillar(feasibility.pillars[0]?.id || "cultivation");
+    }
+  }, [feasibility, activePillar]);
 
   if (loading) return <div className="py-16 text-center text-muted">Loading district intelligence…</div>;
   if (error || !data || !selected || !feasibility || !catchment) {
@@ -209,7 +244,7 @@ export function DistrictPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              <VerdictBadge verdict={feasibility.verdict} score={feasibility.score} />
+              <CapsBadge band={feasibility.band} score={feasibility.score} />
               {selected.gobardhanEligible != null && (
                 <span
                   className={cn(
@@ -246,62 +281,52 @@ export function DistrictPage() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat
-            label={mode === "cbg" ? "Addressable now" : "Agro surplus"}
-            value={mode === "cbg" ? `${fmt(catchment.addressableNow, 1)} TPD` : `${fmt(selected.agroSurplusKtpa, 0)} KTPA`}
-          />
-          <Stat
-            label={mode === "cbg" ? "Addressable 5Y" : "Sawdust + bagasse"}
-            value={
-              mode === "cbg"
-                ? `${fmt(catchment.addressable5y, 1)} TPD`
-                : `${fmt((selected.sawdustKtpa || 0) + (selected.bagasseKtpa || 0), 1)} KTPA`
-            }
-          />
-          <Stat label="Biomass surplus" value={`${fmt(selected.netSurplusKtpa, 0)} KTPA`} />
+          <Stat label="C–A–P–S score" value={feasibility.score} />
+          <Stat label="Agro surplus" value={`${fmt(selected.agroSurplusKtpa || selected.netSurplusKtpa, 0)} KTPA`} />
           <Stat
             label="Competition"
-            value={
-              mode === "cbg"
-                ? `${selected.plantCount} plants`
-                : `${selected.pelletUnitCount || 0} units / ${selected.closedPlantCount || 0} closed`
-            }
+            value={`${selected.plantCount} CBG · ${selected.pelletUnitCount || 0} pellet`}
+          />
+          <Stat
+            label="Pipeline"
+            value={selected.pipelineDistanceKm != null ? `${fmt(selected.pipelineDistanceKm, 0)} km` : "—"}
           />
         </div>
 
-        {mode === "cbg" && (
-          <Card>
-            <CardHeader
-              title="Addressable offtake"
-              subtitle="Home GA(s) + nearby GAs (policy catchment)"
-              action={
-                <span className="text-xs text-muted">
-                  {catchment.home.length} home · {catchment.nearby.length} nearby
-                </span>
-              }
-            />
-            <CardBody className="grid gap-3 md:grid-cols-4">
-              <div>
-                <div className="text-xs text-muted">Addressable now</div>
-                <div className="tabular text-lg font-semibold">{fmt(catchment.addressableNow, 1)} TPD</div>
+        <Card>
+          <CardHeader
+            title="Live cultivation signals"
+            subtitle={
+              agroLoading
+                ? "Loading Agromonitoring…"
+                : agro?.sample
+                  ? "Sample signals (API key unbound on this host)"
+                  : agro?.ok
+                    ? "Agromonitoring NDVI · soil · weather"
+                    : "Workbook-only — live feed unavailable"
+            }
+          />
+          <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <div className="text-xs text-muted">NDVI mean</div>
+              <div className="tabular text-lg font-semibold">{fmt(live.ndviMean, 2)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted">Soil moisture</div>
+              <div className="tabular text-lg font-semibold">{fmt(live.soilMoisture, 3)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted">Temp</div>
+              <div className="tabular text-lg font-semibold">
+                {live.tempC != null ? `${fmt(live.tempC, 1)} °C` : "—"}
               </div>
-              <div>
-                <div className="text-xs text-muted">Addressable 5Y</div>
-                <div className="tabular text-lg font-semibold">{fmt(catchment.addressable5y, 1)} TPD</div>
-              </div>
-              <div>
-                <div className="text-xs text-muted">Growth</div>
-                <div className="tabular text-lg font-semibold">
-                  {fmt(catchment.growthMultiple, 1)}× · {fmt(catchment.cagrPct, 1)}% CAGR
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-muted">District-only now</div>
-                <div className="tabular text-lg font-semibold">{fmt(selected.currentDemandTpd, 1)} TPD</div>
-              </div>
-            </CardBody>
-          </Card>
-        )}
+            </div>
+            <div>
+              <div className="text-xs text-muted">Weather</div>
+              <div className="text-sm font-semibold">{agro?.weather?.description || "—"}</div>
+            </div>
+          </CardBody>
+        </Card>
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {feasibility.pillars.map((p) => (
@@ -396,10 +421,11 @@ export function DistrictPage() {
 
         <div className="print-only rounded-xl border border-line p-4">
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <Download className="h-4 w-4" /> Canopy Desk IC Decision Memo
+            <Download className="h-4 w-4" /> Canopy Desk C–A–P–S Memo
           </div>
           <p className="mt-2 text-sm text-muted">
-            {selected.district}, {selected.state} · {feasibility.verdict} ({feasibility.score}) · Mode {mode.toUpperCase()}
+            {selected.district}, {selected.state} · {feasibility.band.toUpperCase()} ({feasibility.score}) · Mode{" "}
+            {mode.toUpperCase()}
           </p>
         </div>
       </section>

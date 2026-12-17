@@ -7,9 +7,10 @@ import type {
 } from "./types";
 import { matchesState, normalizeStateName } from "./types";
 import type { GasCatchment } from "./gasCatchment";
+import { assessCaps, type CapsLevel } from "./caps";
 import { fmt } from "./utils";
 
-export type PillarLevel = "strong" | "ok" | "weak";
+export type PillarLevel = "high" | "med" | "low";
 
 export type Pillar = {
   id: string;
@@ -22,16 +23,21 @@ export type Pillar = {
 
 export type Feasibility = {
   score: number;
-  verdict: "Invest" | "Watch" | "Pass";
+  /** High / Med / Low band — no Invest language */
+  band: CapsLevel;
   summary: string;
   bottleneck: string | null;
   pillars: Pillar[];
 };
 
 function levelFrom(scorePart: number): PillarLevel {
-  if (scorePart >= 75) return "strong";
-  if (scorePart >= 45) return "ok";
-  return "weak";
+  if (scorePart >= 70) return "high";
+  if (scorePart >= 45) return "med";
+  return "low";
+}
+
+function bandFrom(score: number): CapsLevel {
+  return levelFrom(score);
 }
 
 export function normDistrict(name: string | null | undefined) {
@@ -60,23 +66,14 @@ export function plantsInDistrict(plants: Plant[], d: District, statuses?: string
   });
 }
 
-function verdictFrom(score: number, pillars: Pillar[]): Feasibility["verdict"] {
-  const strongCount = pillars.filter((p) => p.level === "strong").length;
-  const weakCount = pillars.filter((p) => p.level === "weak").length;
-  if (score >= 70 && weakCount === 0) return "Invest";
-  if (score >= 60 && strongCount >= 2 && weakCount <= 1) return "Invest";
-  if (score < 45 || weakCount >= 3) return "Pass";
-  return "Watch";
-}
-
 function bottleneckOf(pillars: Pillar[]): string | null {
-  const weak = pillars.filter((p) => p.level === "weak");
-  const strong = pillars.filter((p) => p.level === "strong");
+  const weak = pillars.filter((p) => p.level === "low");
+  const strong = pillars.filter((p) => p.level === "high");
   if (!weak.length) return null;
   if (strong.length && weak.length) {
-    return `${strong.map((p) => p.label).join(" + ")} strong, ${weak.map((p) => p.label).join(" + ")} weak`;
+    return `${strong.map((p) => p.label).join(" + ")} high, ${weak.map((p) => p.label).join(" + ")} low`;
   }
-  return `Weak: ${weak.map((p) => p.label).join(", ")}`;
+  return `Low: ${weak.map((p) => p.label).join(", ")}`;
 }
 
 function weightedScore(parts: { pts: number; weight: number }[]) {
@@ -246,18 +243,18 @@ export function assessDistrictCbg(
     { pts: pipePts, weight: w.pipeline },
     { pts: compPts, weight: w.competition },
   ]);
-  const verdict = verdictFrom(score, pillars);
+  const band = bandFrom(score);
   const bottleneck = bottleneckOf(pillars);
   const summary =
-    verdict === "Invest"
+    band === "high"
       ? "Demand, feedstock and offtake look aligned."
-      : verdict === "Watch"
+      : band === "med"
         ? bottleneck
           ? `Mixed — ${bottleneck}.`
           : "Mixed — size and feedstock need diligence."
         : "Weak on current thresholds.";
 
-  return { score, verdict, summary, bottleneck, pillars };
+  return { score, band, summary, bottleneck, pillars };
 }
 
 export function assessDistrictPellet(d: District, params: ControlParams): Feasibility {
@@ -377,30 +374,53 @@ export function assessDistrictPellet(d: District, params: ControlParams): Feasib
     { pts: compPts, weight: w.competition },
     { pts: logisticsPts, weight: w.logistics },
   ]);
-  const verdict = verdictFrom(score, pillars);
+  const band = bandFrom(score);
   const bottleneck = bottleneckOf(pillars);
   const summary =
-    verdict === "Invest"
+    band === "high"
       ? "Surplus, anchors and competition look aligned for pellets/briquettes."
-      : verdict === "Watch"
+      : band === "med"
         ? bottleneck
           ? `Mixed — ${bottleneck}.`
           : "Mixed — needs catchment diligence."
         : "Weak on current pellet thresholds.";
 
-  return { score, verdict, summary, bottleneck, pillars };
+  return { score, band, summary, bottleneck, pillars };
 }
 
+export type LiveSignals = {
+  ndviMean?: number | null;
+  soilMoisture?: number | null;
+  tempC?: number | null;
+};
+
+/** District scoring is C–A–P–S: Cultivation → Available residue → Competition → Transport */
 export function assessDistrict(
   d: District,
   params: ControlParams,
   plants: Plant[] = [],
-  catchment?: GasCatchment | null,
-  mode: BusinessMode = "cbg"
+  _catchment?: GasCatchment | null,
+  _mode: BusinessMode = "cbg",
+  live?: LiveSignals | null
 ): Feasibility {
-  return mode === "pellet"
-    ? assessDistrictPellet(d, params)
-    : assessDistrictCbg(d, params, plants, catchment);
+  void _catchment;
+  void _mode;
+  const caps = assessCaps(d, params, plants, live);
+  const pillars: Pillar[] = caps.factors.map((f) => ({
+    id: f.id,
+    label: `${f.letter} · ${f.label}`,
+    level: f.level,
+    headline: f.headline,
+    detail: f.detail,
+    metrics: f.metrics,
+  }));
+  return {
+    score: caps.score,
+    band: bandFrom(caps.score),
+    summary: caps.summary,
+    bottleneck: bottleneckOf(pillars),
+    pillars,
+  };
 }
 
 export function assessGa(g: GA, params: ControlParams): Feasibility {
@@ -504,16 +524,16 @@ export function assessGa(g: GA, params: ControlParams): Feasibility {
     { pts: pipePts, weight: w.pipeline },
     { pts: compPts, weight: w.competition },
   ]);
-  const verdict = verdictFrom(score, pillars);
+  const band = bandFrom(score);
   const bottleneck = bottleneckOf(pillars);
   return {
     score,
-    verdict,
+    band,
     bottleneck,
     summary:
-      verdict === "Invest"
+      band === "high"
         ? "Demand, biomass and infra look aligned."
-        : verdict === "Watch"
+        : band === "med"
           ? bottleneck
             ? `Mixed — ${bottleneck}.`
             : "Mixed — plant size needs diligence."

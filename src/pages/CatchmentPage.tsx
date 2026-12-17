@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Area,
@@ -14,6 +14,8 @@ import {
 import { CatchmentMap } from "../components/CatchmentMap";
 import { Button, Card, CardBody, CardHeader, Field, Select, Stat } from "../components/ui";
 import { useData } from "../lib/DataContext";
+import { bhuvanLulcForState } from "../lib/bhuvanLayers";
+import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
 import { matchesState } from "../lib/types";
 import { fmt, haversineKm } from "../lib/utils";
 
@@ -25,7 +27,9 @@ export function CatchmentPage() {
     talukas: true,
     pellets: true,
     closed: true,
+    bhuvan: true,
   });
+  const [agro, setAgro] = useState<AgroBundle | null>(null);
 
   const state = searchParams.get("state") || "";
   const district = searchParams.get("district") || "";
@@ -121,21 +125,35 @@ export function CatchmentPage() {
     ];
   }, [inRadius]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchAgroBundle(center.lat, center.lon)
+      .then((b) => {
+        if (!cancelled) setAgro(b);
+      })
+      .catch(() => {
+        if (!cancelled) setAgro(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [center.lat, center.lon]);
+
   const seasonality = useMemo(() => {
-    // Proxy climate/greenness curves from crop mix until Canopy live bridge is wired.
     const rice = inRadius.talukas.reduce((s, t) => s + t.riceT, 0);
     const wheat = inRadius.talukas.reduce((s, t) => s + t.wheatT, 0);
     const sugar = inRadius.talukas.reduce((s, t) => s + t.sugarcaneT, 0);
     const base = Math.max(1, rice + wheat + sugar);
+    const ndviBoost = (latestNdvi(agro) ?? 0.45) * 40;
     return [
       { month: "Jan", rainfall: 8, greenness: 35 + (wheat / base) * 40 },
       { month: "Mar", rainfall: 12, greenness: 30 + (wheat / base) * 25 },
       { month: "May", rainfall: 25, greenness: 28 },
       { month: "Jul", rainfall: 220, greenness: 55 + (rice / base) * 35 },
-      { month: "Sep", rainfall: 160, greenness: 62 + (sugar / base) * 20 },
+      { month: "Sep", rainfall: 160, greenness: 62 + (sugar / base) * 20 + ndviBoost * 0.1 },
       { month: "Nov", rainfall: 30, greenness: 48 },
     ];
-  }, [inRadius]);
+  }, [inRadius, agro]);
 
   const exportGeo = (type: "geojson" | "kml") => {
     const features = inRadius.talukas
@@ -294,12 +312,20 @@ ${features
               />
               Closed
             </label>
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={layers.bhuvan}
+                onChange={(e) => setLayers((l) => ({ ...l, bhuvan: e.target.checked }))}
+              />
+              Bhuvan LULC
+            </label>
           </div>
         </CardBody>
       </Card>
 
       <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-        <Card className="overflow-hidden bg-navy xl:min-h-full">
+        <Card className="overflow-hidden xl:min-h-full">
           <div className="relative h-[min(72vh,720px)] min-h-[480px] w-full">
             <div className="absolute inset-0">
               <CatchmentMap
@@ -308,6 +334,9 @@ ${features
                 talukas={layers.talukas ? inRadius.talukas : []}
                 pellets={layers.pellets ? inRadius.pellets : []}
                 closed={layers.closed ? inRadius.closed : []}
+                showBhuvan={layers.bhuvan}
+                bhuvanLayer={bhuvanLulcForState(selectedDistrict.state)}
+                dark={false}
                 onPick={(lat, lon) =>
                   setSearchParams({
                     state: state || selectedDistrict.state || "",
@@ -318,11 +347,12 @@ ${features
                 }
               />
             </div>
-            <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-xl border border-white/10 bg-navy/70 px-3 py-2 text-xs text-white backdrop-blur">
+            <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-xl border border-line bg-white/90 px-3 py-2 text-xs text-navy shadow-sm backdrop-blur">
               <div className="font-medium">{center.label}</div>
-              <div className="opacity-80">
+              <div className="text-muted">
                 {radiusKm} km · {inRadius.talukas.length} talukas · {inRadius.pellets.length} competitors ·{" "}
                 {inRadius.closed.length} closed
+                {layers.bhuvan ? " · Bhuvan LULC" : ""}
               </div>
             </div>
           </div>
@@ -383,9 +413,39 @@ ${features
 
           <Card>
             <CardHeader
-              title="3-yr rainfall & greenness"
-              subtitle="Proxy from crop seasonality · Canopy live bridge offline"
+              title="Agromonitoring · cultivation"
+              subtitle={
+                agro?.sample
+                  ? "Sample feed (key unbound on this host)"
+                  : agro?.ok
+                    ? "Live NDVI / soil / weather at PIN"
+                    : "Live feed unavailable"
+              }
             />
+            <CardBody className="grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <div className="text-xs text-muted">NDVI mean</div>
+                <div className="tabular font-semibold">{fmt(latestNdvi(agro), 2)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted">Soil moisture</div>
+                <div className="tabular font-semibold">{fmt(agro?.soil?.moisture, 3)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted">Temp</div>
+                <div className="tabular font-semibold">
+                  {agro?.weather?.tempC != null ? `${fmt(agro.weather.tempC, 1)} °C` : "—"}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-muted">Sky</div>
+                <div className="font-semibold">{agro?.weather?.description || "—"}</div>
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Seasonality proxy" subtitle="Crop mix + NDVI boost" />
             <CardBody className="h-48">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={seasonality}>
