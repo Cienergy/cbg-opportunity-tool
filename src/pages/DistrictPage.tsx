@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Download, MapPinned, Printer } from "lucide-react";
 import { IndiaMap } from "../components/IndiaMap";
-import { DistrictCharts } from "../components/DistrictCharts";
 import {
   Button,
   CapsBadge,
@@ -29,6 +28,10 @@ import { buildGasCatchment } from "../lib/gasCatchment";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
 import { findDistrictInState, matchesState, type District } from "../lib/types";
 import { cn } from "../lib/utils";
+
+const DistrictCharts = lazy(() =>
+  import("../components/DistrictCharts").then((m) => ({ default: m.DistrictCharts }))
+);
 
 export function DistrictPage() {
   const { data, params, mode, loading, error, toggleCompare, compareIds } = useData();
@@ -477,12 +480,20 @@ export function DistrictPage() {
           </Card>
         )}
 
-        <DistrictCharts
-          district={selected}
-          catchment={catchment}
-          plants={localPlants}
-          mode={mode}
-        />
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-line/70 bg-card/80 px-4 py-10 text-center text-sm text-muted">
+              Loading charts…
+            </div>
+          }
+        >
+          <DistrictCharts
+            district={selected}
+            catchment={catchment}
+            plants={localPlants}
+            mode={mode}
+          />
+        </Suspense>
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>

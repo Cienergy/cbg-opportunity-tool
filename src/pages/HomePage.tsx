@@ -23,8 +23,15 @@ const tools = [
 ] as const;
 
 export function HomePage() {
-  const { data, mode, setMode, loading } = useData();
+  const { meta, mode, setMode, ensureDataset } = useData();
   const isPellet = mode === "pellet";
+
+  const warmTool = (to: string) => {
+    ensureDataset();
+    if (to === "/scan") void import("./ScannerPage");
+    else if (to === "/location") void import("./LocationPage");
+    else if (to === "/district") void import("./DistrictPage");
+  };
 
   return (
     <div className="relative flex min-h-[calc(100dvh-3.75rem)] min-w-0 flex-col overflow-x-hidden lg:min-h-[calc(100dvh-0px)]">
@@ -101,9 +108,9 @@ export function HomePage() {
                   Pellets
                 </button>
               </div>
-              {!loading && data ? (
+              {meta ? (
                 <span className="text-xs text-muted">
-                  {data.meta.districtCount} districts · {data.meta.talukaCount ?? 0} talukas loaded
+                  {meta.districtCount} districts · {meta.talukaCount ?? 0} talukas loaded
                 </span>
               ) : (
                 <span className="text-xs text-muted">Loading coverage…</span>
@@ -116,6 +123,8 @@ export function HomePage() {
               <Link
                 key={t.to}
                 to={t.to}
+                onMouseEnter={() => warmTool(t.to)}
+                onFocus={() => warmTool(t.to)}
                 className="group flex min-h-[11.5rem] flex-col rounded-2xl border border-line/70 bg-card/85 p-5 shadow-[0_1px_0_rgba(20,36,26,0.04)] backdrop-blur-sm transition hover:border-leaf/45 hover:bg-mist/50 lg:min-h-[13rem] lg:p-6"
               >
                 <div className="tabular text-[11px] font-semibold tracking-[0.14em] text-muted">

@@ -24,10 +24,23 @@ const links = [
   { to: "/thresholds", label: "Settings", icon: SlidersHorizontal },
 ];
 
+function prefetchRoute(to: string) {
+  if (to === "/scan") void import("../pages/ScannerPage");
+  else if (to === "/location") void import("../pages/LocationPage");
+  else if (to === "/district") void import("../pages/DistrictPage");
+  else if (to === "/compare") void import("../pages/ComparePage");
+  else if (to === "/thresholds") void import("../pages/ThresholdsPage");
+}
+
 export function Layout() {
-  const { data, mode, setMode, compareIds } = useData();
+  const { meta, generatedAt, mode, setMode, compareIds, ensureDataset } = useData();
   const { pathname } = useLocation();
   const isHome = pathname === "/" || pathname === "";
+
+  const warmTool = (to: string) => {
+    if (to !== "/") ensureDataset();
+    prefetchRoute(to);
+  };
 
   return (
     <div className="canopy-grain relative min-h-screen text-ink">
@@ -59,6 +72,8 @@ export function Layout() {
                   key={l.to}
                   to={l.to}
                   end={l.end}
+                  onMouseEnter={() => warmTool(l.to)}
+                  onFocus={() => warmTool(l.to)}
                   className={({ isActive }) =>
                     cn(
                       "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-muted transition duration-200 hover:bg-mist/70 hover:text-navy",
@@ -109,9 +124,9 @@ export function Layout() {
                 ? "Competition = pellet units · industrial residue offtake"
                 : "Competition = CBG plants · gas demand + pipeline"}
             </div>
-            {data ? (
+            {meta ? (
               <div className="px-1 text-[11px] text-muted">
-                {data.meta.districtCount} districts · {data.meta.talukaCount ?? 0} talukas
+                {meta.districtCount} districts · {meta.talukaCount ?? 0} talukas
               </div>
             ) : null}
           </div>
@@ -163,7 +178,7 @@ export function Layout() {
                     Pellets
                   </button>
                 </div>
-                <FreshnessBadge generatedAt={data?.generatedAt} />
+                <FreshnessBadge generatedAt={generatedAt} />
                 <button
                   type="button"
                   className="inline-flex items-center gap-1 rounded-xl border border-line/80 bg-white/50 px-2.5 py-1.5 text-xs text-muted transition hover:border-leaf/40 hover:text-navy"

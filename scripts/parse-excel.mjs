@@ -704,6 +704,14 @@ const payload = {
 };
 
 fs.writeFileSync(path.join(outDir, "dataset.json"), JSON.stringify(payload));
+const bootstrap = {
+  generatedAt: payload.generatedAt,
+  product: payload.product,
+  meta: payload.meta,
+  controlDefaults: payload.controlDefaults,
+};
+fs.writeFileSync(path.join(outDir, "bootstrap.json"), JSON.stringify(bootstrap));
 const mb = (fs.statSync(path.join(outDir, "dataset.json")).size / 1e6).toFixed(2);
 console.log("Wrote public/data/dataset.json", payload.meta);
+console.log("Wrote public/data/bootstrap.json");
 console.log("Size MB", mb);

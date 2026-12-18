@@ -8,6 +8,7 @@ import {
   type MapLayerMouseEvent,
 } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { normalizeStateName } from "../lib/types";
 import { streetStyle } from "../lib/basemaps";
 import { MapFallback, canUseWebGL } from "./MapFallback";

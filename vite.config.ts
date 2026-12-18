@@ -58,4 +58,28 @@ function apiMiddleware(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), apiMiddleware()],
   base: process.env.VITE_BASE || "/",
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          // Shared app helpers must not land in a heavy async library chunk —
+          // otherwise Home modulepreloads recharts just to get clsx.
+          if (
+            id.includes("node_modules/clsx/") ||
+            id.includes("node_modules/clsx\\") ||
+            id.endsWith("/clsx/dist/clsx.mjs") ||
+            id.includes("node_modules/tailwind-merge") ||
+            id.includes("node_modules/react-dom/") ||
+            id.includes("node_modules/react-router") ||
+            id.includes("node_modules/react/") ||
+            id.includes("node_modules/scheduler/")
+          ) {
+            return "react-vendor";
+          }
+          if (id.includes("node_modules/maplibre-gl")) return "maplibre";
+          // Let recharts stay with DistrictCharts' async chunk (no manual split).
+        },
+      },
+    },
+  },
 });

@@ -1,16 +1,29 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { useLocation } from "react-router-dom";
 import type { BusinessMode, ControlParams, Dataset } from "./types";
 import { DEFAULT_CBG_STATUSES } from "./types";
 
+type Bootstrap = {
+  generatedAt?: string;
+  product?: string;
+  meta?: Dataset["meta"];
+  controlDefaults?: Partial<ControlParams>;
+};
+
 type DataCtx = {
   data: Dataset | null;
+  /** Lightweight counts for Home/shell before the full dataset arrives */
+  meta: Dataset["meta"] | null;
+  generatedAt: string | undefined;
   loading: boolean;
   error: string | null;
   params: ControlParams;
@@ -21,6 +34,8 @@ type DataCtx = {
   compareIds: string[];
   toggleCompare: (id: string) => void;
   clearCompare: () => void;
+  /** Prefetch full dataset (e.g. nav hover) without waiting for route change */
+  ensureDataset: () => void;
 };
 
 const Ctx = createContext<DataCtx | null>(null);
@@ -54,8 +69,31 @@ function normalizeParams(raw: Partial<ControlParams> | undefined): ControlParams
   };
 }
 
+function isHomePath(pathname: string) {
+  return pathname === "/" || pathname === "";
+}
+
+let datasetPromise: Promise<Dataset> | null = null;
+
+function fetchDataset(): Promise<Dataset> {
+  if (!datasetPromise) {
+    datasetPromise = fetch(`${import.meta.env.BASE_URL}data/dataset.json`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`Failed to load dataset (${res.status})`);
+        return res.json() as Promise<Dataset>;
+      })
+      .catch((err) => {
+        datasetPromise = null;
+        throw err;
+      });
+  }
+  return datasetPromise;
+}
+
 export function DataProvider({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
   const [data, setData] = useState<Dataset | null>(null);
+  const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [params, setParams] = useState<ControlParams>(fallbackParams);
@@ -69,27 +107,78 @@ export function DataProvider({ children }: { children: ReactNode }) {
       return [];
     }
   });
+  const idleHandle = useRef<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${import.meta.env.BASE_URL}data/dataset.json`);
-        if (!res.ok) throw new Error(`Failed to load dataset (${res.status})`);
-        const json = (await res.json()) as Dataset;
+        const res = await fetch(`${import.meta.env.BASE_URL}data/bootstrap.json`);
+        if (!res.ok) return;
+        const json = (await res.json()) as Bootstrap;
         if (cancelled) return;
-        setData(json);
-        setParams(normalizeParams(json.controlDefaults));
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        if (!cancelled) setLoading(false);
+        setBootstrap(json);
+        if (json.controlDefaults) setParams(normalizeParams(json.controlDefaults));
+      } catch {
+        /* full dataset still loads */
       }
     })();
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const loadFull = useCallback(async () => {
+    if (data) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const json = await fetchDataset();
+      setData(json);
+      setParams(normalizeParams(json.controlDefaults));
+      setBootstrap((prev) => prev ?? { generatedAt: json.generatedAt, meta: json.meta });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [data]);
+
+  const ensureDataset = useCallback(() => {
+    void loadFull();
+  }, [loadFull]);
+
+  useEffect(() => {
+    if (data) {
+      setLoading(false);
+      return;
+    }
+
+    if (!isHomePath(pathname)) {
+      void loadFull();
+      return;
+    }
+
+    // Home: let the shell paint first; full 3.8 MB dataset waits a beat, then idle.
+    const startDeferred = () => {
+      void loadFull();
+    };
+    let idleId: number | null = null;
+    const timer = window.setTimeout(() => {
+      const ric = window.requestIdleCallback;
+      if (typeof ric === "function") {
+        idleId = ric(startDeferred, { timeout: 2500 });
+        idleHandle.current = idleId;
+      } else {
+        startDeferred();
+      }
+    }, 1200);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId != null) window.cancelIdleCallback?.(idleId);
+      else if (idleHandle.current != null) window.cancelIdleCallback?.(idleHandle.current);
+    };
+  }, [pathname, data, loadFull]);
 
   useEffect(() => {
     try {
@@ -99,14 +188,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [compareIds]);
 
+  const meta = data?.meta ?? bootstrap?.meta ?? null;
+  const generatedAt = data?.generatedAt ?? bootstrap?.generatedAt;
+
   const value = useMemo(
     () => ({
       data,
-      loading,
+      meta,
+      generatedAt,
+      loading: !data && (loading || !isHomePath(pathname)),
       error,
       params,
       setParams,
-      resetParams: () => data && setParams(normalizeParams(data.controlDefaults)),
+      resetParams: () => {
+        const defaults = data?.controlDefaults ?? bootstrap?.controlDefaults;
+        if (defaults) setParams(normalizeParams(defaults));
+      },
       mode,
       setMode,
       compareIds,
@@ -117,8 +214,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
           return [...prev, id];
         }),
       clearCompare: () => setCompareIds([]),
+      ensureDataset,
     }),
-    [data, loading, error, params, mode, compareIds]
+    [
+      data,
+      meta,
+      generatedAt,
+      loading,
+      pathname,
+      error,
+      params,
+      mode,
+      compareIds,
+      bootstrap,
+      ensureDataset,
+    ]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
