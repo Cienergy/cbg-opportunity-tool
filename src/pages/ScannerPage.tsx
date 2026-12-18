@@ -286,8 +286,9 @@ export function ScannerPage() {
         </CardBody>
       </Card>
 
-      <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.18fr)] xl:grid-cols-[minmax(0,0.88fr)_minmax(0,1.22fr)]">
-        <Card className="flex min-h-[420px] min-w-0 flex-col overflow-hidden lg:h-[min(72dvh,740px)]">
+      {/* List + map share one laptop row; detail sits full-width underneath */}
+      <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <Card className="flex h-[min(70dvh,720px)] min-h-[480px] min-w-0 flex-col overflow-hidden">
           <CardHeader
             title={sitesTitle}
             subtitle={`Taluka centres ranked for a ${filters.radiusKm} km radius`}
@@ -364,93 +365,96 @@ export function ScannerPage() {
           </div>
         </Card>
 
-        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-20">
-          <div className="min-h-[420px] w-full lg:h-[min(72dvh,740px)]">
-            <ScanMap
-              suggestions={suggestions.slice(0, 200)}
-              selectedId={selectedId}
-              radiusKm={filters.radiusKm}
-              onSelect={setSelectedId}
-              height="100%"
-            />
-          </div>
-
-          {selected && (
-            <Card>
-              <CardHeader
-                title={`Taluka · ${selected.taluka.taluka}`}
-                subtitle={`District ${selected.taluka.district}, ${selected.taluka.state} · ${filters.radiusKm} km radius`}
-                action={<CapsBadge band={selected.band} score={selected.score} />}
-              />
-              <CardBody className="space-y-4">
-                <p className="text-sm text-muted">{selected.summary}</p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <Stat
-                    label="Coordinates"
-                    value={
-                      selected.taluka.lat != null && selected.taluka.lon != null
-                        ? `${fmt(selected.taluka.lat, 4)}, ${fmt(selected.taluka.lon, 4)}`
-                        : "—"
-                    }
-                    hint="Taluka centre (lat, lon)"
-                  />
-                  <Stat
-                    label="Biomass in radius"
-                    value={`${fmt(selected.biomassInRadiusKtpa, 0)} KTPA`}
-                  />
-                  <Stat
-                    label={isPellet ? "Pellet competition" : "CBG competition"}
-                    value={String(selected.competitorsInRadius)}
-                    hint={
-                      isPellet
-                        ? `${selected.pelletsInRadius} units · ${selected.closedInRadius} closed`
-                        : `${selected.plantsInRadius} plants in nearby districts`
-                    }
-                  />
-                </div>
-
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {selected.checks.map((c) => (
-                    <div
-                      key={c.id}
-                      className={cn(
-                        "flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-sm",
-                        c.pass ? "border-invest/30 bg-invest-bg/40" : "border-line bg-canvas"
-                      )}
-                    >
-                      <div>
-                        <div className="font-medium text-navy">{c.label}</div>
-                        <div className="text-[11px] text-muted">Need {c.cutoff}</div>
-                      </div>
-                      <div className="tabular text-xs font-semibold">{c.value}</div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <Link
-                    to={
-                      selected.taluka.lat != null && selected.taluka.lon != null
-                        ? `/location?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&lat=${selected.taluka.lat}&lon=${selected.taluka.lon}&radius=${filters.radiusKm}`
-                        : "/location"
-                    }
-                  >
-                    <Button variant="primary">
-                      <MapPinned className="h-4 w-4" /> Analyse Location PIN
-                    </Button>
-                  </Link>
-                  <Link to={districtHref}>
-                    <Button variant="secondary">Open District</Button>
-                  </Link>
-                  <Button variant="ghost" onClick={() => toggleCompare(compareId)}>
-                    {compareIds.includes(compareId) ? "In compare" : "Add to compare"}
-                  </Button>
-                </div>
-              </CardBody>
-            </Card>
-          )}
+        <div className="h-[min(70dvh,720px)] min-h-[480px] min-w-0 overflow-hidden rounded-2xl">
+          <ScanMap
+            suggestions={suggestions.slice(0, 200)}
+            selectedId={selectedId}
+            radiusKm={filters.radiusKm}
+            onSelect={setSelectedId}
+            height="100%"
+          />
         </div>
       </div>
+
+      {selected && (
+        <Card>
+          <CardHeader
+            title={`Taluka · ${selected.taluka.taluka}`}
+            subtitle={`District ${selected.taluka.district}, ${selected.taluka.state} · ${filters.radiusKm} km radius`}
+            action={<CapsBadge band={selected.band} score={selected.score} />}
+          />
+          <CardBody className="space-y-4">
+            <p className="text-sm text-muted">{selected.summary}</p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              <Stat
+                label="Coordinates"
+                value={
+                  selected.taluka.lat != null && selected.taluka.lon != null
+                    ? `${fmt(selected.taluka.lat, 4)}, ${fmt(selected.taluka.lon, 4)}`
+                    : "—"
+                }
+                hint="Taluka centre (lat, lon)"
+              />
+              <Stat
+                label="Biomass in radius"
+                value={`${fmt(selected.biomassInRadiusKtpa, 0)} KTPA`}
+              />
+              <Stat
+                label={isPellet ? "Pellet competition" : "CBG competition"}
+                value={String(selected.competitorsInRadius)}
+                hint={
+                  isPellet
+                    ? `${selected.pelletsInRadius} units · ${selected.closedInRadius} closed`
+                    : `${selected.plantsInRadius} plants in nearby districts`
+                }
+              />
+              <Stat
+                label="Score"
+                value={selected.score}
+                hint={selected.band.toUpperCase()}
+              />
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {selected.checks.map((c) => (
+                <div
+                  key={c.id}
+                  className={cn(
+                    "flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-sm",
+                    c.pass ? "border-invest/30 bg-invest-bg/40" : "border-line bg-canvas"
+                  )}
+                >
+                  <div>
+                    <div className="font-medium text-navy">{c.label}</div>
+                    <div className="text-[11px] text-muted">Need {c.cutoff}</div>
+                  </div>
+                  <div className="tabular text-xs font-semibold">{c.value}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to={
+                  selected.taluka.lat != null && selected.taluka.lon != null
+                    ? `/location?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&lat=${selected.taluka.lat}&lon=${selected.taluka.lon}&radius=${filters.radiusKm}`
+                    : "/location"
+                }
+              >
+                <Button variant="primary">
+                  <MapPinned className="h-4 w-4" /> Analyse Location PIN
+                </Button>
+              </Link>
+              <Link to={districtHref}>
+                <Button variant="secondary">Open District</Button>
+              </Link>
+              <Button variant="ghost" onClick={() => toggleCompare(compareId)}>
+                {compareIds.includes(compareId) ? "In compare" : "Add to compare"}
+              </Button>
+            </div>
+          </CardBody>
+        </Card>
+      )}
     </div>
   );
 }
