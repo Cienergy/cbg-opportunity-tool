@@ -9,6 +9,7 @@ import {
 } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { normalizeStateName } from "../lib/types";
+import { streetStyle } from "../lib/basemaps";
 import { MapFallback, canUseWebGL } from "./MapFallback";
 
 setWorkerUrl(maplibreWorkerUrl);
@@ -77,7 +78,7 @@ export function IndiaMap({
     try {
       map = new MaplibreMap({
         container: ref.current,
-        style: "https://tiles.openfreemap.org/styles/positron",
+        style: streetStyle(),
         center: [82, 22.5],
         zoom: 3.6,
         attributionControl: false,

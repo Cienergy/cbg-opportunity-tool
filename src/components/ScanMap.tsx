@@ -9,6 +9,7 @@ import {
   type MapLayerMouseEvent,
 } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { streetStyle } from "../lib/basemaps";
 import type { TalukaSuggestion } from "../lib/scanLocations";
 import { MapFallback, canUseWebGL } from "./MapFallback";
 
@@ -63,17 +64,23 @@ export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 
     try {
       const map = new MaplibreMap({
         container: ref.current,
-        style: "https://tiles.openfreemap.org/styles/positron",
+        style: streetStyle(),
         center: [72.5, 22.5],
         zoom: 6,
         attributionControl: false,
       });
       map.addControl(new NavigationControl({ showCompass: false }), "top-right");
       map.on("load", () => map.resize());
-      map.on("error", () => setUnsupported(true));
+      map.on("error", (e) => {
+        const msg = String((e as { error?: { message?: string } }).error?.message || "");
+        if (/webgl|context lost|failed to initialize/i.test(msg)) setUnsupported(true);
+      });
+      const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => map.resize()) : null;
+      ro?.observe(ref.current);
       requestAnimationFrame(() => map.resize());
       mapRef.current = map;
       return () => {
+        ro?.disconnect();
         popupRef.current?.remove();
         map.remove();
         mapRef.current = null;
