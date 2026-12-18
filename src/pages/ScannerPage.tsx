@@ -293,12 +293,12 @@ export function ScannerPage() {
       </Card>
 
       <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)]">
-        <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
+        <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden xl:h-[640px]">
           <CardHeader
             title={sitesTitle}
             subtitle={`Taluka centres ranked for a ${filters.radiusKm} km radius`}
           />
-          <div className="min-h-0 flex-1 overflow-x-auto overflow-y-auto xl:max-h-none xl:h-[min(68vh,640px)]">
+          <div className="min-h-0 flex-1 overflow-x-auto overflow-y-auto">
             <table className="w-full min-w-[520px] text-left text-sm">
               <thead className="sticky top-0 bg-card/95 text-xs text-muted backdrop-blur">
                 <tr className="border-b border-line/70">
