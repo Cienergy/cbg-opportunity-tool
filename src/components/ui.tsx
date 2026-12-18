@@ -194,10 +194,10 @@ export function Stat({
   hint?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-line/70 bg-white/55 p-3.5 backdrop-blur-sm">
-      <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">{label}</div>
-      <div className="mt-1.5 tabular text-xl font-semibold tracking-tight text-navy">{value}</div>
-      {hint ? <div className="mt-1 text-[11px] text-muted">{hint}</div> : null}
+    <div className="rounded-xl border border-line/70 bg-white/55 px-3 py-2.5 backdrop-blur-sm">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.07em] text-muted">{label}</div>
+      <div className="mt-1 tabular text-lg font-semibold tracking-tight text-navy">{value}</div>
+      {hint ? <div className="mt-0.5 text-[10px] text-muted">{hint}</div> : null}
     </div>
   );
 }

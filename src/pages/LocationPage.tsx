@@ -267,8 +267,8 @@ export function LocationPage() {
       </Card>
 
       <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.85fr)]">
-        <Card className="min-w-0 overflow-hidden">
-          <div className="relative h-[min(68vh,640px)] min-h-[420px] w-full xl:h-full xl:min-h-[560px]">
+        <Card className="min-w-0 overflow-hidden xl:h-[640px]">
+          <div className="relative h-[min(68vh,640px)] min-h-[420px] w-full xl:h-full">
             <div className="absolute inset-0">
               <LocationMap
                 center={center}
@@ -319,18 +319,15 @@ export function LocationPage() {
           </div>
         </Card>
 
-        <div className="flex min-h-0 min-w-0 flex-col gap-3 xl:min-h-[560px]">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-2">
-            <Stat label="Surplus in radius" value={`${fmt(agroSurplus, 0)} KTPA`} />
+        <div className="flex min-h-0 min-w-0 flex-col gap-2 xl:h-[640px]">
+          <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4">
+            <Stat label="Surplus" value={`${fmt(agroSurplus, 0)} KTPA`} />
             <Stat label="Talukas" value={String(inRadius.talukas.length)} />
+            <Stat label={isPellet ? "Pellet units" : "CBG plants"} value={String(competitorCount)} />
             <Stat
-              label={isPellet ? "Pellet units" : "CBG plants"}
-              value={String(competitorCount)}
-            />
-            <Stat
-              label="Coordinates"
-              value={`${fmt(center.lat, 3)}, ${fmt(center.lon, 3)}`}
-              hint={pinDraft.trim() ? `PIN ${pinDraft.trim()}` : "Click map or Set PIN"}
+              label="Coords"
+              value={`${fmt(center.lat, 2)}, ${fmt(center.lon, 2)}`}
+              hint={pinDraft.trim() ? `PIN ${pinDraft.trim()}` : "Map or Set PIN"}
             />
           </div>
 
