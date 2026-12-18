@@ -27,7 +27,7 @@ import {
 } from "../lib/feasibility";
 import { buildGasCatchment } from "../lib/gasCatchment";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
-import { matchesState, type District } from "../lib/types";
+import { findDistrictInState, matchesState, type District } from "../lib/types";
 import { cn } from "../lib/utils";
 
 export function DistrictPage() {
@@ -50,21 +50,47 @@ export function DistrictPage() {
     const district = searchParams.get("district");
     if (state && district) {
       return (
-        data.districts.find(
-          (d) => matchesState(d.state, state) && d.district?.toLowerCase() === district.toLowerCase()
-        ) || null
+        findDistrictInState(data.districts, state, district) ||
+        rankDistricts(
+          data.districts.filter((d) => matchesState(d.state, state)),
+          params,
+          data.plants,
+          mode
+        )[0]?.d ||
+        null
+      );
+    }
+    if (state) {
+      return (
+        rankDistricts(
+          data.districts.filter((d) => matchesState(d.state, state)),
+          params,
+          data.plants,
+          mode
+        )[0]?.d || null
       );
     }
     return rankDistricts(data.districts, params, data.plants, mode)[0]?.d || data.districts[0] || null;
   }, [data, params, searchParams, mode]);
 
+  // Keep URL + sidebar filter on the canonical district (fixes Scan → District spelling drift)
   useEffect(() => {
-    if (!data || searchParams.get("district") || !selected) return;
-    setSearchParams(
-      { state: selected.state || "", district: selected.district || "" },
-      { replace: true }
-    );
-  }, [data, selected, searchParams, setSearchParams]);
+    if (!selected?.state || !selected.district) return;
+    const urlState = searchParams.get("state") || "";
+    const urlDistrict = searchParams.get("district") || "";
+    const needsUrl =
+      !matchesState(urlState, selected.state) ||
+      urlDistrict.toLowerCase() !== selected.district.toLowerCase();
+    if (needsUrl) {
+      setSearchParams(
+        { state: selected.state || "", district: selected.district || "" },
+        { replace: true }
+      );
+    }
+    if (!matchesState(stateFilter, selected.state)) {
+      setStateFilter(selected.state || "");
+    }
+  }, [selected, searchParams, setSearchParams, stateFilter]);
 
   const selectDistrict = (d: District) => {
     setSearchParams({ state: d.state || "", district: d.district || "" });

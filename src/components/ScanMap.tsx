@@ -241,7 +241,7 @@ export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 
     >
       <div ref={ref} className="h-full w-full" />
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-line bg-white/95 px-2.5 py-1.5 text-[11px] text-muted shadow-sm">
-        {suggestions.length} taluka pins · green = stronger catchment score
+        {suggestions.length} taluka centres · green = stronger fit
       </div>
     </div>
   );
