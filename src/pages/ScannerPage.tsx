@@ -162,7 +162,7 @@ export function ScannerPage() {
       />
 
       <Card>
-        <CardBody className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
+        <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7">
           <Field label="State">
             <Select value={filters.state} onChange={(e) => patch("state", e.target.value)}>
               {locationStates.map((s) => (

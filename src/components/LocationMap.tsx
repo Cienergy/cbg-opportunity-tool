@@ -104,10 +104,17 @@ export function LocationMap({
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     map.on("click", (e: MapLayerMouseEvent) => onPickRef.current?.(e.lngLat.lat, e.lngLat.lng));
     map.on("load", () => map.resize());
-    map.on("error", () => setUnsupported(true));
+    // Soft errors (tile blips) must not blank the whole map
+    map.on("error", (e) => {
+      const msg = String((e as { error?: { message?: string } }).error?.message || "");
+      if (/webgl|context lost|failed to initialize/i.test(msg)) setUnsupported(true);
+    });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => map.resize()) : null;
+    ro?.observe(ref.current);
     requestAnimationFrame(() => map.resize());
     mapRef.current = map;
     return () => {
+      ro?.disconnect();
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       map.remove();

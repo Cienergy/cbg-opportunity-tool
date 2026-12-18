@@ -58,6 +58,14 @@ export function LocationPage() {
     return data.districts.find((d) => d.hasLocationCoverage && d.lat != null) || data.districts[0] || null;
   }, [data, state, district]);
 
+  // Keep lat/lon fields filled from the active centre when URL has no pin yet
+  useEffect(() => {
+    if (pinLat && pinLon) return;
+    if (!selectedDistrict?.lat || !selectedDistrict?.lon) return;
+    setLatDraft(String(selectedDistrict.lat));
+    setLonDraft(String(selectedDistrict.lon));
+  }, [pinLat, pinLon, selectedDistrict?.lat, selectedDistrict?.lon, selectedDistrict?.district]);
+
   const center = useMemo(() => {
     if (pinLat && pinLon) {
       return {
@@ -256,123 +264,127 @@ export function LocationPage() {
         </CardBody>
       </Card>
 
-      <Card className="overflow-hidden">
-        <div className="relative h-[min(78vh,820px)] min-h-[560px] w-full">
-          <div className="absolute inset-0">
-            <LocationMap
-              center={center}
-              radiusKm={radiusKm}
-              talukas={layers.talukas ? inRadius.talukas : []}
-              pellets={isPellet && layers.competitors ? inRadius.pellets : []}
-              closed={isPellet && layers.closed ? inRadius.closed : []}
-              showBhuvan={layers.bhuvan}
-              bhuvanLayer={bhuvanLulcForState(selectedDistrict.state)}
+      <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.75fr)]">
+        <Card className="min-w-0 overflow-hidden">
+          <div className="relative h-[min(70vh,720px)] min-h-[480px] w-full">
+            <div className="absolute inset-0">
+              <LocationMap
+                center={center}
+                radiusKm={radiusKm}
+                talukas={layers.talukas ? inRadius.talukas : []}
+                pellets={isPellet && layers.competitors ? inRadius.pellets : []}
+                closed={isPellet && layers.closed ? inRadius.closed : []}
+                showBhuvan={layers.bhuvan}
+                bhuvanLayer={bhuvanLulcForState(selectedDistrict.state)}
+                basemap={basemap}
+                onPick={(lat, lon) => {
+                  setLatDraft(lat.toFixed(5));
+                  setLonDraft(lon.toFixed(5));
+                  const next = new URLSearchParams(searchParams);
+                  next.set("lat", String(lat));
+                  next.set("lon", String(lon));
+                  next.set("radius", String(radiusKm));
+                  if (activeState) next.set("state", activeState);
+                  if (district || selectedDistrict.district) {
+                    next.set("district", district || selectedDistrict.district || "");
+                  }
+                  setSearchParams(next);
+                }}
+              />
+            </div>
+            <MapLayerPanel
               basemap={basemap}
-              onPick={(lat, lon) => {
-                setLatDraft(lat.toFixed(5));
-                setLonDraft(lon.toFixed(5));
-                const next = new URLSearchParams(searchParams);
-                next.set("lat", String(lat));
-                next.set("lon", String(lon));
-                next.set("radius", String(radiusKm));
-                if (activeState) next.set("state", activeState);
-                if (district || selectedDistrict.district) {
-                  next.set("district", district || selectedDistrict.district || "");
-                }
-                setSearchParams(next);
+              onBasemap={setBasemap}
+              open={layersOpen}
+              onOpenChange={setLayersOpen}
+              layers={{
+                ...layers,
+                showCompetitors: isPellet,
+                showClosed: isPellet,
               }}
+              onLayers={(patch) => setLayers((l) => ({ ...l, ...patch }))}
+            />
+            <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-sm rounded-xl border border-line/80 bg-card/95 px-3 py-2 text-xs text-navy shadow-[0_1px_0_rgba(20,36,26,0.05)] backdrop-blur">
+              <div className="font-medium">{center.label}</div>
+              <div className="tabular text-muted">
+                {fmt(center.lat, 4)}° N · {fmt(center.lon, 4)}° E
+              </div>
+              <div className="mt-0.5 text-muted">
+                {radiusKm} km · {inRadius.talukas.length} talukas · {competitorCount}{" "}
+                {isPellet ? "pellet units" : "CBG plants (district)"}
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3">
+            <Stat label="Surplus in radius" value={`${fmt(agroSurplus, 0)} KTPA`} />
+            <Stat label="Talukas" value={String(inRadius.talukas.length)} />
+            <Stat
+              label={isPellet ? "Pellet units" : "CBG plants"}
+              value={String(competitorCount)}
+            />
+            <Stat
+              label="Coordinates"
+              value={`${fmt(center.lat, 3)}, ${fmt(center.lon, 3)}`}
+              hint={pinDraft.trim() ? `PIN ${pinDraft.trim()}` : "Click map or Set PIN"}
             />
           </div>
-          <MapLayerPanel
-            basemap={basemap}
-            onBasemap={setBasemap}
-            open={layersOpen}
-            onOpenChange={setLayersOpen}
-            layers={{
-              ...layers,
-              showCompetitors: isPellet,
-              showClosed: isPellet,
-            }}
-            onLayers={(patch) => setLayers((l) => ({ ...l, ...patch }))}
-          />
-          <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-sm rounded-xl border border-line/80 bg-card/95 px-3 py-2 text-xs text-navy shadow-[0_1px_0_rgba(20,36,26,0.05)] backdrop-blur">
-            <div className="font-medium">{center.label}</div>
-            <div className="tabular text-muted">
-              {fmt(center.lat, 4)}° N · {fmt(center.lon, 4)}° E
-            </div>
-            <div className="mt-0.5 text-muted">
-              {radiusKm} km · {inRadius.talukas.length} talukas · {competitorCount}{" "}
-              {isPellet ? "pellet units" : "CBG plants (district)"}
-            </div>
-          </div>
-        </div>
-      </Card>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Agro surplus in radius" value={`${fmt(agroSurplus, 0)} KTPA`} />
-        <Stat label="Talukas in radius" value={String(inRadius.talukas.length)} />
-        <Stat
-          label={isPellet ? "Pellet units in radius" : "District CBG plants"}
-          value={String(competitorCount)}
-        />
-        <Stat
-          label="Coordinates"
-          value={`${fmt(center.lat, 3)}, ${fmt(center.lon, 3)}`}
-          hint={pinDraft.trim() ? `PIN ${pinDraft.trim()}` : "Click map or Set PIN"}
-        />
+          <Card className="min-h-0 flex-1 overflow-hidden">
+            <CardHeader
+              title="Nearest talukas"
+              subtitle={`Inside ${radiusKm} km`}
+              action={
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    to={`/district?state=${encodeURIComponent(selectedDistrict.state || "")}&district=${encodeURIComponent(selectedDistrict.district || "")}`}
+                  >
+                    <Button variant="secondary">District</Button>
+                  </Link>
+                  <Link to="/scan">
+                    <Button variant="ghost">Scan</Button>
+                  </Link>
+                </div>
+              }
+            />
+            <div className="max-h-[min(52vh,520px)] overflow-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-card text-xs text-muted">
+                  <tr className="border-b border-line/70">
+                    <th className="px-3 py-2">Taluka</th>
+                    <th className="px-3 py-2">Km</th>
+                    <th className="px-3 py-2">Surplus</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {inRadius.talukas.slice(0, 40).map((t) => (
+                    <tr
+                      key={`${t.state}-${t.district}-${t.taluka}`}
+                      className="border-b border-line/50"
+                    >
+                      <td className="px-3 py-2">
+                        <div className="font-medium text-navy">{t.taluka}</div>
+                        <div className="text-[11px] text-muted">{t.district}</div>
+                      </td>
+                      <td className="px-3 py-2 tabular">{fmt(t.distanceKm, 1)}</td>
+                      <td className="px-3 py-2 tabular">{fmt(t.totalSurplusKtpa, 0)} KTPA</td>
+                    </tr>
+                  ))}
+                  {!inRadius.talukas.length && (
+                    <tr>
+                      <td colSpan={3} className="px-3 py-8 text-center text-muted">
+                        No talukas in this radius. Widen the radius or move the PIN.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
       </div>
-
-      <Card>
-        <CardHeader
-          title="Nearest talukas"
-          subtitle={`Inside ${radiusKm} km of the PIN`}
-          action={
-            <div className="flex flex-wrap gap-2">
-              <Link
-                to={`/district?state=${encodeURIComponent(selectedDistrict.state || "")}&district=${encodeURIComponent(selectedDistrict.district || "")}`}
-              >
-                <Button variant="secondary">Open District</Button>
-              </Link>
-              <Link to="/scan">
-                <Button variant="ghost">Open Scan</Button>
-              </Link>
-            </div>
-          }
-        />
-        <div className="max-h-72 overflow-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 bg-card text-xs text-muted">
-              <tr className="border-b border-line/70">
-                <th className="px-3 py-2">Taluka</th>
-                <th className="px-3 py-2">District</th>
-                <th className="px-3 py-2">Km</th>
-                <th className="px-3 py-2">Surplus</th>
-              </tr>
-            </thead>
-            <tbody>
-              {inRadius.talukas.slice(0, 40).map((t) => (
-                <tr key={`${t.state}-${t.district}-${t.taluka}`} className="border-b border-line/50">
-                  <td className="px-3 py-2 font-medium text-navy">{t.taluka}</td>
-                  <td className="px-3 py-2 text-muted">
-                    {t.district}, {t.state}
-                  </td>
-                  <td className="px-3 py-2 tabular">{fmt(t.distanceKm, 1)}</td>
-                  <td className="px-3 py-2 tabular">
-                    {fmt(t.totalSurplusKtpa, 0)} KTPA
-                  </td>
-                </tr>
-              ))}
-              {!inRadius.talukas.length && (
-                <tr>
-                  <td colSpan={4} className="px-3 py-8 text-center text-muted">
-                    No talukas in this radius. Widen the radius or move the PIN.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
     </div>
   );
 }

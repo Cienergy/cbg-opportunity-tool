@@ -296,6 +296,28 @@ export function DistrictPage() {
             </Link>
           </CardBody>
         </Card>
+
+        <Card>
+          <CardHeader title="India map" subtitle="Click a state" />
+          <CardBody>
+            <IndiaMap
+              height={280}
+              selectedState={selected.state}
+              metricByState={stateMetric}
+              onSelectState={(s) => {
+                setStateFilter(s || "");
+                if (!s || !data) return;
+                const top = rankDistricts(
+                  data.districts.filter((d) => matchesState(d.state, s)),
+                  params,
+                  data.plants,
+                  mode
+                )[0]?.d;
+                if (top) selectDistrict(top);
+              }}
+            />
+          </CardBody>
+        </Card>
       </aside>
 
       <section className="space-y-4 dossier-print">
@@ -349,28 +371,6 @@ export function DistrictPage() {
             </span>
           )}
         </div>
-
-        <Card className="overflow-hidden no-print">
-          <CardHeader title="India map" subtitle="Click a state to jump to its top district" />
-          <CardBody className="p-0 sm:p-2">
-            <IndiaMap
-              height={520}
-              selectedState={selected.state}
-              metricByState={stateMetric}
-              onSelectState={(s) => {
-                setStateFilter(s || "");
-                if (!s || !data) return;
-                const top = rankDistricts(
-                  data.districts.filter((d) => matchesState(d.state, s)),
-                  params,
-                  data.plants,
-                  mode
-                )[0]?.d;
-                if (top) selectDistrict(top);
-              }}
-            />
-          </CardBody>
-        </Card>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <Stat
