@@ -6,9 +6,8 @@ import { matchesState } from "../lib/types";
 
 const shortcuts = [
   { type: "go" as const, label: "Home", to: "/" },
-  { type: "go" as const, label: "Find", to: "/scan" },
+  { type: "go" as const, label: "Scan", to: "/scan" },
   { type: "go" as const, label: "District", to: "/district" },
-  { type: "go" as const, label: "Catchment", to: "/catchment" },
   { type: "go" as const, label: "Gas", to: "/gas" },
   { type: "go" as const, label: "Compare", to: "/compare" },
   { type: "go" as const, label: "Settings", to: "/thresholds" },
@@ -74,7 +73,7 @@ export function CommandPalette() {
       .map((t) => ({
         type: "taluka" as const,
         label: `${t.taluka}, ${t.district}`,
-        to: `/catchment?state=${encodeURIComponent(t.state || "")}&district=${encodeURIComponent(t.district || "")}&taluka=${encodeURIComponent(t.taluka || "")}`,
+        to: `/scan`,
       }));
     return [...navHits, ...districts, ...gas, ...talukas];
   }, [data, q]);
@@ -120,7 +119,7 @@ export function CommandPalette() {
         </div>
         {data && q.length >= 2 && (
           <div className="border-t border-line/70 px-3 py-2 text-[11px] text-muted">
-            Tip: open catchment for{" "}
+            Tip: open District for{" "}
             {data.districts.find(
               (d) => matchesState(d.state, q) || d.district?.toLowerCase().includes(q.toLowerCase())
             )?.district || "a district"}

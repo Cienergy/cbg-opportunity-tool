@@ -28,7 +28,7 @@ function levelFrom(score: number): CapsLevel {
   return "low";
 }
 
-/** C–A–P–S: Cultivation → Available residue → Competition → Transport */
+/** C–A–P–S: Cultivate → Aggregate → Process → Sell */
 export function assessCaps(
   d: District,
   params: ControlParams,
@@ -49,7 +49,7 @@ export function assessCaps(
   const mills = d.sugarMillCount || 0;
   const isPellet = mode === "pellet";
 
-  // —— C: Cultivation (crop production / greenness) ——
+  // —— C: Cultivate (crop production / greenness) ——
   let cPts = 0;
   const cropProdProxy =
     (d.riceSurplus || 0) + (d.wheatSurplus || 0) + (d.maizeSurplus || 0) + (d.agroSurplusKtpa || 0);
@@ -68,7 +68,7 @@ export function assessCaps(
   if (live?.soilMoisture != null && live.soilMoisture >= 0.15) cPts += 10;
   cPts = Math.min(100, cPts);
 
-  // —— A: Available residue ——
+  // —— A: Aggregate (residue available to collect) ——
   const agro = d.agroSurplusKtpa && d.agroSurplusKtpa > 0 ? d.agroSurplusKtpa : d.netSurplusKtpa;
   const industrial = (d.sawdustKtpa || 0) * (params.sawdustCollectionPct / 100) + (d.bagasseKtpa || 0);
   // Pellets lean on dry agro + sawdust/bagasse; CBG on agro net surplus
@@ -89,7 +89,7 @@ export function assessCaps(
   else if (d.bhuvanBadge === "warn") aPts += 3;
   aPts = Math.min(100, aPts);
 
-  // —— P: Competition (mode-specific) ——
+  // —— P: Process (existing processors / plants in mode) ——
   let pPts = 0;
   if (isPellet) {
     if (pelletUnits === 0) pPts = 85;
@@ -106,7 +106,7 @@ export function assessCaps(
   }
   pPts = Math.min(100, pPts);
 
-  // —— S: Transport (pipeline tier + mill/road anchors) ——
+  // —— S: Sell (route to market — pipeline + haul anchors) ——
   let sPts = 0;
   const dist = d.pipelineDistanceKm;
   if (dist != null) {
@@ -128,11 +128,11 @@ export function assessCaps(
     {
       id: "cultivation",
       letter: "C",
-      label: "Cultivation",
+      label: "Cultivate",
       level: levelFrom(cPts),
       score: cPts,
       headline:
-        cPts >= 70 ? "Strong crop / greenness signal" : cPts >= 45 ? "Moderate cultivation base" : "Thin cultivation signal",
+        cPts >= 70 ? "Strong cultivate base" : cPts >= 45 ? "Moderate cultivate base" : "Thin cultivate signal",
       detail: live?.ndviMean != null ? `NDVI mean ${fmt(live.ndviMean, 2)}` : `${fmt(cropProdProxy, 0)} KTPA crop/surplus proxy`,
       metrics: [
         { label: "Crop / surplus proxy", value: `${fmt(cropProdProxy, 1)} KTPA` },
@@ -144,11 +144,11 @@ export function assessCaps(
     {
       id: "available",
       letter: "A",
-      label: "Available residue",
+      label: "Aggregate",
       level: levelFrom(aPts),
       score: aPts,
       headline:
-        aPts >= 70 ? "Healthy net residue available" : aPts >= 45 ? "Adequate available surplus" : "Residue constrained",
+        aPts >= 70 ? "Strong residue to aggregate" : aPts >= 45 ? "Adequate residue to aggregate" : "Hard to aggregate enough residue",
       detail: `${fmt(available, 0)} KTPA combined`,
       metrics: [
         { label: "Agro surplus", value: `${fmt(agro, 1)} KTPA` },
@@ -160,15 +160,15 @@ export function assessCaps(
     {
       id: "competition",
       letter: "P",
-      label: "Competition",
+      label: "Process",
       level: levelFrom(pPts),
       score: pPts,
       headline: isPellet
         ? pelletUnits === 0
-          ? "Open — no pellet / briquette units"
-          : `${pelletUnits} pellet units · ${closed} closed`
+          ? "Open process room — no pellet / briquette units"
+          : `${pelletUnits} pellet processors · ${closed} closed`
         : totalPlants === 0
-          ? "Open — no CBG plants"
+          ? "Open process room — no CBG plants"
           : `${totalPlants} CBG plants · ${functional} live`,
       detail: isPellet
         ? `${fmt(d.pelletCapacityTpd, 0)} TPD pellet capacity`
@@ -190,15 +190,15 @@ export function assessCaps(
     {
       id: "transport",
       letter: "S",
-      label: "Transport",
+      label: "Sell",
       level: levelFrom(sPts),
       score: sPts,
       headline:
         sPts >= 70
-          ? "Strong evacuation & haul anchors"
+          ? "Strong path to sell / evacuate"
           : sPts >= 45
-            ? "Workable transport access"
-            : "Weak transport / pipeline reach",
+            ? "Workable route to market"
+            : "Weak sell / pipeline reach",
       detail:
         dist != null
           ? `Pipeline ${fmt(dist, 0)} km · ${mills} sugar mills`
@@ -232,7 +232,7 @@ export function assessCaps(
         ? `Constrained on ${weak.join(", ").toLowerCase()}`
         : strong.length
           ? `${strong.join(", ")} leading`
-          : "Balanced C–A–P–S profile";
+          : "Balanced Cultivate · Aggregate · Process · Sell profile";
 
   return { score, factors, summary };
 }

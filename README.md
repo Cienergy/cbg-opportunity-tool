@@ -2,16 +2,20 @@
 
 Layer-1 site selection for CBG and pellets/briquettes. Districts are scored with **C–A–P–S**:
 
-1. **C — Cultivation** (crop / NDVI / soil signals)
-2. **A — Available residue** (net surplus after competitor use)
-3. **P — Competition** (CBG + pellet/briquette density, closed plants)
-4. **S — Transport** (pipeline tier, mills, haul anchors)
+1. **C — Cultivate** (crop / NDVI / soil signals)
+2. **A — Aggregate** (residue available to collect)
+3. **P — Process** (existing CBG or pellet processors)
+4. **S — Sell** (pipeline / route to market)
 
 Bands are **High / Med / Low** (no Invest language).
 
+## Scan
+
+**Scan** ranks taluka centres from select parameters (state, district, radius, biomass, pipeline, demand) and pins them on a MapLibre map with the chosen radius.
+
 ## Maps
 
-MapLibre GL + OpenFreeMap basemaps (no Leaflet). Catchment heat/bubbles follow the Canopy (SBF / BIP) surplus ramp. Optional **ISRO Bhuvan** LULC WMS overlay.
+MapLibre GL + OpenFreeMap basemaps (no Leaflet). Surplus heat/bubbles follow the Canopy (SBF / BIP) ramp. Optional **ISRO Bhuvan** LULC WMS overlay.
 
 ## Live APIs
 

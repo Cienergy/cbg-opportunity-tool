@@ -148,7 +148,7 @@ export function ComparePage() {
           <Card>
             <CardHeader
               title="Add districts"
-              subtitle="Search here, or use Add to compare on Find"
+              subtitle="Search here, or use Add to compare on Scan"
               action={
                 selected.length ? (
                   <Button variant="ghost" onClick={clearCompare}>
@@ -239,7 +239,7 @@ export function ComparePage() {
                   </p>
                 </div>
                 <Link to="/scan">
-                  <Button variant="primary">Open Find</Button>
+                  <Button variant="primary">Open Scan</Button>
                 </Link>
               </CardBody>
             </Card>

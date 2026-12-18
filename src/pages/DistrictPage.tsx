@@ -265,10 +265,10 @@ export function DistrictPage() {
                 <Printer className="h-4 w-4" /> PDF memo
               </Button>
               <Link
-                to={`/catchment?state=${encodeURIComponent(selected.state || "")}&district=${encodeURIComponent(selected.district || "")}`}
+                to={`/scan`}
               >
                 <Button variant="primary">
-                  <MapPinned className="h-4 w-4" /> Catchment
+                  <MapPinned className="h-4 w-4" /> Scan
                 </Button>
               </Link>
             </div>
@@ -297,7 +297,11 @@ export function DistrictPage() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label="C–A–P–S score" value={feasibility.score} />
+          <Stat
+            label="Site score"
+            value={feasibility.score}
+            hint="C–A–P–S · Cultivate · Aggregate · Process · Sell"
+          />
           <Stat label="Agro surplus" value={`${fmt(selected.agroSurplusKtpa || selected.netSurplusKtpa, 0)} KTPA`} />
           <Stat
             label={mode === "pellet" ? "Pellet competition" : "CBG competition"}
@@ -510,7 +514,7 @@ export function DistrictPage() {
 
         <div className="print-only rounded-xl border border-line p-4">
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <Download className="h-4 w-4" /> Canopy Desk C–A–P–S Memo
+            <Download className="h-4 w-4" /> Canopy Desk site memo
           </div>
           <p className="mt-2 text-sm text-muted">
             {selected.district}, {selected.state} · {feasibility.band.toUpperCase()} ({feasibility.score}) · Mode{" "}

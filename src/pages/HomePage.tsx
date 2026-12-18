@@ -35,7 +35,7 @@ export function HomePage() {
           </h1>
 
           <p className="animate-rise stagger-2 mt-5 max-w-xl text-lg leading-relaxed text-navy/80 md:text-xl">
-            Find the right taluka centre for{" "}
+            Scan for the right taluka centre for{" "}
             <span className="font-semibold text-navy">
               {isPellet ? "pellets & briquettes" : "compressed biogas"}
             </span>
@@ -43,20 +43,21 @@ export function HomePage() {
           </p>
 
           <p className="animate-rise stagger-2 mt-3 max-w-lg text-sm leading-relaxed text-muted md:text-[15px]">
-            Use the navigation panel for Find, District, Catchment, Gas, Compare, and Settings.
-            One name per tool.
+            Set state, radius, biomass and pipeline filters in{" "}
+            <span className="font-semibold text-navy">Scan</span> to see suitable talukas on the map.
+            Scoring is C–A–P–S: Cultivate · Aggregate · Process · Sell.
           </p>
 
           <div className="animate-rise stagger-3 mt-8 flex flex-wrap items-center gap-3">
             <Link to="/scan">
               <Button variant="primary" className="px-5 py-2.5 text-[15px]">
-                Open Find
+                Open Scan
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
-            <Link to="/catchment">
+            <Link to="/district">
               <Button variant="secondary" className="px-5 py-2.5 text-[15px]">
-                Open Catchment
+                Open District
               </Button>
             </Link>
           </div>
