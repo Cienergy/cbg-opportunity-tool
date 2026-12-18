@@ -183,67 +183,69 @@ export function LocationPage() {
       />
 
       <Card>
-        <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-          <Field label="State">
-            <Select
-              value={activeState}
-              onChange={(e) => {
-                const nextState = e.target.value;
-                const pool = data.districts.filter((d) => matchesState(d.state, nextState));
-                const first =
-                  pool.find((d) => d.hasLocationCoverage && d.lat != null) || pool[0];
-                jumpDistrict(nextState, first?.district || "");
-              }}
-            >
-              {states.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="District">
-            <Select
-              value={district || selectedDistrict.district || ""}
-              onChange={(e) => jumpDistrict(activeState, e.target.value)}
-            >
-              {districts.map((d) => (
-                <option key={`${activeState}-${d}`} value={d}>
-                  {d}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Latitude">
-            <Input
-              value={latDraft}
-              inputMode="decimal"
-              placeholder="e.g. 22.3072"
-              onChange={(e) => setLatDraft(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && applyCoords()}
-            />
-          </Field>
-          <Field label="Longitude">
-            <Input
-              value={lonDraft}
-              inputMode="decimal"
-              placeholder="e.g. 73.1812"
-              onChange={(e) => setLonDraft(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && applyCoords()}
-            />
-          </Field>
-          <Field label="PIN (label)">
-            <Input
-              value={pinDraft}
-              placeholder="e.g. 390001"
-              onChange={(e) => setPinDraft(e.target.value)}
-            />
-          </Field>
-          <div className="flex flex-col justify-end gap-2">
-            <Button variant="primary" onClick={applyCoords}>
-              Set PIN
-            </Button>
-            <div className="text-[11px] text-muted">Or click the map to drop a pin</div>
+        <CardBody className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <Field label="State">
+              <Select
+                value={activeState}
+                onChange={(e) => {
+                  const nextState = e.target.value;
+                  const pool = data.districts.filter((d) => matchesState(d.state, nextState));
+                  const first =
+                    pool.find((d) => d.hasLocationCoverage && d.lat != null) || pool[0];
+                  jumpDistrict(nextState, first?.district || "");
+                }}
+              >
+                {states.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="District">
+              <Select
+                value={district || selectedDistrict.district || ""}
+                onChange={(e) => jumpDistrict(activeState, e.target.value)}
+              >
+                {districts.map((d) => (
+                  <option key={`${activeState}-${d}`} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Latitude">
+              <Input
+                value={latDraft}
+                inputMode="decimal"
+                placeholder="e.g. 22.3072"
+                onChange={(e) => setLatDraft(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && applyCoords()}
+              />
+            </Field>
+            <Field label="Longitude">
+              <Input
+                value={lonDraft}
+                inputMode="decimal"
+                placeholder="e.g. 73.1812"
+                onChange={(e) => setLonDraft(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && applyCoords()}
+              />
+            </Field>
+            <Field label="PIN (label)">
+              <Input
+                value={pinDraft}
+                placeholder="e.g. 390001"
+                onChange={(e) => setPinDraft(e.target.value)}
+              />
+            </Field>
+            <div className="flex flex-col justify-end gap-1">
+              <Button variant="primary" onClick={applyCoords}>
+                Set PIN
+              </Button>
+              <div className="text-[11px] text-muted">Or click the map</div>
+            </div>
           </div>
           <Field label={`Radius · ${radiusKm} km`}>
             <input
@@ -258,15 +260,15 @@ export function LocationPage() {
                 next.set("radius", String(v));
                 setSearchParams(next, { replace: true });
               }}
-              className="mt-2 w-full"
+              className="mt-1 w-full"
             />
           </Field>
         </CardBody>
       </Card>
 
-      <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.75fr)]">
+      <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.85fr)]">
         <Card className="min-w-0 overflow-hidden">
-          <div className="relative h-[min(70vh,720px)] min-h-[480px] w-full">
+          <div className="relative h-[min(68vh,640px)] min-h-[420px] w-full xl:h-full xl:min-h-[560px]">
             <div className="absolute inset-0">
               <LocationMap
                 center={center}
@@ -317,8 +319,8 @@ export function LocationPage() {
           </div>
         </Card>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="grid grid-cols-2 gap-3">
+        <div className="flex min-h-0 min-w-0 flex-col gap-3 xl:min-h-[560px]">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-2">
             <Stat label="Surplus in radius" value={`${fmt(agroSurplus, 0)} KTPA`} />
             <Stat label="Talukas" value={String(inRadius.talukas.length)} />
             <Stat
@@ -332,7 +334,7 @@ export function LocationPage() {
             />
           </div>
 
-          <Card className="min-h-0 flex-1 overflow-hidden">
+          <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <CardHeader
               title="Nearest talukas"
               subtitle={`Inside ${radiusKm} km`}
@@ -349,7 +351,7 @@ export function LocationPage() {
                 </div>
               }
             />
-            <div className="max-h-[min(52vh,520px)] overflow-auto">
+            <div className="min-h-0 flex-1 overflow-auto">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-card text-xs text-muted">
                   <tr className="border-b border-line/70">
