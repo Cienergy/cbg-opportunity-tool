@@ -9,6 +9,7 @@ import {
   type MapLayerMouseEvent,
 } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { streetStyle } from "../lib/basemaps";
 import type { TalukaSuggestion } from "../lib/scanLocations";
 import { MapFallback, canUseWebGL } from "./MapFallback";
