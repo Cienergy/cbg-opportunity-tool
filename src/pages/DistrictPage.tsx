@@ -212,7 +212,7 @@ export function DistrictPage() {
   })();
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[300px_1fr]">
+    <div className="grid gap-4 lg:grid-cols-[280px_1fr] xl:grid-cols-[300px_1fr]">
       <aside className="no-print space-y-4">
         <Card>
           <CardHeader title="Find a district" />

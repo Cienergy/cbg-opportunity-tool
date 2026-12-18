@@ -286,8 +286,8 @@ export function ScannerPage() {
         </CardBody>
       </Card>
 
-      <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)]">
-        <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden xl:h-[640px]">
+      <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.18fr)] xl:grid-cols-[minmax(0,0.88fr)_minmax(0,1.22fr)]">
+        <Card className="flex min-h-[420px] min-w-0 flex-col overflow-hidden lg:h-[min(72dvh,740px)]">
           <CardHeader
             title={sitesTitle}
             subtitle={`Taluka centres ranked for a ${filters.radiusKm} km radius`}
@@ -364,14 +364,16 @@ export function ScannerPage() {
           </div>
         </Card>
 
-        <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-20">
-          <ScanMap
-            suggestions={suggestions.slice(0, 200)}
-            selectedId={selectedId}
-            radiusKm={filters.radiusKm}
-            onSelect={setSelectedId}
-            height={640}
-          />
+        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-20">
+          <div className="min-h-[420px] w-full lg:h-[min(72dvh,740px)]">
+            <ScanMap
+              suggestions={suggestions.slice(0, 200)}
+              selectedId={selectedId}
+              radiusKm={filters.radiusKm}
+              onSelect={setSelectedId}
+              height="100%"
+            />
+          </div>
 
           {selected && (
             <Card>

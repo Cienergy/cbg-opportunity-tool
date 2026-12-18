@@ -33,8 +33,8 @@ export function Layout() {
     <div className="canopy-grain relative min-h-screen text-ink">
       <div className="canopy-contours pointer-events-none fixed inset-0 opacity-80" aria-hidden />
 
-      <div className="relative mx-auto flex min-h-screen max-w-[1500px]">
-        <aside className="no-print sticky top-0 hidden h-screen w-[220px] shrink-0 flex-col border-r border-line/60 bg-card/55 px-4 py-5 backdrop-blur-md lg:flex">
+      <div className="relative mx-auto flex min-h-screen w-full max-w-[1760px]">
+        <aside className="no-print sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col border-r border-line/60 bg-card/55 px-4 py-5 backdrop-blur-md lg:flex xl:w-[248px]">
           <Link to="/" className="group mb-8 block px-1">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-navy text-leaf-soft transition group-hover:scale-[1.03]">
@@ -203,8 +203,10 @@ export function Layout() {
 
           <main
             className={cn(
-              "animate-fade flex-1",
-              isHome ? "px-0 py-0 md:px-0 md:py-0" : "px-4 py-5 md:px-6 md:py-6"
+              "animate-fade min-w-0 flex-1",
+              isHome
+                ? "px-0 py-0"
+                : "px-4 py-5 md:px-6 md:py-6 lg:px-8 lg:py-7 xl:px-10 xl:py-8"
             )}
           >
             <ErrorBoundary label="This page hit a problem" resetKey={pathname}>

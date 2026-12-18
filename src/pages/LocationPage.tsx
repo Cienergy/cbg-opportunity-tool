@@ -266,9 +266,9 @@ export function LocationPage() {
         </CardBody>
       </Card>
 
-      <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.85fr)]">
-        <Card className="min-w-0 overflow-hidden xl:h-[640px]">
-          <div className="relative h-[min(68vh,640px)] min-h-[420px] w-full xl:h-full">
+      <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.9fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.85fr)]">
+        <Card className="min-w-0 overflow-hidden lg:h-[min(72dvh,740px)]">
+          <div className="relative h-[min(68dvh,560px)] min-h-[420px] w-full lg:h-full">
             <div className="absolute inset-0">
               <LocationMap
                 center={center}
@@ -319,8 +319,8 @@ export function LocationPage() {
           </div>
         </Card>
 
-        <div className="flex min-h-0 min-w-0 flex-col gap-2 xl:h-[640px]">
-          <div className="grid w-full shrink-0 grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="flex min-h-0 min-w-0 flex-col gap-2 lg:h-[min(72dvh,740px)]">
+          <div className="grid w-full shrink-0 grid-cols-2 gap-2 xl:grid-cols-4">
             <Stat label="Surplus" value={`${fmt(agroSurplus, 0)} KTPA`} />
             <Stat label="Talukas" value={String(inRadius.talukas.length)} />
             <Stat label={isPellet ? "Pellet units" : "CBG plants"} value={String(competitorCount)} />
