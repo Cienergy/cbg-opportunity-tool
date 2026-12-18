@@ -221,17 +221,11 @@ export function ScannerPage() {
               />
             </Field>
             {isPellet ? (
-              <div className="flex flex-col justify-end gap-1 pb-1 text-sm text-muted">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={filters.requirePipeline}
-                    onChange={(e) => patch("requirePipeline", e.target.checked)}
-                  />
-                  Pipeline required
-                </label>
-                <div className="text-xs">Competition = pellet units only</div>
-              </div>
+              <Field label="Competition">
+                <div className="flex min-h-[38px] items-center text-xs text-muted">
+                  Pellet / briquette units only
+                </div>
+              </Field>
             ) : (
               <Field label="Min gas demand (TPD)">
                 <Input
@@ -241,8 +235,8 @@ export function ScannerPage() {
                 />
               </Field>
             )}
-            {!isPellet ? (
-              <div className="flex flex-col justify-end gap-1 pb-1 text-sm text-muted">
+            <Field label="Options">
+              <div className="flex min-h-[38px] flex-col justify-center gap-1 text-sm text-muted">
                 <label className="flex items-center gap-2">
                   <input
                     type="checkbox"
@@ -251,11 +245,11 @@ export function ScannerPage() {
                   />
                   Pipeline required
                 </label>
-                <div className="text-xs">Competition = CBG plants in radius</div>
+                <div className="text-[11px]">
+                  {isPellet ? "Competition = pellet units" : "Competition = CBG plants in radius"}
+                </div>
               </div>
-            ) : (
-              <div className="hidden lg:block" aria-hidden />
-            )}
+            </Field>
           </div>
           <div className="grid gap-3 border-t border-line/70 pt-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Latitude">

@@ -320,7 +320,7 @@ export function LocationPage() {
         </Card>
 
         <div className="flex min-h-0 min-w-0 flex-col gap-2 xl:h-[640px]">
-          <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid w-full shrink-0 grid-cols-2 gap-2 lg:grid-cols-4">
             <Stat label="Surplus" value={`${fmt(agroSurplus, 0)} KTPA`} />
             <Stat label="Talukas" value={String(inRadius.talukas.length)} />
             <Stat label={isPellet ? "Pellet units" : "CBG plants"} value={String(competitorCount)} />
