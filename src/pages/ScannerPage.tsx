@@ -101,12 +101,13 @@ export function ScannerPage() {
   return (
     <div className="space-y-4">
       <PageIntro
-        eyebrow="Site search"
-        title="Find"
+        eyebrow="Location scan"
+        title="Scan"
         body={
           <>
-            Rank taluka catchments for <span className="font-semibold text-navy">{modeLabel}</span>{" "}
-            by biomass, pipeline reach, and {isPellet ? "pellet" : "CBG"} competition.
+            Set state, district, radius, biomass and pipeline — suitable taluka centres for{" "}
+            <span className="font-semibold text-navy">{modeLabel}</span> appear in the list and on
+            the map.
           </>
         }
         action={
@@ -371,16 +372,11 @@ export function ScannerPage() {
 
                 <div className="flex flex-wrap gap-2">
                   <Link
-                    to={`/catchment?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&lat=${selected.taluka.lat}&lon=${selected.taluka.lon}&radius=${filters.radiusKm}`}
-                  >
-                    <Button variant="primary">
-                      <MapPinned className="h-4 w-4" /> Open catchment
-                    </Button>
-                  </Link>
-                  <Link
                     to={`/district?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}`}
                   >
-                    <Button variant="secondary">District dossier</Button>
+                    <Button variant="primary">
+                      <MapPinned className="h-4 w-4" /> Open District
+                    </Button>
                   </Link>
                   <Button
                     variant="ghost"

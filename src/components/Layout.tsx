@@ -4,7 +4,6 @@ import {
   Leaf,
   MapPinned,
   Building2,
-  CircleDot,
   Flame,
   Scale,
   SlidersHorizontal,
@@ -18,9 +17,8 @@ import { cn } from "../lib/utils";
 
 const links = [
   { to: "/", label: "Home", icon: Home, end: true },
-  { to: "/scan", label: "Find", icon: MapPinned },
+  { to: "/scan", label: "Scan", icon: MapPinned },
   { to: "/district", label: "District", icon: Building2 },
-  { to: "/catchment", label: "Catchment", icon: CircleDot },
   { to: "/gas", label: "Gas", icon: Flame },
   { to: "/compare", label: "Compare", icon: Scale },
   { to: "/thresholds", label: "Settings", icon: SlidersHorizontal },

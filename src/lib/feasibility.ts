@@ -394,7 +394,7 @@ export type LiveSignals = {
   tempC?: number | null;
 };
 
-/** District scoring is C–A–P–S (mode-aware competition & residue mix). */
+/** District scoring is C–A–P–S: Cultivate · Aggregate · Process · Sell. */
 export function assessDistrict(
   d: District,
   params: ControlParams,
