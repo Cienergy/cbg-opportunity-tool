@@ -4,13 +4,31 @@ import { Button } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { cn } from "../lib/utils";
 
+const tools = [
+  {
+    to: "/scan",
+    title: "Scan",
+    body: "Find suitable taluka centres in any state with biomass, pipeline and radius filters.",
+  },
+  {
+    to: "/location",
+    title: "Location",
+    body: "Drop a PIN or enter coordinates and analyse surplus around that point.",
+  },
+  {
+    to: "/district",
+    title: "District",
+    body: "Open district-level data and C–A–P–S: Cultivate · Aggregate · Process · Sell.",
+  },
+] as const;
+
 export function HomePage() {
   const { data, mode, setMode, loading } = useData();
   const isPellet = mode === "pellet";
 
   return (
     <div className="relative min-w-0 overflow-x-hidden">
-      <section className="relative overflow-hidden px-4 pb-16 pt-10 md:px-8 md:pb-20 md:pt-14 lg:px-10">
+      <section className="relative overflow-hidden px-4 pb-12 pt-10 md:px-8 md:pb-14 md:pt-14 lg:px-10">
         <div
           className="pointer-events-none absolute inset-0 opacity-90"
           aria-hidden
@@ -35,17 +53,11 @@ export function HomePage() {
           </h1>
 
           <p className="animate-rise stagger-2 mt-5 max-w-xl text-lg leading-relaxed text-navy/80 md:text-xl">
-            Scan for the right taluka centre for{" "}
+            Three steps for{" "}
             <span className="font-semibold text-navy">
               {isPellet ? "pellets & briquettes" : "compressed biogas"}
             </span>
-            — before you dig into diligence.
-          </p>
-
-          <p className="animate-rise stagger-2 mt-3 max-w-lg text-sm leading-relaxed text-muted md:text-[15px]">
-            Set state, radius, biomass and pipeline filters in{" "}
-            <span className="font-semibold text-navy">Scan</span> to see suitable talukas on the map.
-            Scoring is C–A–P–S: Cultivate · Aggregate · Process · Sell.
+            : Scan for talukas, analyse a Location PIN, then open District data.
           </p>
 
           <div className="animate-rise stagger-3 mt-8 flex flex-wrap items-center gap-3">
@@ -55,9 +67,9 @@ export function HomePage() {
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
-            <Link to="/district">
+            <Link to="/location">
               <Button variant="secondary" className="px-5 py-2.5 text-[15px]">
-                Open District
+                Open Location
               </Button>
             </Link>
           </div>
@@ -96,6 +108,28 @@ export function HomePage() {
               <span className="text-xs text-muted">Loading coverage…</span>
             )}
           </div>
+        </div>
+      </section>
+
+      <section className="border-t border-line/60 bg-card/40 px-4 py-12 backdrop-blur-sm md:px-8 md:py-14 lg:px-10">
+        <div className="mx-auto grid max-w-4xl gap-3 md:grid-cols-3">
+          {tools.map((t, i) => (
+            <Link
+              key={t.to}
+              to={t.to}
+              className="group rounded-2xl border border-line/70 bg-card/80 p-5 transition hover:border-leaf/45 hover:bg-mist/40"
+            >
+              <div className="tabular text-[11px] font-semibold tracking-[0.14em] text-muted">
+                0{i + 1}
+              </div>
+              <div className="mt-3 font-display text-xl font-semibold text-navy">{t.title}</div>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{t.body}</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-leaf">
+                Open
+                <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
     </div>

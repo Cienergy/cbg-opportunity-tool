@@ -34,6 +34,9 @@ export function ScannerPage() {
     mode,
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [latDraft, setLatDraft] = useState("");
+  const [lonDraft, setLonDraft] = useState("");
+  const [pinDraft, setPinDraft] = useState("");
 
   useEffect(() => {
     setFilters((f) => (f.mode === mode ? f : { ...f, mode }));
@@ -112,6 +115,23 @@ export function ScannerPage() {
     setFilters((f) => ({ ...f, [key]: value }));
   };
 
+  useEffect(() => {
+    if (!selected?.taluka) return;
+    if (selected.taluka.lat != null) setLatDraft(String(selected.taluka.lat));
+    if (selected.taluka.lon != null) setLonDraft(String(selected.taluka.lon));
+  }, [selected?.taluka.taluka, selected?.taluka.lat, selected?.taluka.lon]);
+
+  const locationHrefFromDraft = (() => {
+    const lat = Number(latDraft);
+    const lon = Number(lonDraft);
+    const base = selected
+      ? `/location?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&radius=${filters.radiusKm}`
+      : `/location?state=${encodeURIComponent(filters.state || "")}&radius=${filters.radiusKm}`;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return base;
+    const pin = pinDraft.trim() ? `&pin=${encodeURIComponent(pinDraft.trim())}` : "";
+    return `${base}&lat=${lat}&lon=${lon}${pin}`;
+  })();
+
   if (loading) return <div className="py-16 text-center text-muted">Scanning talukas…</div>;
   if (error || !data) return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
 
@@ -125,7 +145,7 @@ export function ScannerPage() {
             Choose state, district, radius, biomass and pipeline. Matching{" "}
             <span className="font-semibold text-navy">talukas</span> for{" "}
             <span className="font-semibold text-navy">{modeLabel}</span> show in the list and on the
-            map (pin = taluka centre).
+            map (pin = taluka centre). Enter coordinates or a PIN to analyse that point in Location.
           </>
         }
         action={
@@ -221,9 +241,41 @@ export function ScannerPage() {
             </Field>
           )}
         </CardBody>
-        {!isPellet && (
-          <div className="border-t border-line px-4 py-2 text-xs text-muted">
-            <label className="inline-flex items-center gap-2">
+        <div className="border-t border-line px-4 py-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Latitude">
+              <Input
+                value={latDraft}
+                inputMode="decimal"
+                placeholder="e.g. 22.3072"
+                onChange={(e) => setLatDraft(e.target.value)}
+              />
+            </Field>
+            <Field label="Longitude">
+              <Input
+                value={lonDraft}
+                inputMode="decimal"
+                placeholder="e.g. 73.1812"
+                onChange={(e) => setLonDraft(e.target.value)}
+              />
+            </Field>
+            <Field label="PIN">
+              <Input
+                value={pinDraft}
+                placeholder="e.g. 390001"
+                onChange={(e) => setPinDraft(e.target.value)}
+              />
+            </Field>
+            <div className="flex flex-col justify-end">
+              <Link to={locationHrefFromDraft}>
+                <Button variant="secondary" className="w-full">
+                  <MapPinned className="h-4 w-4" /> Analyse PIN in Location
+                </Button>
+              </Link>
+            </div>
+          </div>
+          {!isPellet && (
+            <label className="mt-3 inline-flex items-center gap-2 text-xs text-muted">
               <input
                 type="checkbox"
                 checked={filters.requirePipeline}
@@ -231,17 +283,17 @@ export function ScannerPage() {
               />
               Pipeline required · Competition = CBG plants in districts inside the radius
             </label>
-          </div>
-        )}
+          )}
+        </div>
       </Card>
 
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)]">
         <Card className="min-w-0 self-start overflow-hidden">
           <CardHeader
             title={sitesTitle}
             subtitle={`Taluka centres ranked for a ${filters.radiusKm} km radius`}
           />
-          <div className="max-h-[min(70vh,640px)] overflow-x-auto overflow-y-auto">
+          <div className="max-h-[min(72vh,720px)] overflow-x-auto overflow-y-auto">
             <table className="w-full min-w-[520px] text-left text-sm">
               <thead className="sticky top-0 bg-card/95 text-xs text-muted backdrop-blur">
                 <tr className="border-b border-line/70">
@@ -319,7 +371,7 @@ export function ScannerPage() {
             selectedId={selectedId}
             radiusKm={filters.radiusKm}
             onSelect={setSelectedId}
-            height={420}
+            height={720}
           />
 
           {selected && (
@@ -331,14 +383,19 @@ export function ScannerPage() {
               />
               <CardBody className="space-y-4">
                 <p className="text-sm text-muted">{selected.summary}</p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <Stat
+                    label="Coordinates"
+                    value={
+                      selected.taluka.lat != null && selected.taluka.lon != null
+                        ? `${fmt(selected.taluka.lat, 4)}, ${fmt(selected.taluka.lon, 4)}`
+                        : "—"
+                    }
+                    hint="Taluka centre (lat, lon)"
+                  />
                   <Stat
                     label="Biomass in radius"
                     value={`${fmt(selected.biomassInRadiusKtpa, 0)} KTPA`}
-                  />
-                  <Stat
-                    label="Total surplus"
-                    value={`${fmt(selected.totalSurplusInRadiusKtpa, 0)} KTPA`}
                   />
                   <Stat
                     label={isPellet ? "Pellet competition" : "CBG competition"}
@@ -347,25 +404,6 @@ export function ScannerPage() {
                       isPellet
                         ? `${selected.pelletsInRadius} units · ${selected.closedInRadius} closed`
                         : `${selected.plantsInRadius} plants in nearby districts`
-                    }
-                  />
-                  <Stat
-                    label={isPellet ? "Pipeline" : "Gas demand"}
-                    value={
-                      isPellet
-                        ? selected.pipelineKm != null
-                          ? `${fmt(selected.pipelineKm, 0)} km`
-                          : selected.pipelineOk
-                            ? "Yes"
-                            : "—"
-                        : `${fmt(selected.demandTpd, 1)} TPD`
-                    }
-                    hint={
-                      isPellet
-                        ? undefined
-                        : selected.pipelineKm != null
-                          ? `Pipeline ${fmt(selected.pipelineKm, 0)} km`
-                          : "Pipeline n/a"
                     }
                   />
                 </div>
@@ -389,10 +427,19 @@ export function ScannerPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <Link to={districtHref}>
+                  <Link
+                    to={
+                      selected.taluka.lat != null && selected.taluka.lon != null
+                        ? `/location?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&lat=${selected.taluka.lat}&lon=${selected.taluka.lon}&radius=${filters.radiusKm}`
+                        : "/location"
+                    }
+                  >
                     <Button variant="primary">
-                      <MapPinned className="h-4 w-4" /> Open District
+                      <MapPinned className="h-4 w-4" /> Analyse Location PIN
                     </Button>
+                  </Link>
+                  <Link to={districtHref}>
+                    <Button variant="secondary">Open District</Button>
                   </Link>
                   <Button variant="ghost" onClick={() => toggleCompare(compareId)}>
                     {compareIds.includes(compareId) ? "In compare" : "Add to compare"}
