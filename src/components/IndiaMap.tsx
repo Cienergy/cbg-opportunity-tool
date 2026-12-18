@@ -138,6 +138,39 @@ export function IndiaMap({
               "line-width": ["case", ["==", ["get", "selected"], 1], 2.2, 0.6],
             },
           });
+          try {
+            const bbox = scored.features.reduce(
+              (acc, f) => {
+                const geom = f.geometry;
+                if (!geom) return acc;
+                const push = (c: number[]) => {
+                  acc[0] = Math.min(acc[0], c[0]);
+                  acc[1] = Math.min(acc[1], c[1]);
+                  acc[2] = Math.max(acc[2], c[0]);
+                  acc[3] = Math.max(acc[3], c[1]);
+                };
+                const walk = (coords: unknown): void => {
+                  if (!Array.isArray(coords) || !coords.length) return;
+                  if (typeof coords[0] === "number") push(coords as number[]);
+                  else (coords as unknown[]).forEach(walk);
+                };
+                walk((geom as { coordinates: unknown }).coordinates);
+                return acc;
+              },
+              [Infinity, Infinity, -Infinity, -Infinity] as [number, number, number, number]
+            );
+            if (Number.isFinite(bbox[0])) {
+              map.fitBounds(
+                [
+                  [bbox[0], bbox[1]],
+                  [bbox[2], bbox[3]],
+                ],
+                { padding: 18, maxZoom: 5.2, duration: 0 }
+              );
+            }
+          } catch {
+            /* ignore fit errors */
+          }
           map.on("click", "states-fill", (e: MapLayerMouseEvent) => {
             const f = e.features?.[0];
             if (!f) return;
