@@ -314,6 +314,69 @@ export function matchesState(a: string | null | undefined, b: string | null | un
   return normalizeStateName(a) === normalizeStateName(b);
 }
 
+function normalizeDistrictToken(name: string | null | undefined): string {
+  return (name || "")
+    .toLowerCase()
+    .replace(/\bthe\b/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+/** Resolve a district row from Scan/taluka names that may spell differently (e.g. Ahmadabad → Ahmedabad). */
+export function findDistrictInState(
+  districts: District[],
+  state: string | null | undefined,
+  district: string | null | undefined
+): District | null {
+  if (!district) return null;
+  const pool = districts.filter((d) => matchesState(d.state, state));
+  if (!pool.length) return null;
+
+  const q = district.trim().toLowerCase();
+  const exact = pool.find((d) => (d.district || "").toLowerCase() === q);
+  if (exact) return exact;
+
+  const nq = normalizeDistrictToken(district);
+  const byToken = pool.find((d) => normalizeDistrictToken(d.district) === nq);
+  if (byToken) return byToken;
+
+  const aliases: Record<string, string> = {
+    ahmadabad: "ahmedabad",
+    ahmedabad: "ahmedabad",
+    aravalli: "arvalli",
+    arvalli: "arvalli",
+    dohad: "dahod",
+    dahod: "dahod",
+    dang: "dang",
+    chhotaudepur: "chhotaudepur",
+    chhotaudaipur: "chhotaudepur",
+  };
+  const aliased = aliases[nq];
+  if (aliased) {
+    const hit = pool.find((d) => normalizeDistrictToken(d.district) === aliased);
+    if (hit) return hit;
+  }
+
+  // Closest token by shared prefix / containment for short spelling drift
+  let best: District | null = null;
+  let bestScore = 0;
+  for (const d of pool) {
+    const nd = normalizeDistrictToken(d.district);
+    if (!nd) continue;
+    let score = 0;
+    if (nd.includes(nq) || nq.includes(nd)) score = Math.min(nd.length, nq.length);
+    else {
+      let i = 0;
+      while (i < nd.length && i < nq.length && nd[i] === nq[i]) i++;
+      score = i;
+    }
+    if (score > bestScore && score >= Math.min(5, Math.min(nd.length, nq.length))) {
+      bestScore = score;
+      best = d;
+    }
+  }
+  return best;
+}
+
 export const DEFAULT_CBG_STATUSES = [
   "Functional",
   "Completed",

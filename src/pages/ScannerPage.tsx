@@ -24,8 +24,8 @@ import {
   type BiomassKind,
   type ScanFilters,
 } from "../lib/scanLocations";
-import { fmt } from "../lib/utils";
-import { cn } from "../lib/utils";
+import { findDistrictInState } from "../lib/types";
+import { fmt, cn } from "../lib/utils";
 
 export function ScannerPage() {
   const { data, params, mode, loading, error, toggleCompare, compareIds } = useData();
@@ -89,25 +89,43 @@ export function ScannerPage() {
   const selected = suggestions.find((s) => s.id === selectedId) || null;
   const isPellet = mode === "pellet";
   const modeLabel = isPellet ? "Pellets & briquettes" : "CBG";
-  const sitesTitle = isPellet ? "Best pellet sites" : "Best CBG sites";
+  const sitesTitle = isPellet ? "Suitable talukas · pellets" : "Suitable talukas · CBG";
+  const resolvedDistrict =
+    data && selected
+      ? findDistrictInState(data.districts, selected.taluka.state, selected.taluka.district)
+      : null;
+  const compareId = selected
+    ? districtKey(
+        resolvedDistrict?.state || selected.taluka.state,
+        resolvedDistrict?.district || selected.taluka.district
+      )
+    : "";
+  const districtHref = selected
+    ? `/district?state=${encodeURIComponent(
+        resolvedDistrict?.state || selected.taluka.state || ""
+      )}&district=${encodeURIComponent(
+        resolvedDistrict?.district || selected.taluka.district || ""
+      )}`
+    : "/district";
 
   const patch = <K extends keyof ScanFilters>(key: K, value: ScanFilters[K]) => {
     setFilters((f) => ({ ...f, [key]: value }));
   };
 
-  if (loading) return <div className="py-16 text-center text-muted">Finding locations…</div>;
+  if (loading) return <div className="py-16 text-center text-muted">Scanning talukas…</div>;
   if (error || !data) return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
 
   return (
     <div className="space-y-4">
       <PageIntro
-        eyebrow="Location scan"
+        eyebrow="Taluka scan"
         title="Scan"
         body={
           <>
-            Set state, district, radius, biomass and pipeline — suitable taluka centres for{" "}
-            <span className="font-semibold text-navy">{modeLabel}</span> appear in the list and on
-            the map.
+            Choose state, district, radius, biomass and pipeline. Matching{" "}
+            <span className="font-semibold text-navy">talukas</span> for{" "}
+            <span className="font-semibold text-navy">{modeLabel}</span> show in the list and on the
+            map (pin = taluka centre).
           </>
         }
         action={
@@ -116,7 +134,7 @@ export function ScannerPage() {
               {suggestions.length}
             </div>
             <div className="mt-0.5">
-              matches · {filters.state}
+              talukas · {filters.state}
               {filters.district ? ` · ${filters.district}` : ""} · {filters.radiusKm} km
             </div>
           </div>
@@ -217,13 +235,13 @@ export function ScannerPage() {
         )}
       </Card>
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-        <Card className="min-w-0 overflow-hidden">
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+        <Card className="min-w-0 self-start overflow-hidden">
           <CardHeader
             title={sitesTitle}
-            subtitle={`Ranked by ${filters.radiusKm} km catchment fit`}
+            subtitle={`Taluka centres ranked for a ${filters.radiusKm} km radius`}
           />
-          <div className="max-h-[70vh] overflow-x-auto overflow-y-auto">
+          <div className="max-h-[min(70vh,640px)] overflow-x-auto overflow-y-auto">
             <table className="w-full min-w-[520px] text-left text-sm">
               <thead className="sticky top-0 bg-card/95 text-xs text-muted backdrop-blur">
                 <tr className="border-b border-line/70">
@@ -295,20 +313,20 @@ export function ScannerPage() {
           </div>
         </Card>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4 self-start xl:sticky xl:top-20">
           <ScanMap
             suggestions={suggestions.slice(0, 200)}
             selectedId={selectedId}
             radiusKm={filters.radiusKm}
             onSelect={setSelectedId}
-            height={560}
+            height={420}
           />
 
           {selected && (
             <Card>
               <CardHeader
-                title={selected.taluka.taluka}
-                subtitle={`${selected.taluka.district}, ${selected.taluka.state} · ${filters.radiusKm} km radius`}
+                title={`Taluka · ${selected.taluka.taluka}`}
+                subtitle={`District ${selected.taluka.district}, ${selected.taluka.state} · ${filters.radiusKm} km radius`}
                 action={<CapsBadge band={selected.band} score={selected.score} />}
               />
               <CardBody className="space-y-4">
@@ -328,7 +346,7 @@ export function ScannerPage() {
                     hint={
                       isPellet
                         ? `${selected.pelletsInRadius} units · ${selected.closedInRadius} closed`
-                        : `${selected.plantsInRadius} plants in catchment districts`
+                        : `${selected.plantsInRadius} plants in nearby districts`
                     }
                   />
                   <Stat
@@ -371,22 +389,13 @@ export function ScannerPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  <Link
-                    to={`/district?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}`}
-                  >
+                  <Link to={districtHref}>
                     <Button variant="primary">
                       <MapPinned className="h-4 w-4" /> Open District
                     </Button>
                   </Link>
-                  <Button
-                    variant="ghost"
-                    onClick={() =>
-                      toggleCompare(districtKey(selected.taluka.state, selected.taluka.district))
-                    }
-                  >
-                    {compareIds.includes(districtKey(selected.taluka.state, selected.taluka.district))
-                      ? "In compare"
-                      : "Add to compare"}
+                  <Button variant="ghost" onClick={() => toggleCompare(compareId)}>
+                    {compareIds.includes(compareId) ? "In compare" : "Add to compare"}
                   </Button>
                 </div>
               </CardBody>
