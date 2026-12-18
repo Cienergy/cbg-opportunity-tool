@@ -20,7 +20,8 @@ type Props = {
   selectedId: string | null;
   radiusKm: number;
   onSelect: (id: string) => void;
-  height?: number;
+  /** px number or CSS size (e.g. "100%") for laptop panes */
+  height?: number | string;
 };
 
 function circlePolygon(lat: number, lon: number, radiusKm: number, points = 64) {
@@ -49,7 +50,7 @@ function circlePolygon(lat: number, lon: number, radiusKm: number, points = 64) 
   };
 }
 
-export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 560 }: Props) {
+export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = "100%" }: Props) {
   const ref = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
   const popupRef = useRef<Popup | null>(null);

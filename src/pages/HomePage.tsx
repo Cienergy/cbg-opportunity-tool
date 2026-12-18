@@ -42,18 +42,18 @@ export function HomePage() {
           aria-hidden
         />
 
-        <div className="relative mx-auto w-full max-w-6xl">
-          <div className="max-w-2xl">
+        <div className="relative mx-auto w-full max-w-7xl">
+          <div className="max-w-3xl">
             <div className="animate-rise mb-5 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-leaf">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-leaf" />
               Layer 1 site selection
             </div>
 
-            <h1 className="animate-rise stagger-1 font-display text-[clamp(2.75rem,7vw,4.75rem)] font-semibold leading-[0.95] tracking-tight text-navy">
+            <h1 className="animate-rise stagger-1 font-display text-[clamp(2.75rem,6vw,5rem)] font-semibold leading-[0.95] tracking-tight text-navy">
               Canopy
             </h1>
 
-            <p className="animate-rise stagger-2 mt-5 max-w-xl text-lg leading-relaxed text-navy/80 md:text-xl">
+            <p className="animate-rise stagger-2 mt-5 max-w-2xl text-lg leading-relaxed text-navy/80 md:text-xl lg:text-[1.35rem]">
               Three steps for{" "}
               <span className="font-semibold text-navy">
                 {isPellet ? "pellets & briquettes" : "compressed biogas"}
@@ -111,12 +111,12 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="animate-rise stagger-3 mt-10 grid w-full gap-3 sm:grid-cols-3">
+          <div className="animate-rise stagger-3 mt-10 grid w-full gap-3 sm:grid-cols-3 lg:gap-4">
             {tools.map((t, i) => (
               <Link
                 key={t.to}
                 to={t.to}
-                className="group flex min-h-[11.5rem] flex-col rounded-2xl border border-line/70 bg-card/85 p-5 shadow-[0_1px_0_rgba(20,36,26,0.04)] backdrop-blur-sm transition hover:border-leaf/45 hover:bg-mist/50"
+                className="group flex min-h-[11.5rem] flex-col rounded-2xl border border-line/70 bg-card/85 p-5 shadow-[0_1px_0_rgba(20,36,26,0.04)] backdrop-blur-sm transition hover:border-leaf/45 hover:bg-mist/50 lg:min-h-[13rem] lg:p-6"
               >
                 <div className="tabular text-[11px] font-semibold tracking-[0.14em] text-muted">
                   0{i + 1}
