@@ -38,6 +38,9 @@ export function DistrictPage() {
   const [activePillar, setActivePillar] = useState<string>("cultivation");
   const [agro, setAgro] = useState<AgroBundle | null>(null);
   const [agroLoading, setAgroLoading] = useState(false);
+  const [latDraft, setLatDraft] = useState("");
+  const [lonDraft, setLonDraft] = useState("");
+  const [pinDraft, setPinDraft] = useState("");
 
   const states = useMemo(() => {
     if (!data) return [];
@@ -112,6 +115,11 @@ export function DistrictPage() {
     if (!data || !selected) return null;
     return buildGasCatchment(selected, data.gas, nearby.map((n) => n.d), params.nearbyGaLimit ?? 8);
   }, [data, selected, nearby, params.nearbyGaLimit]);
+
+  useEffect(() => {
+    if (selected?.lat != null) setLatDraft(String(selected.lat));
+    if (selected?.lon != null) setLonDraft(String(selected.lon));
+  }, [selected?.district, selected?.lat, selected?.lon]);
 
   useEffect(() => {
     if (!selected?.lat || !selected?.lon) {
@@ -194,8 +202,17 @@ export function DistrictPage() {
   const active = feasibility.pillars.find((p) => p.id === activePillar) as Pillar | undefined;
   const gaRows = [...catchment.home, ...catchment.nearby];
 
+  const locationHref = (() => {
+    const lat = Number(latDraft);
+    const lon = Number(lonDraft);
+    const base = `/location?state=${encodeURIComponent(selected.state || "")}&district=${encodeURIComponent(selected.district || "")}`;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return base;
+    const pin = pinDraft.trim() ? `&pin=${encodeURIComponent(pinDraft.trim())}` : "";
+    return `${base}&lat=${lat}&lon=${lon}${pin}`;
+  })();
+
   return (
-    <div className="grid gap-4 xl:grid-cols-[320px_1fr]">
+    <div className="grid gap-4 xl:grid-cols-[300px_1fr]">
       <aside className="no-print space-y-4">
         <Card>
           <CardHeader title="Find a district" />
@@ -247,30 +264,43 @@ export function DistrictPage() {
         </Card>
 
         <Card>
-          <CardHeader title="India map" subtitle="Click a state" />
-          <CardBody>
-            <IndiaMap
-              selectedState={selected.state}
-              metricByState={stateMetric}
-              onSelectState={(s) => {
-                setStateFilter(s || "");
-                if (!s || !data) return;
-                const top = rankDistricts(
-                  data.districts.filter((d) => matchesState(d.state, s)),
-                  params,
-                  data.plants,
-                  mode
-                )[0]?.d;
-                if (top) selectDistrict(top);
-              }}
-            />
+          <CardHeader title="Coordinates & PIN" subtitle="Jump to Location analysis" />
+          <CardBody className="space-y-3">
+            <Field label="Latitude">
+              <Input
+                value={latDraft}
+                inputMode="decimal"
+                placeholder="e.g. 22.3072"
+                onChange={(e) => setLatDraft(e.target.value)}
+              />
+            </Field>
+            <Field label="Longitude">
+              <Input
+                value={lonDraft}
+                inputMode="decimal"
+                placeholder="e.g. 73.1812"
+                onChange={(e) => setLonDraft(e.target.value)}
+              />
+            </Field>
+            <Field label="PIN">
+              <Input
+                value={pinDraft}
+                placeholder="e.g. 390001"
+                onChange={(e) => setPinDraft(e.target.value)}
+              />
+            </Field>
+            <Link to={locationHref}>
+              <Button variant="primary" className="w-full">
+                <MapPinned className="h-4 w-4" /> Analyse Location PIN
+              </Button>
+            </Link>
           </CardBody>
         </Card>
       </aside>
 
       <section className="space-y-4 dossier-print">
         <PageIntro
-          eyebrow="District brief"
+          eyebrow="District data"
           title={selected.district}
           body={
             <>
@@ -290,11 +320,9 @@ export function DistrictPage() {
               <Button variant="secondary" onClick={() => window.print()}>
                 <Printer className="h-4 w-4" /> PDF memo
               </Button>
-              <Link
-                to={`/scan`}
-              >
+              <Link to={locationHref}>
                 <Button variant="primary">
-                  <MapPinned className="h-4 w-4" /> Scan
+                  <MapPinned className="h-4 w-4" /> Location PIN
                 </Button>
               </Link>
             </div>
@@ -322,11 +350,42 @@ export function DistrictPage() {
           )}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="overflow-hidden no-print">
+          <CardHeader title="India map" subtitle="Click a state to jump to its top district" />
+          <CardBody className="p-0 sm:p-2">
+            <IndiaMap
+              height={520}
+              selectedState={selected.state}
+              metricByState={stateMetric}
+              onSelectState={(s) => {
+                setStateFilter(s || "");
+                if (!s || !data) return;
+                const top = rankDistricts(
+                  data.districts.filter((d) => matchesState(d.state, s)),
+                  params,
+                  data.plants,
+                  mode
+                )[0]?.d;
+                if (top) selectDistrict(top);
+              }}
+            />
+          </CardBody>
+        </Card>
+
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <Stat
             label="Site score"
             value={feasibility.score}
             hint="C–A–P–S · Cultivate · Aggregate · Process · Sell"
+          />
+          <Stat
+            label="Coordinates"
+            value={
+              selected.lat != null && selected.lon != null
+                ? `${fmt(selected.lat, 4)}, ${fmt(selected.lon, 4)}`
+                : "—"
+            }
+            hint="District centre (lat, lon)"
           />
           <Stat label="Agro surplus" value={`${fmt(selected.agroSurplusKtpa || selected.netSurplusKtpa, 0)} KTPA`} />
           <Stat
@@ -521,7 +580,7 @@ export function DistrictPage() {
                         <td className="px-3 py-2">
                           <Link
                             className="text-navy-2 hover:underline"
-                            to={`/gas?ga=${encodeURIComponent(String(row.ga.gaId || ""))}`}
+                            to={`/ga?ga=${encodeURIComponent(String(row.ga.gaId || ""))}`}
                           >
                             {row.ga.area}
                           </Link>

@@ -4,7 +4,7 @@ import {
   Leaf,
   MapPinned,
   Building2,
-  Flame,
+  CircleDot,
   Scale,
   SlidersHorizontal,
   Home,
@@ -18,8 +18,8 @@ import { cn } from "../lib/utils";
 const links = [
   { to: "/", label: "Home", icon: Home, end: true },
   { to: "/scan", label: "Scan", icon: MapPinned },
+  { to: "/location", label: "Location", icon: CircleDot },
   { to: "/district", label: "District", icon: Building2 },
-  { to: "/gas", label: "Gas", icon: Flame },
   { to: "/compare", label: "Compare", icon: Scale },
   { to: "/thresholds", label: "Settings", icon: SlidersHorizontal },
 ];
@@ -34,7 +34,6 @@ export function Layout() {
       <div className="canopy-contours pointer-events-none fixed inset-0 opacity-80" aria-hidden />
 
       <div className="relative mx-auto flex min-h-screen max-w-[1500px]">
-        {/* Brand rail */}
         <aside className="no-print sticky top-0 hidden h-screen w-[220px] shrink-0 flex-col border-r border-line/60 bg-card/55 px-4 py-5 backdrop-blur-md lg:flex">
           <Link to="/" className="group mb-8 block px-1">
             <div className="flex items-center gap-3">
@@ -130,7 +129,7 @@ export function Layout() {
 
               <div className="hidden text-sm text-muted lg:block">
                 {isHome ? (
-                  <span>Welcome · pick a business mode, then find sites</span>
+                  <span>Scan · Location · District</span>
                 ) : (
                   <>
                     Layer 1 site selection ·{" "}

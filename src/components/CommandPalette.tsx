@@ -7,8 +7,8 @@ import { matchesState } from "../lib/types";
 const shortcuts = [
   { type: "go" as const, label: "Home", to: "/" },
   { type: "go" as const, label: "Scan", to: "/scan" },
+  { type: "go" as const, label: "Location", to: "/location" },
   { type: "go" as const, label: "District", to: "/district" },
-  { type: "go" as const, label: "Gas", to: "/gas" },
   { type: "go" as const, label: "Compare", to: "/compare" },
   { type: "go" as const, label: "Settings", to: "/thresholds" },
 ];
@@ -61,7 +61,7 @@ export function CommandPalette() {
       .map((g) => ({
         type: "ga" as const,
         label: `${g.area} (${g.gaId})`,
-        to: `/gas?ga=${encodeURIComponent(String(g.gaId || ""))}`,
+        to: `/ga?ga=${encodeURIComponent(String(g.gaId || ""))}`,
       }));
     const talukas = (data.talukas || [])
       .filter(
@@ -73,7 +73,7 @@ export function CommandPalette() {
       .map((t) => ({
         type: "taluka" as const,
         label: `${t.taluka}, ${t.district}`,
-        to: `/scan`,
+        to: `/location?state=${encodeURIComponent(t.state || "")}&district=${encodeURIComponent(t.district || "")}${t.lat != null && t.lon != null ? `&lat=${t.lat}&lon=${t.lon}` : ""}`,
       }));
     return [...navHits, ...districts, ...gas, ...talukas];
   }, [data, q]);
