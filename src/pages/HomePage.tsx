@@ -42,7 +42,7 @@ export function HomePage() {
           aria-hidden
         />
 
-        <div className="relative mx-auto w-full max-w-5xl">
+        <div className="relative mx-auto w-full max-w-6xl">
           <div className="max-w-2xl">
             <div className="animate-rise mb-5 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-leaf">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-leaf" />
@@ -111,19 +111,19 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="animate-rise stagger-3 mt-10 grid gap-3 sm:grid-cols-3">
+          <div className="animate-rise stagger-3 mt-10 grid w-full gap-3 sm:grid-cols-3">
             {tools.map((t, i) => (
               <Link
                 key={t.to}
                 to={t.to}
-                className="group rounded-2xl border border-line/70 bg-card/85 p-5 shadow-[0_1px_0_rgba(20,36,26,0.04)] backdrop-blur-sm transition hover:border-leaf/45 hover:bg-mist/50"
+                className="group flex min-h-[11.5rem] flex-col rounded-2xl border border-line/70 bg-card/85 p-5 shadow-[0_1px_0_rgba(20,36,26,0.04)] backdrop-blur-sm transition hover:border-leaf/45 hover:bg-mist/50"
               >
                 <div className="tabular text-[11px] font-semibold tracking-[0.14em] text-muted">
                   0{i + 1}
                 </div>
                 <div className="mt-3 font-display text-xl font-semibold text-navy">{t.title}</div>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{t.body}</p>
-                <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-leaf">
+                <span className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-semibold text-leaf">
                   Open
                   <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
                 </span>

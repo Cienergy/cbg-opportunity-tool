@@ -162,87 +162,102 @@ export function ScannerPage() {
       />
 
       <Card>
-        <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-7">
-          <Field label="State">
-            <Select value={filters.state} onChange={(e) => patch("state", e.target.value)}>
-              {locationStates.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="District (optional)">
-            <Select value={filters.district} onChange={(e) => patch("district", e.target.value)}>
-              <option value="">All districts</option>
-              {districtsInState.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={`Radius · ${filters.radiusKm} km`}>
-            <input
-              type="range"
-              min={25}
-              max={200}
-              step={5}
-              value={filters.radiusKm}
-              onChange={(e) => patch("radiusKm", Number(e.target.value))}
-              className="mt-2 w-full"
-            />
-          </Field>
-          <Field label="Biomass type">
-            <Select
-              value={filters.biomass}
-              onChange={(e) => patch("biomass", e.target.value as BiomassKind)}
-            >
-              {BIOMASS_OPTIONS.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Min biomass (KTPA)">
-            <Input
-              type="number"
-              value={filters.minBiomassKtpa}
-              onChange={(e) => patch("minBiomassKtpa", Number(e.target.value))}
-            />
-          </Field>
-          <Field label="Max pipeline (km)">
-            <Input
-              type="number"
-              value={filters.maxPipelineKm}
-              onChange={(e) => patch("maxPipelineKm", Number(e.target.value))}
-            />
-          </Field>
-          {isPellet ? (
-            <div className="flex flex-col justify-end gap-2 pb-1 text-sm text-muted">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={filters.requirePipeline}
-                  onChange={(e) => patch("requirePipeline", e.target.checked)}
-                />
-                Pipeline required
-              </label>
-              <div className="text-xs">Competition = pellet / briquette units only</div>
-            </div>
-          ) : (
-            <Field label="Min gas demand (TPD)">
-              <Input
-                type="number"
-                value={filters.minDemandTpd}
-                onChange={(e) => patch("minDemandTpd", Number(e.target.value))}
+        <CardBody className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="State">
+              <Select value={filters.state} onChange={(e) => patch("state", e.target.value)}>
+                {locationStates.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="District (optional)">
+              <Select value={filters.district} onChange={(e) => patch("district", e.target.value)}>
+                <option value="">All districts</option>
+                {districtsInState.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={`Radius · ${filters.radiusKm} km`}>
+              <input
+                type="range"
+                min={25}
+                max={200}
+                step={5}
+                value={filters.radiusKm}
+                onChange={(e) => patch("radiusKm", Number(e.target.value))}
+                className="mt-2 w-full"
               />
             </Field>
-          )}
-        </CardBody>
-        <div className="border-t border-line px-4 py-3">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Biomass type">
+              <Select
+                value={filters.biomass}
+                onChange={(e) => patch("biomass", e.target.value as BiomassKind)}
+              >
+                {BIOMASS_OPTIONS.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Min biomass (KTPA)">
+              <Input
+                type="number"
+                value={filters.minBiomassKtpa}
+                onChange={(e) => patch("minBiomassKtpa", Number(e.target.value))}
+              />
+            </Field>
+            <Field label="Max pipeline (km)">
+              <Input
+                type="number"
+                value={filters.maxPipelineKm}
+                onChange={(e) => patch("maxPipelineKm", Number(e.target.value))}
+              />
+            </Field>
+            {isPellet ? (
+              <div className="flex flex-col justify-end gap-1 pb-1 text-sm text-muted">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={filters.requirePipeline}
+                    onChange={(e) => patch("requirePipeline", e.target.checked)}
+                  />
+                  Pipeline required
+                </label>
+                <div className="text-xs">Competition = pellet units only</div>
+              </div>
+            ) : (
+              <Field label="Min gas demand (TPD)">
+                <Input
+                  type="number"
+                  value={filters.minDemandTpd}
+                  onChange={(e) => patch("minDemandTpd", Number(e.target.value))}
+                />
+              </Field>
+            )}
+            {!isPellet ? (
+              <div className="flex flex-col justify-end gap-1 pb-1 text-sm text-muted">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={filters.requirePipeline}
+                    onChange={(e) => patch("requirePipeline", e.target.checked)}
+                  />
+                  Pipeline required
+                </label>
+                <div className="text-xs">Competition = CBG plants in radius</div>
+              </div>
+            ) : (
+              <div className="hidden lg:block" aria-hidden />
+            )}
+          </div>
+          <div className="grid gap-3 border-t border-line/70 pt-3 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Latitude">
               <Input
                 value={latDraft}
@@ -274,26 +289,16 @@ export function ScannerPage() {
               </Link>
             </div>
           </div>
-          {!isPellet && (
-            <label className="mt-3 inline-flex items-center gap-2 text-xs text-muted">
-              <input
-                type="checkbox"
-                checked={filters.requirePipeline}
-                onChange={(e) => patch("requirePipeline", e.target.checked)}
-              />
-              Pipeline required · Competition = CBG plants in districts inside the radius
-            </label>
-          )}
-        </div>
+        </CardBody>
       </Card>
 
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)]">
-        <Card className="min-w-0 self-start overflow-hidden">
+      <div className="grid min-w-0 items-stretch gap-4 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)]">
+        <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
           <CardHeader
             title={sitesTitle}
             subtitle={`Taluka centres ranked for a ${filters.radiusKm} km radius`}
           />
-          <div className="max-h-[min(72vh,720px)] overflow-x-auto overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-x-auto overflow-y-auto xl:max-h-none xl:h-[min(68vh,640px)]">
             <table className="w-full min-w-[520px] text-left text-sm">
               <thead className="sticky top-0 bg-card/95 text-xs text-muted backdrop-blur">
                 <tr className="border-b border-line/70">
@@ -365,13 +370,13 @@ export function ScannerPage() {
           </div>
         </Card>
 
-        <div className="min-w-0 space-y-4 self-start xl:sticky xl:top-20">
+        <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-20">
           <ScanMap
             suggestions={suggestions.slice(0, 200)}
             selectedId={selectedId}
             radiusKm={filters.radiusKm}
             onSelect={setSelectedId}
-            height={720}
+            height={640}
           />
 
           {selected && (
