@@ -2,6 +2,7 @@ import type { Dataset, District } from "./types";
 import { matchesState } from "./types";
 import { FEED_BY_ID, type FeedId } from "./feedCatalog";
 import type { InventoryConfig } from "./plantInventory";
+import type { LocationCatchment } from "./locationCatchment";
 
 export type FeedStock = {
   id: FeedId;
@@ -54,5 +55,39 @@ export function districtFeedPool(
     { id: "bagasse", label: FEED_BY_ID.bagasse.label, availableKtpa: district.bagasseKtpa || kt(bagasseT), source: "Sugar-mill bagasse" },
   ];
 
+  return rows.map((r) => ({ ...r, availableKtpa: Math.max(0, r.availableKtpa) }));
+}
+
+function cropKtpa(catchment: LocationCatchment, id: string) {
+  return catchment.crops.find((c) => c.id === id)?.ktpa ?? 0;
+}
+
+/** Feed pool for the selected Location catchment: PIN or district centre plus radius. */
+export function catchmentFeedPool(catchment: LocationCatchment, inv: InventoryConfig): FeedStock[] {
+  const pressMudT = catchment.mills.reduce((s, m) => s + (m.pressMudT || 0), 0);
+  const caneTrashT = catchment.mills.reduce((s, m) => s + (m.caneTrashSurplusT || 0), 0);
+  const rows: FeedStock[] = [
+    { id: "paddy", label: FEED_BY_ID.paddy.label, availableKtpa: cropKtpa(catchment, "rice"), source: "Catchment paddy straw" },
+    { id: "wheat", label: FEED_BY_ID.wheat.label, availableKtpa: cropKtpa(catchment, "wheat"), source: "Catchment wheat straw" },
+    { id: "maize", label: FEED_BY_ID.maize.label, availableKtpa: cropKtpa(catchment, "maize"), source: "Catchment maize stover" },
+    { id: "cotton", label: FEED_BY_ID.cotton.label, availableKtpa: cropKtpa(catchment, "cotton"), source: "Catchment cotton stalk" },
+    { id: "soybean", label: FEED_BY_ID.soybean.label, availableKtpa: catchment.soybeanKtpa || cropKtpa(catchment, "soybean"), source: "Catchment soybean residue" },
+    {
+      id: "cane",
+      label: FEED_BY_ID.cane.label,
+      availableKtpa: caneTrashT > 0 ? caneTrashT / 1000 : catchment.caneKtpa,
+      source: caneTrashT > 0 ? "Sugar mills in radius" : "Catchment cane trash",
+    },
+    { id: "pressmud", label: FEED_BY_ID.pressmud.label, availableKtpa: pressMudT / 1000, source: "Sugar mills in radius" },
+    {
+      id: "ofmsw",
+      label: FEED_BY_ID.ofmsw.label,
+      availableKtpa: catchment.mswKtpa * inv.organicFraction * inv.mswCollection,
+      source: "Catchment MSW × organic fraction × collection",
+    },
+    { id: "napier", label: FEED_BY_ID.napier.label, availableKtpa: catchment.napierKtpa, source: "Catchment Napier" },
+    { id: "sawdust", label: FEED_BY_ID.sawdust.label, availableKtpa: catchment.sawdustKtpa, source: "Catchment sawdust" },
+    { id: "bagasse", label: FEED_BY_ID.bagasse.label, availableKtpa: catchment.bagasseKtpa, source: "Catchment bagasse" },
+  ];
   return rows.map((r) => ({ ...r, availableKtpa: Math.max(0, r.availableKtpa) }));
 }

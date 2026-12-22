@@ -67,7 +67,7 @@ export function InventoryPage() {
       <PageIntro
         eyebrow="Inventory & Setting"
         title="Inventory & Setting"
-        body="Machine ratings, tank rules, prices, and the screening gates used by Scan, Plant, and Finance. Inventory values stay in this browser."
+        body="Machine ratings, tank rules, prices, and the screening gates used by Scan, Technology Selection, and Finance. Inventory values stay in this browser."
         action={
           <Button variant="secondary" onClick={resetInventory}>
             Reset inventory

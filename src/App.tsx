@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { DataProvider } from "./lib/DataContext";
+import { SiteProvider } from "./lib/SiteContext";
 import { Layout } from "./components/Layout";
 import { HomePage } from "./pages/HomePage";
 import "./index.css";
@@ -36,26 +37,29 @@ export default function App() {
   return (
     <HashRouter>
       <DataProvider>
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            <Route element={<Layout />}>
-              <Route index element={<HomePage />} />
-              <Route path="scan" element={<ScannerPage />} />
-              <Route path="location" element={<LocationPage />} />
-              <Route path="district" element={<DistrictPage />} />
-              <Route path="ga" element={<GaPage />} />
-              {/* Legacy routes — Gas replaced by Location; GA detail lives at /ga */}
-              <Route path="catchment" element={<Navigate to="/location" replace />} />
-              <Route path="gas" element={<Navigate to="/location" replace />} />
-              <Route path="compare" element={<ComparePage />} />
-              <Route path="plant" element={<PlantPage />} />
-              <Route path="finance" element={<FinancePage />} />
-              <Route path="inventory" element={<InventoryPage />} />
-              <Route path="thresholds" element={<Navigate to="/inventory" replace />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Routes>
-        </Suspense>
+        <SiteProvider>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route element={<Layout />}>
+                <Route index element={<HomePage />} />
+                <Route path="scan" element={<ScannerPage />} />
+                <Route path="location" element={<LocationPage />} />
+                <Route path="district" element={<DistrictPage />} />
+                <Route path="ga" element={<GaPage />} />
+                {/* Legacy routes — Gas replaced by Location; GA detail lives at /ga */}
+                <Route path="catchment" element={<Navigate to="/location" replace />} />
+                <Route path="gas" element={<Navigate to="/location" replace />} />
+                <Route path="compare" element={<ComparePage />} />
+                <Route path="technology" element={<PlantPage />} />
+                <Route path="plant" element={<Navigate to="/technology" replace />} />
+                <Route path="finance" element={<FinancePage />} />
+                <Route path="inventory" element={<InventoryPage />} />
+                <Route path="thresholds" element={<Navigate to="/inventory" replace />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          </Suspense>
+        </SiteProvider>
       </DataProvider>
     </HashRouter>
   );

@@ -25,10 +25,12 @@ import {
   type ScanFilters,
 } from "../lib/scanLocations";
 import { findDistrictInState } from "../lib/types";
+import { useSite } from "../lib/SiteContext";
 import { fmt, cn } from "../lib/utils";
 
 export function ScannerPage() {
   const { data, params, mode, loading, error, toggleCompare, compareIds } = useData();
+  const { setSite } = useSite();
   const [filters, setFilters] = useState<ScanFilters>({
     ...DEFAULT_SCAN_FILTERS,
     mode,
@@ -113,6 +115,23 @@ export function ScannerPage() {
 
   const patch = <K extends keyof ScanFilters>(key: K, value: ScanFilters[K]) => {
     setFilters((f) => ({ ...f, [key]: value }));
+  };
+
+  const chooseTaluka = (id: string) => {
+    setSelectedId(id);
+    const hit = suggestions.find((s) => s.id === id);
+    const taluka = hit?.taluka;
+    if (!taluka || taluka.lat == null || taluka.lon == null) return;
+    const host = data ? findDistrictInState(data.districts, taluka.state, taluka.district) : null;
+    setSite({
+      state: host?.state || taluka.state || "",
+      district: host?.district || taluka.district || "",
+      lat: taluka.lat,
+      lon: taluka.lon,
+      radiusKm: filters.radiusKm,
+      label: taluka.taluka || host?.district || "Taluka",
+      source: "scan",
+    });
   };
 
   useEffect(() => {
@@ -313,7 +332,7 @@ export function ScannerPage() {
                       "cursor-pointer border-b border-line/60 transition hover:bg-mist/50",
                       selectedId === s.id && "bg-mist/70"
                     )}
-                    onClick={() => setSelectedId(s.id)}
+                    onClick={() => chooseTaluka(s.id)}
                   >
                     <td className="px-3 py-2 tabular text-muted">{i + 1}</td>
                     <td className="px-3 py-2">
@@ -370,7 +389,7 @@ export function ScannerPage() {
             suggestions={suggestions.slice(0, 200)}
             selectedId={selectedId}
             radiusKm={filters.radiusKm}
-            onSelect={setSelectedId}
+            onSelect={chooseTaluka}
             height="100%"
           />
         </div>

@@ -1,41 +1,36 @@
 import { useMemo } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Button, Card, CardBody, CardHeader, PageIntro, Stat } from "../components/ui";
 import { useData } from "../lib/DataContext";
-import { districtFeedPool } from "../lib/districtFeed";
 import { defaultMix, designPlant } from "../lib/plantDesign";
 import { financePlant } from "../lib/plantFinance";
 import { useInventory } from "../lib/plantInventory";
-import { loadPlantCase } from "../lib/plantCase";
-import { findDistrictInState } from "../lib/types";
+import { usePlantCase } from "../lib/plantCase";
+import { locationHref, siteKey } from "../lib/SiteContext";
+import { useSiteCatchment } from "../lib/useSiteCatchment";
 import { fmt } from "../lib/utils";
 
 export function FinancePage() {
-  const { data, mode, loading, error } = useData();
+  const { mode, loading, error, data } = useData();
   const { inventory } = useInventory();
-  const [params] = useSearchParams();
-  const saved = loadPlantCase();
-
-  const state = params.get("state") || saved?.state || "";
-  const districtName = params.get("district") || saved?.district || "";
-  const product = mode === "pellet" ? (saved?.product === "briquette" ? "briquette" : "pellet") : "cbg";
-
-  const district = data && state && districtName ? findDistrictInState(data.districts, state, districtName) : null;
+  const { site, district, catchment, pool } = useSiteCatchment();
+  const saved = usePlantCase();
+  const key = siteKey(site);
+  const product = mode === "pellet" ? (saved?.siteKey === key && saved.product === "briquette" ? "briquette" : "pellet") : "cbg";
 
   const design = useMemo(() => {
-    if (!data || !district) return null;
-    const pool = districtFeedPool(data, district, inventory);
+    if (!district || !pool.length) return null;
     const mix =
-      saved?.state === state && saved?.district === districtName && saved.mix.length
+      saved?.siteKey === key && saved.mix.length && saved.product === product
         ? saved.mix
         : defaultMix(pool, product);
     return designPlant({
       product,
       mix,
       inv: inventory,
-      targetOutputTpd: saved?.targetOutputTpd ?? (product === "cbg" ? 10 : 20),
+      targetOutputTpd: saved?.siteKey === key ? saved.targetOutputTpd : product === "cbg" ? 10 : 20,
     });
-  }, [data, district, inventory, product, saved, state, districtName]);
+  }, [district, pool, inventory, product, saved, key]);
 
   const finance = useMemo(() => {
     if (!design || !district) return null;
@@ -56,27 +51,34 @@ export function FinancePage() {
       <PageIntro
         eyebrow={mode === "pellet" ? "Pellets & briquettes" : "Compressed biogas"}
         title="Finance"
-        body="Feedstock cost uses the shortlist state prices. Machine cost, power, labour, and selling price come from Inventory & Setting."
+        body="The feedstock bill, capex, and payback follow the same selected location and mix as Technology Selection."
         action={
-          <Link to={`/plant?state=${encodeURIComponent(state)}&district=${encodeURIComponent(districtName)}`}>
-            <Button variant="secondary">Edit plant mix</Button>
+          <Link to="/technology">
+            <Button variant="secondary">Edit technology mix</Button>
           </Link>
         }
       />
 
-      {!district || !design || !finance ? (
+      {!site || !district || !catchment || !design || !finance ? (
         <Card>
           <CardBody>
-            <p className="text-sm text-muted">Open Plant, choose a district, and set the feedstock combination. Finance reads that case.</p>
-            <Link to="/plant" className="mt-3 inline-block">
-              <Button variant="primary">Go to Plant</Button>
+            <p className="text-sm text-muted">
+              Select a location first. Finance then uses that catchment and the Technology Selection mix.
+            </p>
+            <Link to="/location" className="mt-3 inline-block">
+              <Button variant="primary">Open Location</Button>
             </Link>
           </CardBody>
         </Card>
       ) : (
         <>
           <p className="text-sm text-navy">
-            {district.district}, {district.state} · {design.route} · {fmt(design.outputTpd, 1)} {design.outputUnit}
+            {site.label} · {district.district}, {district.state} · {site.radiusKm} km · {design.route} ·{" "}
+            {fmt(design.outputTpd, 1)} {design.outputUnit}
+            {" · "}
+            <Link to={locationHref(site)} className="font-semibold text-leaf">
+              Change location
+            </Link>
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Feedstock cost" value={`₹ ${fmt(finance.feedstockLakh, 1)} lakh/year`} hint={`Weighted ₹ ${fmt(finance.weightedPrice, 0)}/t`} />
