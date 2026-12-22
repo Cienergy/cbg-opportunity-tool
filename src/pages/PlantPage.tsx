@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { Button, Card, CardBody, CardHeader, Field, Input, PageIntro, Select, Stat } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { FEED_BY_ID, type FeedId } from "../lib/feedCatalog";
-import { defaultMix, designPlant, type MixLine, type ProductKind } from "../lib/plantDesign";
+import { defaultMix, designPlant, type MixLine, type PlantDesign, type ProductKind } from "../lib/plantDesign";
+import { financePlant, type FinanceResult } from "../lib/plantFinance";
 import { useInventory } from "../lib/plantInventory";
 import { savePlantCase, syncMixToPool, usePlantCase } from "../lib/plantCase";
 import { locationHref, siteKey } from "../lib/SiteContext";
@@ -17,8 +18,10 @@ export function PlantPage() {
   const saved = usePlantCase();
   const modeRef = useRef(mode);
   const poolRef = useRef(pool);
+  const seedRef = useRef("");
   const key = siteKey(site);
-  const savedHere = saved?.siteKey === key;
+  const savedHere =
+    saved?.siteKey === key && (mode === "pellet" ? saved.product !== "cbg" : saved.product === "cbg");
   const poolSig = pool.map((row) => `${row.id}:${row.availableKtpa.toFixed(3)}`).join("|");
 
   const [product, setProduct] = useState<ProductKind>(
@@ -39,6 +42,9 @@ export function PlantPage() {
 
   useEffect(() => {
     if (!key || !pool.length) return;
+    const seed = `${key}|${mode}|${pool.length}`;
+    if (seedRef.current === seed) return;
+    seedRef.current = seed;
     const keep =
       saved?.siteKey === key &&
       saved.mix.length > 0 &&
@@ -49,12 +55,15 @@ export function PlantPage() {
       if (saved.targetOutputTpd) setTarget(String(saved.targetOutputTpd));
       return;
     }
+    const nextProduct = mode === "pellet" ? "pellet" : "cbg";
+    setProduct(nextProduct);
     setTarget(mode === "pellet" ? "20" : "10");
-    setMix(defaultMix(pool, product));
+    setMix(defaultMix(pool, nextProduct));
     poolRef.current = pool;
-    // Reseed when the selected location changes. Mix edits stay until then.
+    // Reseed when the selected location or business mode changes. A pellet/briquette
+    // switch stays on the product the user picked.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, product, pool.length, mode]);
+  }, [key, pool.length, mode]);
 
   useEffect(() => {
     const previous = poolRef.current;
@@ -78,8 +87,20 @@ export function PlantPage() {
     });
   }, [mix, product, inventory, targetNum]);
 
+  const finance = useMemo(() => {
+    if (!design || !district) return null;
+    return financePlant({
+      design,
+      state: district.state,
+      stateCode: district.stateCode,
+      govSupport: district.govSupport,
+      inv: inventory,
+    });
+  }, [design, district, inventory]);
+
   useEffect(() => {
     if (!site || !mix.length) return;
+    if (seedRef.current !== `${key}|${mode}|${pool.length}`) return;
     savePlantCase({
       state: site.state,
       district: site.district,
@@ -89,7 +110,7 @@ export function PlantPage() {
       targetOutputTpd: Number.isFinite(targetNum) && targetNum > 0 ? targetNum : null,
       poolAvail: Object.fromEntries(pool.map((row) => [row.id, row.availableKtpa])),
     });
-  }, [site, key, product, mix, targetNum, pool]);
+  }, [site, key, product, mix, targetNum, pool, mode]);
 
   if (loading) return <div className="py-16 text-center text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
@@ -127,6 +148,37 @@ export function PlantPage() {
         </Card>
       ) : (
         <>
+          {design && finance && design.feedTpd > 0 && catchment && (
+            <Card>
+              <CardHeader
+                title="1. Summary"
+                subtitle="Counts and full capex for this location. The sections below break each line down."
+              />
+              <CardBody className="overflow-x-auto p-0">
+                <table className="w-full text-left text-sm">
+                  <thead className="text-[11px] uppercase tracking-wide text-muted">
+                    <tr>
+                      <th className="px-4 py-2">Item</th>
+                      <th className="px-4 py-2">Count</th>
+                      <th className="px-4 py-2">Quantity</th>
+                      <th className="px-4 py-2">Amount, INR lakh</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summaryRows(design, finance, inventory.civilPct).map((row) => (
+                      <tr key={row.item} className={`border-t border-line/60 ${row.strong ? "font-semibold text-navy" : ""}`}>
+                        <td className="px-4 py-2 font-medium text-navy">{row.item}</td>
+                        <td className="tabular px-4 py-2">{row.count}</td>
+                        <td className="tabular px-4 py-2">{row.quantity}</td>
+                        <td className="tabular px-4 py-2">{row.amount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardBody>
+            </Card>
+          )}
+
           <Card>
             <CardHeader
               title="Selected location"
@@ -215,7 +267,7 @@ export function PlantPage() {
         </>
       )}
 
-      {design && design.feedTpd > 0 && site && catchment && (
+      {design && finance && design.feedTpd > 0 && site && catchment && (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <Stat label="Route" value={design.route} />
@@ -223,7 +275,7 @@ export function PlantPage() {
             <Stat
               label="Feed intake"
               value={`${fmt(design.feedTpd, 1)} TPD`}
-              hint={product === "cbg" ? "From shortlist CBG yield" : `${fmt(design.annualFeedT, 0)} t/year`}
+              hint={`${fmt(design.annualFeedT, 0)} t/year`}
             />
             <Stat label="Connected load" value={`${fmt(design.connectedKw, 0)} kW`} hint={`Running ${fmt(design.runningKw, 0)} kW`} />
             <Stat label="Land" value={`${fmt(design.land.acres, 2)} acres`} hint={`${fmt(design.land.hectares, 2)} ha · ${fmt(design.land.totalM2, 0)} m²`} />
@@ -237,7 +289,7 @@ export function PlantPage() {
           )}
 
           <Card>
-            <CardHeader title="1. Feedstock balance" subtitle="Use is the selected mix. Intake below is after the output cap." />
+            <CardHeader title="2. Feedstock balance" subtitle="Use is the selected mix. Intake below is after the output cap." />
             <CardBody className="overflow-x-auto p-0">
               <table className="w-full text-left text-sm">
                 <thead className="text-[11px] uppercase tracking-wide text-muted">
@@ -276,7 +328,7 @@ export function PlantPage() {
           </Card>
 
           <Card>
-            <CardHeader title="2. Process balance" subtitle="Each line shows the quantity and the inventory rule that produced it." />
+            <CardHeader title="3. Process balance" subtitle="Each line shows the quantity and the inventory rule that produced it." />
             <CardBody className="overflow-x-auto p-0">
               <table className="w-full text-left text-sm">
                 <thead className="text-[11px] uppercase tracking-wide text-muted">
@@ -300,7 +352,7 @@ export function PlantPage() {
           </Card>
 
           <Card>
-            <CardHeader title="3. Tanks and stores" subtitle="Working volume, dimensions, and the land each vessel occupies" />
+            <CardHeader title="4. Tanks and stores" subtitle="Working volume, dimensions, and the land each vessel occupies" />
             <CardBody className="overflow-x-auto p-0">
               <table className="w-full text-left text-sm">
                 <thead className="text-[11px] uppercase tracking-wide text-muted">
@@ -335,7 +387,7 @@ export function PlantPage() {
 
           {[...new Set(design.machines.map((m) => m.section))].map((section) => (
             <Card key={section}>
-              <CardHeader title={`4. ${section}`} subtitle="Count follows the duty and the rated capacity saved in Inventory & Setting." />
+              <CardHeader title={`5. ${section}`} subtitle="Count follows the duty and the rated capacity saved in Inventory & Setting." />
               <CardBody className="overflow-x-auto p-0">
                 <table className="w-full text-left text-sm">
                   <thead className="text-[11px] uppercase tracking-wide text-muted">
@@ -376,7 +428,7 @@ export function PlantPage() {
 
           <Card>
             <CardHeader
-              title="5. Land breakup"
+              title="6. Land breakup"
               subtitle={`${fmt(design.land.totalM2, 0)} m² · ${fmt(design.land.acres, 2)} acres · ${fmt(design.land.hectares, 2)} ha`}
             />
             <CardBody className="overflow-x-auto p-0">
@@ -412,7 +464,7 @@ export function PlantPage() {
           </Card>
 
           <Card>
-            <CardHeader title="6. Electrical load" subtitle="Connected load is the sum of installed motors. Running load uses the inventory load factor." />
+            <CardHeader title="7. Electrical load" subtitle="Connected load is the sum of installed motors. Running load uses the inventory load factor." />
             <CardBody className="grid gap-3 sm:grid-cols-3">
               <Stat label="Connected load" value={`${fmt(design.connectedKw, 0)} kW`} />
               <Stat label="Running load" value={`${fmt(design.runningKw, 0)} kW`} hint={`Load factor ${fmt(inventory.loadFactor * 100, 0)}%`} />
@@ -425,7 +477,7 @@ export function PlantPage() {
           </Card>
 
           <Card>
-            <CardHeader title="7. Calculation notes" />
+            <CardHeader title="8. Calculation notes" />
             <CardBody>
               <ul className="list-disc space-y-1 pl-5 text-xs text-muted">
                 {design.notes.map((note) => (
@@ -439,4 +491,42 @@ export function PlantPage() {
       )}
     </div>
   );
+}
+
+function summaryRows(design: PlantDesign, finance: FinanceResult, civilPct: number) {
+  const machineCount = design.machines.reduce((sum, machine) => sum + machine.count, 0);
+  const digester = design.tanks.find((tank) => tank.name === "Digester");
+  const mainLine =
+    design.product === "cbg"
+      ? digester
+      : design.machines.find((machine) => machine.id === (design.product === "pellet" ? "pel-mill" : "briq-press"));
+  const mainCount = design.product === "cbg" ? digester?.count ?? 0 : mainLine && "count" in mainLine ? mainLine.count : 0;
+  const mainQty =
+    design.product === "cbg" && digester
+      ? `${fmt(digester.volumeM3, 0)} m³ each`
+      : mainLine && "duty" in mainLine
+        ? mainLine.duty
+        : "—";
+  return [
+    { item: "Output", count: "—", quantity: `${fmt(design.outputTpd, 1)} ${design.outputUnit}`, amount: "—", strong: false },
+    { item: "Feed intake", count: "—", quantity: `${fmt(design.feedTpd, 1)} TPD`, amount: "—", strong: false },
+    {
+      item: design.product === "cbg" ? "Digesters" : design.product === "pellet" ? "Pellet mills" : "Briquette presses",
+      count: String(mainCount),
+      quantity: mainQty,
+      amount: "—",
+      strong: false,
+    },
+    { item: "Installed machines", count: String(machineCount), quantity: `${fmt(design.connectedKw, 0)} kW connected`, amount: "—", strong: false },
+    { item: "Land", count: "—", quantity: `${fmt(design.land.acres, 2)} acres · ${fmt(design.land.totalM2, 0)} m²`, amount: "—", strong: false },
+    { item: "Machines and tanks", count: String(machineCount), quantity: "Sum of the machine sections", amount: fmt(finance.machineLakh, 1), strong: false },
+    {
+      item: "Civil and installation",
+      count: "—",
+      quantity: `${fmt(civilPct * 100, 0)}% of machines and tanks`,
+      amount: fmt(finance.civilLakh, 1),
+      strong: false,
+    },
+    { item: "Full CAPEX", count: "—", quantity: "Machines, tanks, civil, and installation", amount: fmt(finance.capexLakh, 1), strong: true },
+  ];
 }

@@ -17,6 +17,8 @@ export function FinancePage() {
   const saved = usePlantCase();
   const key = siteKey(site);
   const product = mode === "pellet" ? (saved?.siteKey === key && saved.product === "briquette" ? "briquette" : "pellet") : "cbg";
+  const savedHere = saved?.siteKey === key && saved.product === product;
+  const targetOutputTpd = savedHere ? saved.targetOutputTpd : product === "cbg" ? 10 : 20;
 
   const mix = useMemo(() => {
     if (!pool.length) return [];
@@ -36,9 +38,9 @@ export function FinancePage() {
       product,
       mix,
       inv: inventory,
-      targetOutputTpd: saved?.siteKey === key ? saved.targetOutputTpd : product === "cbg" ? 10 : 20,
+      targetOutputTpd,
     });
-  }, [district, mix, inventory, product, saved, key]);
+  }, [district, mix, inventory, product, targetOutputTpd]);
 
   useEffect(() => {
     if (!site || !mix.length) return;
@@ -58,10 +60,10 @@ export function FinancePage() {
       siteKey: key,
       product,
       mix,
-      targetOutputTpd: saved?.siteKey === key ? saved.targetOutputTpd : product === "cbg" ? 10 : 20,
+      targetOutputTpd,
       poolAvail,
     });
-  }, [site, key, product, mix, pool, saved]);
+  }, [site, key, product, mix, pool, saved, targetOutputTpd]);
 
   const finance = useMemo(() => {
     if (!design || !district) return null;
