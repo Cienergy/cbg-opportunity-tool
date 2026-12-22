@@ -8,7 +8,7 @@ import { useInventory } from "../lib/plantInventory";
 import { savePlantCase, syncMixToPool, usePlantCase } from "../lib/plantCase";
 import { locationHref, siteKey } from "../lib/SiteContext";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
-import { fmt } from "../lib/utils";
+import { fmt, fmtCr } from "../lib/utils";
 
 export function FinancePage() {
   const { mode, loading, error, data } = useData();
@@ -114,9 +114,9 @@ export function FinancePage() {
             </Link>
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Feedstock cost" value={`₹ ${fmt(finance.feedstockLakh, 1)} lakh/year`} hint={`Weighted ₹ ${fmt(finance.weightedPrice, 0)}/t`} />
-            <Stat label="Project capex" value={`₹ ${fmt(finance.capexLakh, 0)} lakh`} hint={`Machines ₹ ${fmt(finance.machineLakh, 0)} lakh`} />
-            <Stat label="Annual EBITDA" value={`₹ ${fmt(finance.ebitdaLakh, 0)} lakh`} hint={`Revenue ₹ ${fmt(finance.revenueLakh, 0)} lakh`} />
+            <Stat label="Feedstock cost" value={`₹ ${fmtCr(finance.feedstockLakh)} Cr/year`} hint={`Weighted ₹ ${fmt(finance.weightedPrice, 0)}/t`} />
+            <Stat label="Project capex" value={`₹ ${fmtCr(finance.capexLakh)} Cr`} hint={`Machines ₹ ${fmtCr(finance.machineLakh)} Cr`} />
+            <Stat label="Annual EBITDA" value={`₹ ${fmtCr(finance.ebitdaLakh)} Cr`} hint={`Revenue ₹ ${fmtCr(finance.revenueLakh)} Cr`} />
             <Stat
               label="Simple payback"
               value={finance.paybackYears ? `${fmt(finance.paybackYears, 1)} years` : "No surplus"}
@@ -136,7 +136,7 @@ export function FinancePage() {
                     <th className="px-4 py-2">Section</th>
                     <th className="px-4 py-2">Machine</th>
                     <th className="px-4 py-2">Count</th>
-                    <th className="px-4 py-2">Cost, INR lakh</th>
+                    <th className="px-4 py-2">Cost, INR Cr</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -148,7 +148,7 @@ export function FinancePage() {
                       <td className="px-4 py-2 text-xs text-muted">{m.section}</td>
                       <td className="px-4 py-2 font-medium text-navy">{m.name}</td>
                       <td className="tabular px-4 py-2">{m.count}</td>
-                      <td className="tabular px-4 py-2">{fmt(m.costLakh, 1)}</td>
+                      <td className="tabular px-4 py-2">{fmtCr(m.costLakh)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -165,7 +165,7 @@ export function FinancePage() {
                     <th className="px-4 py-2">Feed</th>
                     <th className="px-4 py-2">Tonnes/year</th>
                     <th className="px-4 py-2">INR/t</th>
-                    <th className="px-4 py-2">Cost, INR lakh</th>
+                    <th className="px-4 py-2">Cost, INR Cr</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -174,7 +174,7 @@ export function FinancePage() {
                       <td className="px-4 py-2 font-medium text-navy">{l.label}</td>
                       <td className="tabular px-4 py-2">{fmt(l.tonnes, 0)}</td>
                       <td className="tabular px-4 py-2">{fmt(l.price, 0)}</td>
-                      <td className="tabular px-4 py-2">{fmt(l.costLakh, 1)}</td>
+                      <td className="tabular px-4 py-2">{fmtCr(l.costLakh)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -225,7 +225,7 @@ function Row({ label, value, strong }: { label: string; value: number; strong?: 
   return (
     <div className={`flex items-center justify-between gap-3 ${strong ? "font-semibold text-navy" : "text-muted"}`}>
       <span>{label}</span>
-      <span className="tabular text-navy">₹ {fmt(value, 1)} lakh</span>
+      <span className="tabular text-navy">₹ {fmtCr(value)} Cr</span>
     </div>
   );
 }

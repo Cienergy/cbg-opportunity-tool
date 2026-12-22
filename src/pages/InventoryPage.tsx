@@ -12,6 +12,7 @@ import {
   type MachineUnit,
 } from "../lib/plantInventory";
 import { FEEDS, type FeedId } from "../lib/feedCatalog";
+import { crInput, lakhFromCr } from "../lib/utils";
 import { ThresholdsPage } from "./ThresholdsPage";
 
 const NUMBER_FIELDS: { key: keyof InventoryConfig; label: string; step?: string }[] = [
@@ -35,7 +36,7 @@ const NUMBER_FIELDS: { key: keyof InventoryConfig; label: string; step?: string 
   { key: "finishedStorageDays", label: "Finished storage (days)" },
   { key: "powerTariff", label: "Power tariff (INR/kWh)" },
   { key: "loadFactor", label: "Motor load factor", step: "0.01" },
-  { key: "labourLakhPerYear", label: "Labour (INR lakh/year)" },
+  { key: "labourLakhPerYear", label: "Labour (INR Cr/year)", step: "0.01" },
   { key: "civilPct", label: "Civil and installation (fraction)", step: "0.01" },
   { key: "cbgPricePerKg", label: "CBG price (INR/kg)" },
   { key: "pelletPricePerT", label: "Pellet price (INR/t)" },
@@ -151,8 +152,10 @@ export function InventoryPage() {
               <Input
                 type="number"
                 step={f.step || "1"}
-                value={Number(inventory[f.key] as number)}
-                onChange={(e) => setNum(f.key, Number(e.target.value))}
+                value={f.key === "labourLakhPerYear" ? crInput(inventory.labourLakhPerYear) : Number(inventory[f.key] as number)}
+                onChange={(e) =>
+                  setNum(f.key, f.key === "labourLakhPerYear" ? lakhFromCr(Number(e.target.value)) : Number(e.target.value))
+                }
               />
             </Field>
           ))}
@@ -236,7 +239,7 @@ export function InventoryPage() {
                   <th className="px-3 py-2">Capacity</th>
                   <th className="px-3 py-2">Unit</th>
                   <th className="px-3 py-2">Motor kW</th>
-                  <th className="px-3 py-2">Cost, INR lakh</th>
+                  <th className="px-3 py-2">Cost, INR Cr</th>
                   <th className="px-3 py-2">Sizing</th>
                   <th className="px-3 py-2"></th>
                 </tr>
@@ -261,7 +264,7 @@ export function InventoryPage() {
                         <Input type="number" step="0.1" value={m.motorKw} onChange={(e) => setMachine(m.id, { motorKw: Number(e.target.value) })} />
                       </td>
                       <td className="px-3 py-2">
-                        <Input type="number" step="0.01" value={m.costLakh} onChange={(e) => setMachine(m.id, { costLakh: Number(e.target.value) })} />
+                        <Input type="number" step="0.0001" value={crInput(m.costLakh)} onChange={(e) => setMachine(m.id, { costLakh: lakhFromCr(Number(e.target.value)) })} />
                       </td>
                       <td className="px-3 py-2">
                         {m.sizing === "builtin" ? (
@@ -346,8 +349,8 @@ export function InventoryPage() {
           <Field label="Motor kW">
             <Input type="number" step="0.1" value={draft.motorKw} onChange={(e) => setDraft({ ...draft, motorKw: Number(e.target.value) })} />
           </Field>
-          <Field label="Cost, INR lakh">
-            <Input type="number" step="0.01" value={draft.costLakh} onChange={(e) => setDraft({ ...draft, costLakh: Number(e.target.value) })} />
+          <Field label="Cost, INR Cr">
+            <Input type="number" step="0.0001" value={crInput(draft.costLakh)} onChange={(e) => setDraft({ ...draft, costLakh: lakhFromCr(Number(e.target.value)) })} />
           </Field>
           <Field label="Fixed count">
             <Input type="number" min={1} value={draft.fixedCount} onChange={(e) => setDraft({ ...draft, fixedCount: Number(e.target.value) })} />

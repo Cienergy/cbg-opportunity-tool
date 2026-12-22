@@ -10,7 +10,7 @@ import { plantYieldTPerT, useInventory } from "../lib/plantInventory";
 import { savePlantCase, syncMixToPool, usePlantCase } from "../lib/plantCase";
 import { locationHref, siteKey } from "../lib/SiteContext";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
-import { fmt } from "../lib/utils";
+import { fmt, fmtCr } from "../lib/utils";
 
 export function PlantPage() {
   const { mode, loading, error, data } = useData();
@@ -162,7 +162,7 @@ export function PlantPage() {
                       <th className="px-4 py-2">Item</th>
                       <th className="px-4 py-2">Count</th>
                       <th className="px-4 py-2">Quantity</th>
-                      <th className="px-4 py-2">Amount, INR lakh</th>
+                      <th className="px-4 py-2">Amount, INR Cr</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -402,7 +402,7 @@ export function PlantPage() {
                       <th className="px-4 py-2">Duty</th>
                       <th className="px-4 py-2">Motor kW each</th>
                       <th className="px-4 py-2">Motor kW total</th>
-                      <th className="px-4 py-2">Cost, INR lakh</th>
+                      <th className="px-4 py-2">Cost, INR Cr</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -421,7 +421,7 @@ export function PlantPage() {
                           <td className="px-4 py-2 text-xs text-muted">{m.duty}</td>
                           <td className="tabular px-4 py-2">{fmt(m.motorKwEach, 1)}</td>
                           <td className="tabular px-4 py-2">{fmt(m.motorKwTotal, 1)}</td>
-                          <td className="tabular px-4 py-2">{fmt(m.costLakh, 1)}</td>
+                          <td className="tabular px-4 py-2">{fmtCr(m.costLakh)}</td>
                         </tr>
                       ))}
                   </tbody>
@@ -533,19 +533,19 @@ function summaryRows(design: PlantDesign, finance: FinanceResult, civilPct: numb
           item: line.section,
           count: line.count,
           quantity: line.quantity,
-          amount: fmt(line.costLakh, 1),
+          amount: fmtCr(line.costLakh),
           strong: false,
         }))
       : [
-          { item: "Machines and tanks", count: String(machineCount), quantity: "Sum of the machine sections", amount: fmt(finance.machineLakh, 1), strong: false },
+          { item: "Machines and tanks", count: String(machineCount), quantity: "Sum of the machine sections", amount: fmtCr(finance.machineLakh), strong: false },
           {
             item: "Civil and installation",
             count: "—",
             quantity: `${fmt(civilPct * 100, 0)}% of machines and tanks`,
-            amount: fmt(finance.civilLakh, 1),
+            amount: fmtCr(finance.civilLakh),
             strong: false,
           },
         ]),
-    { item: "Full CAPEX", count: "—", quantity: design.product === "cbg" ? "Plant packages, without GST" : "Machines, tanks, civil, and installation", amount: fmt(finance.capexLakh, 1), strong: true },
+    { item: "Full CAPEX", count: "—", quantity: design.product === "cbg" ? "Plant packages, without GST" : "Machines, tanks, civil, and installation", amount: fmtCr(finance.capexLakh), strong: true },
   ];
 }

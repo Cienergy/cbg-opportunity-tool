@@ -13,7 +13,7 @@ export type MachineSpec = {
   capacity: number;
   unit: MachineUnit;
   motorKw: number;
-  /** Indicative planning cost, INR lakh. Editable. */
+  /** Indicative planning cost, INR lakh internally. The inventory page edits this in crores. */
   costLakh: number;
   note: string;
   section: string;
@@ -75,15 +75,15 @@ export const DEFAULT_MACHINES: MachineSpec[] = [
   { id: "cbg-shredder", name: "Bale shredder / twin-shaft shredder", line: "cbg", capacity: 8, unit: "TPH", motorKw: 110, costLakh: 45, note: "Straw and stalk opening before digestion", section: "Feed reception", ...BUILTIN },
   { id: "cbg-extruder", name: "Bio-extruder", line: "cbg", capacity: 7, unit: "TPH", motorKw: 75, costLakh: 55, note: "Fibre opening for paddy, wheat, maize, cane trash", section: "Feed reception", ...BUILTIN },
   { id: "cbg-pulper", name: "Wet-feed pulper", line: "cbg", capacity: 10, unit: "TPH", motorKw: 45, costLakh: 28, note: "Press mud, organic MSW, Napier", section: "Feed reception", ...BUILTIN },
-  { id: "cbg-pretreat", name: "Pretreatment / slurry tank", line: "cbg", capacity: 1, unit: "m3", motorKw: 15, costLakh: 0.35, note: "Cost is INR lakh per m³ of tank. Motor is the agitator.", section: "Slurry preparation", ...BUILTIN },
+  { id: "cbg-pretreat", name: "Pretreatment / slurry tank", line: "cbg", capacity: 1, unit: "m3", motorKw: 15, costLakh: 0.35, note: "Cost is INR Cr per m³ of tank. Motor is the agitator.", section: "Slurry preparation", ...BUILTIN },
   { id: "cbg-digester", name: "CSTR digester", line: "cbg", capacity: 9408, unit: "m3", motorKw: 0, costLakh: 822, note: "Working volume of one standard digester, 33 m by 12.5 m with 1.5 m freeboard. Cost is the package for one vessel.", section: "Digestion", ...BUILTIN },
   { id: "cbg-agitator", name: "Digester agitator", line: "cbg", capacity: 1000, unit: "m3", motorKw: 18, costLakh: 12, note: "One agitator set per 1,000 m³, minimum 2 per digester", section: "Digestion", ...BUILTIN },
-  { id: "cbg-gasholder", name: "Double-membrane gas holder", line: "cbg", capacity: 1, unit: "m3", motorKw: 0, costLakh: 0.08, note: "Cost is INR lakh per m³. Volume follows storage hours.", section: "Gas handling", ...BUILTIN },
+  { id: "cbg-gasholder", name: "Double-membrane gas holder", line: "cbg", capacity: 1, unit: "m3", motorKw: 0, costLakh: 0.08, note: "Cost is INR Cr per m³. Volume follows storage hours.", section: "Gas handling", ...BUILTIN },
   { id: "cbg-scrubber", name: "H2S scrubber and gas cleaning", line: "cbg", capacity: 500, unit: "Nm3/h", motorKw: 25, costLakh: 40, note: "Sized on raw biogas flow", section: "Gas handling", ...BUILTIN },
   { id: "cbg-upgrading", name: "Biogas upgrading (VPSA / membrane)", line: "cbg", capacity: 500, unit: "Nm3/h", motorKw: 90, costLakh: 180, note: "Sized on raw biogas flow", section: "Gas handling", ...BUILTIN },
   { id: "cbg-compressor", name: "CBG compressor to 250 bar", line: "cbg", capacity: 300, unit: "Nm3/h", motorKw: 75, costLakh: 95, note: "Sized on finished CBG flow", section: "Gas handling", ...BUILTIN },
   { id: "cbg-separator", name: "Digestate separator", line: "cbg", capacity: 15, unit: "TPH", motorKw: 22, costLakh: 32, note: "Splits slurry into FOM and LFOM", section: "Digestate", ...BUILTIN },
-  { id: "cbg-lfom", name: "LFOM storage tank", line: "cbg", capacity: 1, unit: "m3", motorKw: 7.5, costLakh: 0.18, note: "Cost is INR lakh per m³. Holds 7 days of liquid digestate.", section: "Digestate", ...BUILTIN },
+  { id: "cbg-lfom", name: "LFOM storage tank", line: "cbg", capacity: 1, unit: "m3", motorKw: 7.5, costLakh: 0.18, note: "Cost is INR Cr per m³. Holds 7 days of liquid digestate.", section: "Digestate", ...BUILTIN },
   { id: "cbg-pump", name: "Slurry feed pump", line: "cbg", capacity: 40, unit: "TPH", motorKw: 18, costLakh: 8, note: "Duty plus standby", section: "Slurry preparation", ...BUILTIN },
   { id: "pel-shredder", name: "Twin-shaft shredder", line: "both", capacity: 6, unit: "TPH", motorKw: 110, costLakh: 42, note: "Bales, stalks, bagasse", section: "Feed preparation", ...BUILTIN },
   { id: "pel-sawdust", name: "Sawdust maker", line: "both", capacity: 2, unit: "TPH", motorKw: 55, costLakh: 18, note: "Wood offcuts before the hammer mill", section: "Feed preparation", ...BUILTIN },
@@ -95,8 +95,8 @@ export const DEFAULT_MACHINES: MachineSpec[] = [
   { id: "pel-cooler", name: "Pellet cooler", line: "pellet", capacity: 3, unit: "TPH", motorKw: 12, costLakh: 14, note: "Cools pellets after the die", section: "Pellet line", ...BUILTIN },
   { id: "pel-screen", name: "Screener", line: "both", capacity: 4, unit: "TPH", motorKw: 5.5, costLakh: 6, note: "Fines return to the mill or press", section: "Finishing", ...BUILTIN },
   { id: "pel-bag", name: "Bagging line", line: "both", capacity: 3, unit: "TPH", motorKw: 4, costLakh: 8, note: "25–50 kg bags", section: "Finishing", ...BUILTIN },
-  { id: "pel-silo", name: "Raw-material silo / covered yard", line: "both", capacity: 1, unit: "m3", motorKw: 0, costLakh: 0.04, note: "Cost is INR lakh per m³ of storage", section: "Storage", ...BUILTIN },
-  { id: "pel-finished", name: "Finished-goods godown", line: "both", capacity: 1, unit: "m3", motorKw: 0, costLakh: 0.05, note: "Cost is INR lakh per m³ of storage", section: "Storage", ...BUILTIN },
+  { id: "pel-silo", name: "Raw-material silo / covered yard", line: "both", capacity: 1, unit: "m3", motorKw: 0, costLakh: 0.04, note: "Cost is INR Cr per m³ of storage", section: "Storage", ...BUILTIN },
+  { id: "pel-finished", name: "Finished-goods godown", line: "both", capacity: 1, unit: "m3", motorKw: 0, costLakh: 0.05, note: "Cost is INR Cr per m³ of storage", section: "Storage", ...BUILTIN },
 ];
 
 export const DEFAULT_INVENTORY: InventoryConfig = {
@@ -158,7 +158,7 @@ function normalizeMachine(raw: Partial<MachineSpec>, fallback?: MachineSpec): Ma
     unit: unit === "m3" || unit === "Nm3/h" || unit === "kW" ? unit : "TPH",
     motorKw: Number.isFinite(Number(raw.motorKw)) ? Number(raw.motorKw) : fallback?.motorKw ?? 0,
     costLakh: Number.isFinite(Number(raw.costLakh)) ? Number(raw.costLakh) : fallback?.costLakh ?? 0,
-    note: raw.note ?? fallback?.note ?? "",
+    note: (raw.note ?? fallback?.note ?? "").replaceAll("INR lakh", "INR Cr"),
     section: (raw.section || fallback?.section || "Added machines").trim() || "Added machines",
     sizing: sizing === "feedTph" || sizing === "outputTph" || sizing === "builtin" ? sizing : "fixed",
     fixedCount: Math.max(1, Number(raw.fixedCount ?? fallback?.fixedCount ?? 1) || 1),
