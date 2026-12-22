@@ -149,37 +149,6 @@ export function PlantPage() {
         </Card>
       ) : (
         <>
-          {design && finance && design.feedTpd > 0 && catchment && (
-            <Card>
-              <CardHeader
-                title="1. Summary"
-                subtitle="Counts and full capex for this location. The sections below break each line down."
-              />
-              <CardBody className="overflow-x-auto p-0">
-                <table className="w-full text-left text-sm">
-                  <thead className="text-[11px] uppercase tracking-wide text-muted">
-                    <tr>
-                      <th className="px-4 py-2">Item</th>
-                      <th className="px-4 py-2">Count</th>
-                      <th className="px-4 py-2">Quantity</th>
-                      <th className="px-4 py-2">Amount, INR Cr</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {summaryRows(design, finance, inventory.civilPct).map((row) => (
-                      <tr key={row.item} className={`border-t border-line/60 ${row.strong ? "font-semibold text-navy" : ""}`}>
-                        <td className="px-4 py-2 font-medium text-navy">{row.item}</td>
-                        <td className="tabular px-4 py-2">{row.count}</td>
-                        <td className="tabular px-4 py-2">{row.quantity}</td>
-                        <td className="tabular px-4 py-2">{row.amount}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </CardBody>
-            </Card>
-          )}
-
           <Card>
             <CardHeader
               title="Selected location"
@@ -215,6 +184,37 @@ export function PlantPage() {
               </Field>
             </CardBody>
           </Card>
+
+          {design && finance && design.feedTpd > 0 && catchment && (
+            <Card>
+              <CardHeader
+                title="1. Summary"
+                subtitle="Counts and full capex for this location. The sections below break each line down."
+              />
+              <CardBody className="overflow-x-auto p-0">
+                <table className="w-full text-left text-sm">
+                  <thead className="text-[11px] uppercase tracking-wide text-muted">
+                    <tr>
+                      <th className="px-4 py-2">Item</th>
+                      <th className="px-4 py-2">Count</th>
+                      <th className="px-4 py-2">Quantity</th>
+                      <th className="px-4 py-2">Amount, INR Cr</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summaryRows(design, finance, inventory.civilPct).map((row) => (
+                      <tr key={row.item} className={`border-t border-line/60 ${row.strong ? "font-semibold text-navy" : ""}`}>
+                        <td className="px-4 py-2 font-medium text-navy">{row.item}</td>
+                        <td className="tabular px-4 py-2">{row.count}</td>
+                        <td className="tabular px-4 py-2">{row.quantity}</td>
+                        <td className="tabular px-4 py-2">{row.amount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardBody>
+            </Card>
+          )}
 
           <Card>
             <CardHeader
