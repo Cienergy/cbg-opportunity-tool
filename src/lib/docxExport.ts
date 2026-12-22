@@ -7,6 +7,9 @@ export type DocBlock =
   | { kind: "p"; text: string }
   | { kind: "table"; headers: string[]; rows: string[][] };
 
+const LOGO_WIDTH_EMU = 4_937_760;
+const LOGO_HEIGHT_EMU = Math.round((LOGO_WIDTH_EMU * 304) / 999);
+
 function xml(text: string) {
   return text
     .replaceAll("&", "&amp;")
@@ -18,6 +21,36 @@ function xml(text: string) {
 function paragraph(text: string, style?: string) {
   const styleXml = style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : "";
   return `<w:p>${styleXml}<w:r><w:t xml:space="preserve">${xml(text)}</w:t></w:r></w:p>`;
+}
+
+function logoParagraph() {
+  return `<w:p><w:r><w:drawing>
+    <wp:inline distT="0" distB="0" distL="0" distR="0">
+      <wp:extent cx="${LOGO_WIDTH_EMU}" cy="${LOGO_HEIGHT_EMU}"/>
+      <wp:docPr id="1" name="Cienergy" descr="Cienergy logo"/>
+      <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+        <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+          <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+            <pic:nvPicPr>
+              <pic:cNvPr id="1" name="cienergy-logo.png"/>
+              <pic:cNvPicPr/>
+            </pic:nvPicPr>
+            <pic:blipFill>
+              <a:blip r:embed="rId2"/>
+              <a:stretch><a:fillRect/></a:stretch>
+            </pic:blipFill>
+            <pic:spPr>
+              <a:xfrm>
+                <a:off x="0" y="0"/>
+                <a:ext cx="${LOGO_WIDTH_EMU}" cy="${LOGO_HEIGHT_EMU}"/>
+              </a:xfrm>
+              <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+            </pic:spPr>
+          </pic:pic>
+        </a:graphicData>
+      </a:graphic>
+    </wp:inline>
+  </w:drawing></w:r></w:p>`;
 }
 
 function cell(text: string, header: boolean) {
@@ -39,7 +72,7 @@ function table(headers: string[], rows: string[][]) {
   </w:tblBorders></w:tblPr>${head}${body}</w:tbl>`;
 }
 
-function documentXml(blocks: DocBlock[]) {
+function documentXml(blocks: DocBlock[], withLogo: boolean) {
   const body = blocks
     .map((block) => {
       if (block.kind === "title") return paragraph(block.text, "Title");
@@ -49,9 +82,10 @@ function documentXml(blocks: DocBlock[]) {
       return table(block.headers, block.rows);
     })
     .join("");
+  const logo = withLogo ? logoParagraph() : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+  <w:body>${logo}${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body>
 </w:document>`;
 }
 
@@ -63,23 +97,33 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:sz w:val="21"/></w:rPr></w:style>
 </w:styles>`;
 
-const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+function contentTypes(withLogo: boolean) {
+  const png = withLogo ? `<Default Extension="png" ContentType="image/png"/>` : "";
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
+  ${png}
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
 </Types>`;
+}
 
 const RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>`;
 
-const DOC_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+function docRels(withLogo: boolean) {
+  const image = withLogo
+    ? `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/cienergy-logo.png"/>`
+    : "";
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  ${image}
 </Relationships>`;
+}
 
 function crc32(data: Uint8Array) {
   let crc = 0xffffffff;
@@ -90,42 +134,57 @@ function crc32(data: Uint8Array) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function u16(value: number) {
-  return [value & 255, (value >>> 8) & 255];
+function writeU16(target: Uint8Array, offset: number, value: number) {
+  target[offset] = value & 255;
+  target[offset + 1] = (value >>> 8) & 255;
 }
 
-function u32(value: number) {
-  return [value & 255, (value >>> 8) & 255, (value >>> 16) & 255, (value >>> 24) & 255];
+function writeU32(target: Uint8Array, offset: number, value: number) {
+  target[offset] = value & 255;
+  target[offset + 1] = (value >>> 8) & 255;
+  target[offset + 2] = (value >>> 16) & 255;
+  target[offset + 3] = (value >>> 24) & 255;
 }
 
-function zipStore(files: { name: string; text: string }[]) {
+function zipStore(files: { name: string; data: Uint8Array }[]) {
   const encoder = new TextEncoder();
   const locals: Uint8Array[] = [];
   const centrals: Uint8Array[] = [];
   let offset = 0;
   for (const file of files) {
     const name = encoder.encode(file.name);
-    const data = encoder.encode(file.text);
+    const data = file.data;
     const crc = crc32(data);
-    const local = new Uint8Array([
-      0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-      ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), 0, 0,
-      ...name, ...data,
-    ]);
-    const central = new Uint8Array([
-      0x50, 0x4b, 0x01, 0x02, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-      ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length),
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(offset), ...name,
-    ]);
+    const local = new Uint8Array(30 + name.length + data.length);
+    local.set([0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0);
+    writeU32(local, 14, crc);
+    writeU32(local, 18, data.length);
+    writeU32(local, 22, data.length);
+    writeU16(local, 26, name.length);
+    local.set(name, 30);
+    local.set(data, 30 + name.length);
+
+    const central = new Uint8Array(46 + name.length);
+    central.set([0x50, 0x4b, 0x01, 0x02, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0);
+    writeU32(central, 16, crc);
+    writeU32(central, 20, data.length);
+    writeU32(central, 24, data.length);
+    writeU16(central, 28, name.length);
+    writeU32(central, 42, offset);
+    central.set(name, 46);
+
     locals.push(local);
     centrals.push(central);
     offset += local.length;
   }
   const centralSize = centrals.reduce((sum, part) => sum + part.length, 0);
-  const end = new Uint8Array([
-    0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length),
-    ...u32(centralSize), ...u32(offset), 0, 0,
-  ]);
+  const end = new Uint8Array(22);
+  end.set([0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0], 0);
+  writeU16(end, 8, files.length);
+  writeU16(end, 10, files.length);
+  writeU32(end, 12, centralSize);
+  writeU32(end, 16, offset);
+
   const out = new Uint8Array(offset + centralSize + end.length);
   let cursor = 0;
   for (const part of [...locals, ...centrals, end]) {
@@ -135,18 +194,33 @@ function zipStore(files: { name: string; text: string }[]) {
   return out;
 }
 
-export function buildDocx(blocks: DocBlock[]) {
-  return zipStore([
-    { name: "[Content_Types].xml", text: CONTENT_TYPES },
-    { name: "_rels/.rels", text: RELS },
-    { name: "word/document.xml", text: documentXml(blocks) },
-    { name: "word/styles.xml", text: STYLES },
-    { name: "word/_rels/document.xml.rels", text: DOC_RELS },
-  ]);
+export function buildDocx(blocks: DocBlock[], logo?: Uint8Array) {
+  const encoder = new TextEncoder();
+  const withLogo = Boolean(logo && logo.length > 0);
+  const files: { name: string; data: Uint8Array }[] = [
+    { name: "[Content_Types].xml", data: encoder.encode(contentTypes(withLogo)) },
+    { name: "_rels/.rels", data: encoder.encode(RELS) },
+    { name: "word/document.xml", data: encoder.encode(documentXml(blocks, withLogo)) },
+    { name: "word/styles.xml", data: encoder.encode(STYLES) },
+    { name: "word/_rels/document.xml.rels", data: encoder.encode(docRels(withLogo)) },
+  ];
+  if (withLogo && logo) files.push({ name: "word/media/cienergy-logo.png", data: logo });
+  return zipStore(files);
 }
 
-export function downloadDocx(filename: string, blocks: DocBlock[]) {
-  const bytes = buildDocx(blocks);
+async function loadLogo() {
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}cienergy-logo.png`);
+    if (!response.ok) return undefined;
+    return new Uint8Array(await response.arrayBuffer());
+  } catch {
+    return undefined;
+  }
+}
+
+export async function downloadDocx(filename: string, blocks: DocBlock[]) {
+  const logo = await loadLogo();
+  const bytes = buildDocx(blocks, logo);
   const blob = new Blob([bytes], {
     type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   });

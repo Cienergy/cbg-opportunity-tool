@@ -209,7 +209,7 @@ export function buildCbgDpr(opts: {
     { kind: "title", text: "Compressed Biogas (CBG) Plant — location data for DPR" },
     {
       kind: "p",
-      text: `Appendix-II format for DPR of a CBG plant. Prepared from Canopy Desk for ${place}. Coordinates ${fmt(site.lat, 4)}° N, ${fmt(site.lon, 4)}° E. Catchment radius ${site.radiusKm} km. Generated ${generated} IST.`,
+      text: `Appendix-II format for DPR of a CBG plant. Prepared for Cienergy. Location: ${place}. Coordinates ${fmt(site.lat, 4)}° N, ${fmt(site.lon, 4)}° E. Catchment radius ${site.radiusKm} km. Generated ${generated} IST.`,
     },
     {
       kind: "p",

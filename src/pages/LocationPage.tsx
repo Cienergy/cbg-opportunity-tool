@@ -294,7 +294,7 @@ export function LocationPage() {
                     weather: agro?.weather?.description || null,
                   },
                 });
-                downloadDocx(exported.filename, exported.blocks);
+                void downloadDocx(exported.filename, exported.blocks);
               }}
             >
               Export CBG DPR
