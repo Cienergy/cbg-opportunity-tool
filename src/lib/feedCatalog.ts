@@ -32,20 +32,18 @@ export type FeedDef = {
   form: "straw" | "stalk" | "wet" | "wood" | "grass";
 };
 
-/** Paddy design yield, t CBG per t wet feed. Wheat, mustard, and cotton scale from this by the screening-yield ratio. */
-const PADDY_PLANT_YIELD = 0.12470723778583812;
-
+/** Plant design yield, tonnes of CBG per tonne of wet feed, at that feed's own methane share. */
 export const FEEDS: FeedDef[] = [
-  { id: "paddy", label: "Paddy straw", cbgNm3PerT: 60, plantCbgTPerT: PADDY_PLANT_YIELD, ts: 0.85, moisture: 0.15, pelletYield: 0.82, cbg: true, pellet: true, form: "straw" },
-  { id: "wheat", label: "Wheat straw", cbgNm3PerT: 70, plantCbgTPerT: PADDY_PLANT_YIELD * (70 / 60), ts: 0.88, moisture: 0.12, pelletYield: 0.86, cbg: true, pellet: true, form: "straw" },
-  { id: "maize", label: "Maize stover", cbgNm3PerT: 80, plantCbgTPerT: 0.10008580932938368, ts: 0.85, moisture: 0.15, pelletYield: 0.82, cbg: true, pellet: true, form: "stalk" },
-  { id: "mustard", label: "Mustard stalk", cbgNm3PerT: 60, plantCbgTPerT: PADDY_PLANT_YIELD, ts: 0.88, moisture: 0.12, pelletYield: 0.84, cbg: true, pellet: true, form: "stalk" },
-  { id: "cotton", label: "Cotton stalk", cbgNm3PerT: 55, plantCbgTPerT: PADDY_PLANT_YIELD * (55 / 60), ts: 0.88, moisture: 0.12, pelletYield: 0.84, cbg: true, pellet: true, form: "stalk" },
-  { id: "cane", label: "Cane trash", cbgNm3PerT: 70, plantCbgTPerT: 0.10637850223391272, ts: 0.8, moisture: 0.2, pelletYield: 0.78, cbg: true, pellet: true, form: "straw" },
-  { id: "soybean", label: "Soybean residue", cbgNm3PerT: 70, plantCbgTPerT: 0.10743667422721162, ts: 0.86, moisture: 0.14, pelletYield: 0.82, cbg: true, pellet: true, form: "stalk" },
-  { id: "pressmud", label: "Press mud", cbgNm3PerT: 80, plantCbgTPerT: 0.04039011711052707, ts: 0.28, moisture: 0.72, pelletYield: 0, cbg: true, pellet: false, form: "wet" },
-  { id: "ofmsw", label: "Organic MSW", cbgNm3PerT: 80, plantCbgTPerT: 0.0382435490711164, ts: 0.25, moisture: 0.75, pelletYield: 0, cbg: true, pellet: false, form: "wet" },
-  { id: "napier", label: "Napier grass", cbgNm3PerT: 57, plantCbgTPerT: 0.0408916403705249, ts: 0.25, moisture: 0.75, pelletYield: 0.35, cbg: true, pellet: false, form: "grass" },
+  { id: "paddy", label: "Paddy straw", cbgNm3PerT: 60, plantCbgTPerT: 0.12499, ts: 0.85, moisture: 0.15, pelletYield: 0.82, cbg: true, pellet: true, form: "straw" },
+  { id: "wheat", label: "Wheat straw", cbgNm3PerT: 70, plantCbgTPerT: 0.11035, ts: 0.88, moisture: 0.12, pelletYield: 0.86, cbg: true, pellet: true, form: "straw" },
+  { id: "maize", label: "Maize stover", cbgNm3PerT: 80, plantCbgTPerT: 0.11035, ts: 0.85, moisture: 0.15, pelletYield: 0.82, cbg: true, pellet: true, form: "stalk" },
+  { id: "mustard", label: "Mustard stalk", cbgNm3PerT: 60, plantCbgTPerT: 0.11035, ts: 0.88, moisture: 0.12, pelletYield: 0.84, cbg: true, pellet: true, form: "stalk" },
+  { id: "cotton", label: "Cotton stalk", cbgNm3PerT: 55, plantCbgTPerT: 0.11035, ts: 0.88, moisture: 0.12, pelletYield: 0.84, cbg: true, pellet: true, form: "stalk" },
+  { id: "cane", label: "Cane trash", cbgNm3PerT: 70, plantCbgTPerT: 0.10662, ts: 0.8, moisture: 0.2, pelletYield: 0.78, cbg: true, pellet: true, form: "straw" },
+  { id: "soybean", label: "Soybean residue", cbgNm3PerT: 70, plantCbgTPerT: 0.10968, ts: 0.86, moisture: 0.14, pelletYield: 0.82, cbg: true, pellet: true, form: "stalk" },
+  { id: "pressmud", label: "Press mud", cbgNm3PerT: 80, plantCbgTPerT: 0.04048, ts: 0.28, moisture: 0.72, pelletYield: 0, cbg: true, pellet: false, form: "wet" },
+  { id: "ofmsw", label: "Organic MSW", cbgNm3PerT: 80, plantCbgTPerT: 0.034, ts: 0.25, moisture: 0.75, pelletYield: 0, cbg: true, pellet: false, form: "wet" },
+  { id: "napier", label: "Napier grass", cbgNm3PerT: 57, plantCbgTPerT: 0.0393, ts: 0.25, moisture: 0.75, pelletYield: 0.35, cbg: true, pellet: false, form: "grass" },
   { id: "sawdust", label: "Sawdust", cbgNm3PerT: 0, plantCbgTPerT: 0, ts: 0.7, moisture: 0.3, pelletYield: 0.72, cbg: false, pellet: true, form: "wood" },
   { id: "bagasse", label: "Bagasse", cbgNm3PerT: 0, plantCbgTPerT: 0, ts: 0.5, moisture: 0.5, pelletYield: 0.55, cbg: false, pellet: true, form: "wood" },
 ];

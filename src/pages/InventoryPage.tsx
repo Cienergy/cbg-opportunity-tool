@@ -41,6 +41,8 @@ const NUMBER_FIELDS: { key: keyof InventoryConfig; label: string; step?: string 
   { key: "pelletPricePerT", label: "Pellet price (INR/t)" },
   { key: "briquettePricePerT", label: "Briquette price (INR/t)" },
   { key: "fomPricePerT", label: "FOM price (INR/t)" },
+  { key: "lfomPricePerT", label: "Liquid fertiliser price (INR/t)" },
+  { key: "handlingLoss", label: "Fertiliser handling loss (fraction)", step: "0.01" },
   { key: "fomTPerTCbg", label: "FOM tonnes per tonne CBG", step: "0.1" },
   { key: "priceCutoff", label: "Feedstock price cutoff (INR/t)" },
 ];

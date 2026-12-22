@@ -126,7 +126,7 @@ export function FinancePage() {
 
           <Card>
             <CardHeader
-              title="Machine and tank cost"
+              title={design.product === "cbg" ? "Plant capex" : "Machine and tank cost"}
               subtitle={`${fmt(design.land.acres, 2)} acres · ${fmt(design.land.totalM2, 0)} m² plot from the Technology Selection land breakup`}
             />
             <CardBody className="overflow-x-auto p-0">
@@ -140,7 +140,10 @@ export function FinancePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {design.machines.map((m) => (
+                  {(design.product === "cbg" && design.capexLines.length
+                    ? design.capexLines.map((line) => ({ id: line.section, section: line.section, name: line.quantity, count: line.count, costLakh: line.costLakh }))
+                    : design.machines
+                  ).map((m) => (
                     <tr key={m.id} className="border-t border-line/60">
                       <td className="px-4 py-2 text-xs text-muted">{m.section}</td>
                       <td className="px-4 py-2 font-medium text-navy">{m.name}</td>
@@ -181,10 +184,16 @@ export function FinancePage() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader title="Capital" subtitle="Machine costs are indicative planning rates" />
+              <CardHeader
+                title="Capital"
+                subtitle={design.product === "cbg" ? "Package capex, without GST" : "Machine costs are indicative planning rates"}
+              />
               <CardBody className="space-y-2 text-sm">
-                <Row label="Machines and tanks" value={finance.machineLakh} />
-                <Row label={`Civil and installation (${fmt(inventory.civilPct * 100, 0)}%)`} value={finance.civilLakh} />
+                <Row label={design.product === "cbg" ? "Equipment and packages" : "Machines and tanks"} value={finance.machineLakh} />
+                <Row
+                  label={design.product === "cbg" ? "Land, digester civil, and other civil" : `Civil and installation (${fmt(inventory.civilPct * 100, 0)}%)`}
+                  value={finance.civilLakh}
+                />
                 <Row label="Total capex" value={finance.capexLakh} strong />
               </CardBody>
             </Card>
@@ -193,9 +202,11 @@ export function FinancePage() {
               <CardBody className="space-y-2 text-sm">
                 <Row label="Product revenue" value={finance.productRevenueLakh} />
                 {design.product === "cbg" ? <Row label="FOM revenue" value={finance.fomRevenueLakh} /> : null}
+                {design.product === "cbg" ? <Row label="Liquid fertiliser revenue" value={finance.lfomRevenueLakh} /> : null}
                 <Row label="Feedstock" value={finance.feedstockLakh} />
                 <Row label="Power" value={finance.powerLakh} />
                 <Row label="Labour" value={finance.labourLakh} />
+                {design.product === "cbg" ? <Row label="Repairs and maintenance" value={finance.rmLakh} /> : null}
                 <Row label="EBITDA" value={finance.ebitdaLakh} strong />
               </CardBody>
             </Card>

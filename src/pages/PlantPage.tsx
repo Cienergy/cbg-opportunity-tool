@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Button, Card, CardBody, CardHeader, Field, Input, PageIntro, Select, Stat } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { FEED_BY_ID, type FeedId } from "../lib/feedCatalog";
+import { CBG_FEED } from "../lib/plantCosting";
 import { defaultMix, designPlant, type MixLine, type PlantDesign, type ProductKind } from "../lib/plantDesign";
 import { financePlant, type FinanceResult } from "../lib/plantFinance";
 import { plantYieldTPerT, useInventory } from "../lib/plantInventory";
@@ -305,9 +306,10 @@ export function PlantPage() {
                 <tbody>
                   {design.mix.map((line) => {
                     const def = FEED_BY_ID[line.id];
+                    const spec = CBG_FEED[line.id];
                     const contribution =
                       product === "cbg"
-                        ? (line.useKtpa * 1000 * plantYieldTPerT(inventory, line.id) * 1000) / Math.max(inventory.cbgDensity, 0.01) / design.operatingDays
+                        ? (line.tpd * plantYieldTPerT(inventory, line.id) * 1000) / Math.max(inventory.cbgDensity, 0.01)
                         : line.useKtpa * 1000 * def.pelletYield;
                     return (
                       <tr key={line.id} className="border-t border-line/60">
@@ -317,7 +319,9 @@ export function PlantPage() {
                         <td className="tabular px-4 py-2">{fmt(line.share * 100, 0)}%</td>
                         <td className="tabular px-4 py-2">{fmt(contribution, 0)}</td>
                         <td className="px-4 py-2 text-xs text-muted">
-                          {fmt(def.ts * 100, 0)}% TS · {fmt(def.moisture * 100, 0)}% moisture
+                          {product === "cbg" && spec
+                            ? `${fmt((1 - spec.moisture) * 100, 0)}% TS · ${fmt(spec.moisture * 100, 0)}% moisture`
+                            : `${fmt(def.ts * 100, 0)}% TS · ${fmt(def.moisture * 100, 0)}% moisture`}
                         </td>
                       </tr>
                     );
@@ -464,13 +468,16 @@ export function PlantPage() {
           </Card>
 
           <Card>
-            <CardHeader title="7. Electrical load" subtitle="Connected load is the sum of installed motors. Running load uses the inventory load factor." />
+            <CardHeader
+              title="7. Electrical load"
+              subtitle={design.product === "cbg" ? "Connected load and daily energy follow plant output." : "Connected load is the sum of installed motors. Running load uses the inventory load factor."}
+            />
             <CardBody className="grid gap-3 sm:grid-cols-3">
               <Stat label="Connected load" value={`${fmt(design.connectedKw, 0)} kW`} />
               <Stat label="Running load" value={`${fmt(design.runningKw, 0)} kW`} hint={`Load factor ${fmt(inventory.loadFactor * 100, 0)}%`} />
               <Stat
                 label="Daily energy"
-                value={`${fmt(design.runningKw * design.hoursPerDay, 0)} kWh`}
+                value={`${fmt(design.dailyKwh || design.runningKw * design.hoursPerDay, 0)} kWh`}
                 hint={`${design.hoursPerDay} h/day · ${design.operatingDays} days`}
               />
             </CardBody>
@@ -483,7 +490,9 @@ export function PlantPage() {
                 {design.notes.map((note) => (
                   <li key={note}>{note}</li>
                 ))}
-                <li>Land uses the yard, clearance, machine-pad, road, and green-belt settings on Inventory & Setting.</li>
+                {design.product !== "cbg" ? (
+                  <li>Land uses the yard, clearance, machine-pad, road, and green-belt settings on Inventory & Setting.</li>
+                ) : null}
               </ul>
             </CardBody>
           </Card>
@@ -519,14 +528,24 @@ function summaryRows(design: PlantDesign, finance: FinanceResult, civilPct: numb
     },
     { item: "Installed machines", count: String(machineCount), quantity: `${fmt(design.connectedKw, 0)} kW connected`, amount: "—", strong: false },
     { item: "Land", count: "—", quantity: `${fmt(design.land.acres, 2)} acres · ${fmt(design.land.totalM2, 0)} m²`, amount: "—", strong: false },
-    { item: "Machines and tanks", count: String(machineCount), quantity: "Sum of the machine sections", amount: fmt(finance.machineLakh, 1), strong: false },
-    {
-      item: "Civil and installation",
-      count: "—",
-      quantity: `${fmt(civilPct * 100, 0)}% of machines and tanks`,
-      amount: fmt(finance.civilLakh, 1),
-      strong: false,
-    },
-    { item: "Full CAPEX", count: "—", quantity: "Machines, tanks, civil, and installation", amount: fmt(finance.capexLakh, 1), strong: true },
+    ...(design.product === "cbg" && design.capexLines.length
+      ? design.capexLines.map((line) => ({
+          item: line.section,
+          count: line.count,
+          quantity: line.quantity,
+          amount: fmt(line.costLakh, 1),
+          strong: false,
+        }))
+      : [
+          { item: "Machines and tanks", count: String(machineCount), quantity: "Sum of the machine sections", amount: fmt(finance.machineLakh, 1), strong: false },
+          {
+            item: "Civil and installation",
+            count: "—",
+            quantity: `${fmt(civilPct * 100, 0)}% of machines and tanks`,
+            amount: fmt(finance.civilLakh, 1),
+            strong: false,
+          },
+        ]),
+    { item: "Full CAPEX", count: "—", quantity: design.product === "cbg" ? "Plant packages, without GST" : "Machines, tanks, civil, and installation", amount: fmt(finance.capexLakh, 1), strong: true },
   ];
 }

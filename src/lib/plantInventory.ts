@@ -50,6 +50,8 @@ export type InventoryConfig = {
   briquettePricePerT: number;
   fomPricePerT: number;
   fomTPerTCbg: number;
+  lfomPricePerT: number;
+  handlingLoss: number;
   priceCutoff: number;
   yardStackHeightM: number;
   yardBulkDensity: number;
@@ -64,7 +66,8 @@ export type InventoryConfig = {
   machines: MachineSpec[];
 };
 
-const STORE_KEY = "canopy.inventory.v1";
+const STORE_KEY = "canopy.inventory.v2";
+const LEGACY_STORE_KEY = "canopy.inventory.v1";
 
 const BUILTIN = { sizing: "builtin" as const, fixedCount: 1 };
 
@@ -73,7 +76,7 @@ export const DEFAULT_MACHINES: MachineSpec[] = [
   { id: "cbg-extruder", name: "Bio-extruder", line: "cbg", capacity: 7, unit: "TPH", motorKw: 75, costLakh: 55, note: "Fibre opening for paddy, wheat, maize, cane trash", section: "Feed reception", ...BUILTIN },
   { id: "cbg-pulper", name: "Wet-feed pulper", line: "cbg", capacity: 10, unit: "TPH", motorKw: 45, costLakh: 28, note: "Press mud, organic MSW, Napier", section: "Feed reception", ...BUILTIN },
   { id: "cbg-pretreat", name: "Pretreatment / slurry tank", line: "cbg", capacity: 1, unit: "m3", motorKw: 15, costLakh: 0.35, note: "Cost is INR lakh per m³ of tank. Motor is the agitator.", section: "Slurry preparation", ...BUILTIN },
-  { id: "cbg-digester", name: "CSTR digester", line: "cbg", capacity: 6000, unit: "m3", motorKw: 0, costLakh: 0.22, note: "Rated working volume of one digester. Cost is INR lakh per m³.", section: "Digestion", ...BUILTIN },
+  { id: "cbg-digester", name: "CSTR digester", line: "cbg", capacity: 9408, unit: "m3", motorKw: 0, costLakh: 822, note: "Working volume of one standard digester, 33 m by 12.5 m with 1.5 m freeboard. Cost is the package for one vessel.", section: "Digestion", ...BUILTIN },
   { id: "cbg-agitator", name: "Digester agitator", line: "cbg", capacity: 1000, unit: "m3", motorKw: 18, costLakh: 12, note: "One agitator set per 1,000 m³, minimum 2 per digester", section: "Digestion", ...BUILTIN },
   { id: "cbg-gasholder", name: "Double-membrane gas holder", line: "cbg", capacity: 1, unit: "m3", motorKw: 0, costLakh: 0.08, note: "Cost is INR lakh per m³. Volume follows storage hours.", section: "Gas handling", ...BUILTIN },
   { id: "cbg-scrubber", name: "H2S scrubber and gas cleaning", line: "cbg", capacity: 500, unit: "Nm3/h", motorKw: 25, costLakh: 40, note: "Sized on raw biogas flow", section: "Gas handling", ...BUILTIN },
@@ -97,8 +100,8 @@ export const DEFAULT_MACHINES: MachineSpec[] = [
 ];
 
 export const DEFAULT_INVENTORY: InventoryConfig = {
-  cbgDensity: 0.72,
-  cbgDays: 330,
+  cbgDensity: 0.753,
+  cbgDays: 340,
   pelletDays: 300,
   pelletHours: 20,
   briquetteHours: 16,
@@ -106,7 +109,7 @@ export const DEFAULT_INVENTORY: InventoryConfig = {
   hrtStrawDays: 35,
   hrtWetDays: 28,
   digesterFill: 0.85,
-  maxDigesterM3: 6000,
+  maxDigesterM3: 9408,
   gasStorageHours: 3,
   rawToCbgFactor: 0.55,
   organicFraction: 0.5,
@@ -115,15 +118,17 @@ export const DEFAULT_INVENTORY: InventoryConfig = {
   briquetteTargetMoisture: 0.14,
   rawStorageDays: 15,
   finishedStorageDays: 7,
-  powerTariff: 8,
+  powerTariff: 8.6,
   loadFactor: 0.75,
-  labourLakhPerYear: 48,
+  labourLakhPerYear: 180,
   civilPct: 0.25,
-  cbgPricePerKg: 46,
+  cbgPricePerKg: 104,
   pelletPricePerT: 9000,
   briquettePricePerT: 7500,
-  fomPricePerT: 1500,
+  fomPricePerT: 2000,
   fomTPerTCbg: 3.5,
+  lfomPricePerT: 1000,
+  handlingLoss: 0.1,
   priceCutoff: 4000,
   yardStackHeightM: 4,
   yardBulkDensity: 0.15,
@@ -191,10 +196,33 @@ function alignDigesterSize(inv: InventoryConfig): InventoryConfig {
   };
 }
 
+/** Carry custom machines forward and replace the previous plant defaults. */
+function migrateLegacy(raw: Partial<InventoryConfig>): InventoryConfig {
+  const next = mergeInventory(raw);
+  const digester = next.machines.find((machine) => machine.id === "cbg-digester");
+  const size = !digester || digester.capacity === 6000 || digester.capacity === 1 ? 9408 : digester.capacity;
+  return alignDigesterSize({
+    ...next,
+    cbgDensity: raw.cbgDensity == null || raw.cbgDensity === 0.72 ? 0.753 : next.cbgDensity,
+    cbgDays: raw.cbgDays == null || raw.cbgDays === 330 ? 340 : next.cbgDays,
+    cbgPricePerKg: raw.cbgPricePerKg == null || raw.cbgPricePerKg === 46 ? 104 : next.cbgPricePerKg,
+    fomPricePerT: raw.fomPricePerT == null || raw.fomPricePerT === 1500 ? 2000 : next.fomPricePerT,
+    powerTariff: raw.powerTariff == null || raw.powerTariff === 8 ? 8.6 : next.powerTariff,
+    labourLakhPerYear: raw.labourLakhPerYear == null || raw.labourLakhPerYear === 48 ? 180 : next.labourLakhPerYear,
+    maxDigesterM3: size,
+    plantYields: { ...DEFAULT_INVENTORY.plantYields },
+    machines: next.machines.map((machine) =>
+      machine.id === "cbg-digester" ? { ...machine, capacity: size, costLakh: machine.costLakh === 0.22 ? 822 : machine.costLakh } : machine
+    ),
+  });
+}
+
 function readStore(): InventoryConfig {
   try {
-    const raw = localStorage.getItem(STORE_KEY);
-    return mergeInventory(raw ? (JSON.parse(raw) as Partial<InventoryConfig>) : null);
+    const raw = localStorage.getItem(STORE_KEY) ?? localStorage.getItem(LEGACY_STORE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Partial<InventoryConfig>) : null;
+    if (parsed && !localStorage.getItem(STORE_KEY)) return migrateLegacy(parsed);
+    return mergeInventory(parsed);
   } catch {
     return mergeInventory(null);
   }

@@ -16,6 +16,8 @@ export type FinanceResult = {
   opexLakh: number;
   productRevenueLakh: number;
   fomRevenueLakh: number;
+  lfomRevenueLakh: number;
+  rmLakh: number;
   revenueLakh: number;
   ebitdaLakh: number;
   paybackYears: number | null;
@@ -39,20 +41,26 @@ export function financePlant(opts: {
   const feedstockLakh = lines.reduce((s, l) => s + l.costLakh, 0);
   const tonnes = lines.reduce((s, l) => s + l.tonnes, 0);
   const weightedPrice = tonnes > 0 ? (feedstockLakh * 1e5) / tonnes : 0;
-  const machineLakh = design.machines.reduce((s, m) => s + m.costLakh, 0);
-  const civilLakh = machineLakh * inv.civilPct;
-  const capexLakh = machineLakh + civilLakh;
-  const powerLakh = (design.runningKw * design.hoursPerDay * design.operatingDays * inv.powerTariff) / 1e5;
+  const packaged = design.product === "cbg" && design.capexLakh > 0;
+  const machineLakh = packaged ? design.equipmentLakh : design.machines.reduce((s, m) => s + m.costLakh, 0);
+  const civilLakh = packaged ? design.civilLakh : machineLakh * inv.civilPct;
+  const capexLakh = packaged ? design.capexLakh : machineLakh + civilLakh;
+  const powerKwh = design.product === "cbg" && design.dailyKwh > 0 ? design.dailyKwh : design.runningKw * design.hoursPerDay;
+  const powerLakh = (powerKwh * design.operatingDays * inv.powerTariff) / 1e5;
   const labourLakh = inv.labourLakhPerYear;
-  const opexLakh = feedstockLakh + powerLakh + labourLakh;
+  const rmLakh = design.product === "cbg" ? design.rmLakh : 0;
+  const opexLakh = feedstockLakh + powerLakh + labourLakh + rmLakh;
 
   const productRevenueLakh =
     design.product === "cbg"
       ? (design.annualOutputT * 1000 * inv.cbgPricePerKg) / 1e5
       : (design.annualOutputT * (design.product === "pellet" ? inv.pelletPricePerT : inv.briquettePricePerT)) / 1e5;
+  const sellFactor = 1 - (inv.handlingLoss ?? 0.1);
   const fomRevenueLakh =
-    design.product === "cbg" ? (design.annualOutputT * inv.fomTPerTCbg * inv.fomPricePerT) / 1e5 : 0;
-  const revenueLakh = productRevenueLakh + fomRevenueLakh;
+    design.product === "cbg" ? (design.fomTpd * design.operatingDays * sellFactor * inv.fomPricePerT) / 1e5 : 0;
+  const lfomRevenueLakh =
+    design.product === "cbg" ? (design.lfomSellTpd * design.operatingDays * sellFactor * (inv.lfomPricePerT ?? 1000)) / 1e5 : 0;
+  const revenueLakh = productRevenueLakh + fomRevenueLakh + lfomRevenueLakh;
   const ebitdaLakh = revenueLakh - opexLakh;
   const paybackYears = ebitdaLakh > 0 ? capexLakh / ebitdaLakh : null;
 
@@ -70,6 +78,8 @@ export function financePlant(opts: {
     opexLakh,
     productRevenueLakh,
     fomRevenueLakh,
+    lfomRevenueLakh,
+    rmLakh,
     revenueLakh,
     ebitdaLakh,
     paybackYears,
