@@ -82,13 +82,26 @@ export function InventoryPage() {
 
   const setNum = (key: keyof InventoryConfig, value: number) => {
     if (!Number.isFinite(value)) return;
+    if (key === "maxDigesterM3") {
+      setInventory({
+        ...inventory,
+        maxDigesterM3: value,
+        machines: inventory.machines.map((machine) =>
+          machine.id === "cbg-digester" ? { ...machine, capacity: value, unit: "m3" } : machine
+        ),
+      });
+      return;
+    }
     setInventory({ ...inventory, [key]: value });
   };
 
   const setMachine = (id: string, patch: Partial<MachineSpec>) => {
+    const machines = inventory.machines.map((m) => (m.id === id ? { ...m, ...patch } : m));
+    const digesterSize = id === "cbg-digester" && patch.capacity != null && patch.capacity > 1 ? patch.capacity : inventory.maxDigesterM3;
     setInventory({
       ...inventory,
-      machines: inventory.machines.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+      maxDigesterM3: digesterSize,
+      machines,
     });
   };
 

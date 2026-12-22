@@ -71,7 +71,7 @@ export const DEFAULT_MACHINES: MachineSpec[] = [
   { id: "cbg-extruder", name: "Bio-extruder", line: "cbg", capacity: 7, unit: "TPH", motorKw: 75, costLakh: 55, note: "Fibre opening for paddy, wheat, maize, cane trash", section: "Feed reception", ...BUILTIN },
   { id: "cbg-pulper", name: "Wet-feed pulper", line: "cbg", capacity: 10, unit: "TPH", motorKw: 45, costLakh: 28, note: "Press mud, organic MSW, Napier", section: "Feed reception", ...BUILTIN },
   { id: "cbg-pretreat", name: "Pretreatment / slurry tank", line: "cbg", capacity: 1, unit: "m3", motorKw: 15, costLakh: 0.35, note: "Cost is INR lakh per m³ of tank. Motor is the agitator.", section: "Slurry preparation", ...BUILTIN },
-  { id: "cbg-digester", name: "CSTR digester", line: "cbg", capacity: 1, unit: "m3", motorKw: 0, costLakh: 0.22, note: "Cost is INR lakh per m³ working volume", section: "Digestion", ...BUILTIN },
+  { id: "cbg-digester", name: "CSTR digester", line: "cbg", capacity: 6000, unit: "m3", motorKw: 0, costLakh: 0.22, note: "Rated working volume of one digester. Cost is INR lakh per m³.", section: "Digestion", ...BUILTIN },
   { id: "cbg-agitator", name: "Digester agitator", line: "cbg", capacity: 1000, unit: "m3", motorKw: 18, costLakh: 12, note: "One agitator set per 1,000 m³, minimum 2 per digester", section: "Digestion", ...BUILTIN },
   { id: "cbg-gasholder", name: "Double-membrane gas holder", line: "cbg", capacity: 1, unit: "m3", motorKw: 0, costLakh: 0.08, note: "Cost is INR lakh per m³. Volume follows storage hours.", section: "Gas handling", ...BUILTIN },
   { id: "cbg-scrubber", name: "H2S scrubber and gas cleaning", line: "cbg", capacity: 500, unit: "Nm3/h", motorKw: 25, costLakh: 40, note: "Sized on raw biogas flow", section: "Gas handling", ...BUILTIN },
@@ -164,11 +164,26 @@ function mergeInventory(raw: Partial<InventoryConfig> | null): InventoryConfig {
         .map((m) => normalizeMachine(m, DEFAULT_BY_ID[m.id]))
         .filter((m): m is MachineSpec => !!m)
     : DEFAULT_MACHINES.map((m) => ({ ...m }));
-  return {
+  const merged = {
     ...DEFAULT_INVENTORY,
     ...raw,
     pelletPrices: { ...DEFAULT_INVENTORY.pelletPrices, ...raw?.pelletPrices },
     machines,
+  };
+  return alignDigesterSize(merged);
+}
+
+/** Digester count follows the CSTR rated volume. A legacy capacity of 1 m³ means the max-volume setting. */
+function alignDigesterSize(inv: InventoryConfig): InventoryConfig {
+  const digester = inv.machines.find((machine) => machine.id === "cbg-digester");
+  if (!digester) return inv;
+  const size = digester.capacity > 1 ? digester.capacity : inv.maxDigesterM3;
+  return {
+    ...inv,
+    maxDigesterM3: size,
+    machines: inv.machines.map((machine) =>
+      machine.id === "cbg-digester" ? { ...machine, capacity: size, unit: "m3" } : machine
+    ),
   };
 }
 

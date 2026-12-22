@@ -313,7 +313,9 @@ export function designPlant(opts: {
     const hrt = strawShare >= 0.45 ? inv.hrtStrawDays : inv.hrtWetDays;
     const slurryM3Day = inv.digesterTs > 0 ? (feedTpd * weightedTs) / inv.digesterTs : 0;
     const workingM3 = (slurryM3Day * hrt) / Math.max(inv.digesterFill, 0.5);
-    const digesterCount = Math.max(1, Math.ceil(workingM3 / Math.max(inv.maxDigesterM3, 500)));
+    const digesterRatedM3 = machineById(inv, "cbg-digester")?.capacity ?? inv.maxDigesterM3;
+    const digesterLimitM3 = digesterRatedM3 > 1 ? digesterRatedM3 : inv.maxDigesterM3;
+    const digesterCount = Math.max(1, Math.ceil(workingM3 / Math.max(digesterLimitM3, 500)));
     const eachDigester = workingM3 / digesterCount;
     const digShape = cylinder(eachDigester, 0.42);
 
@@ -416,7 +418,7 @@ export function designPlant(opts: {
         { label: "Slurry to digesters", value: `${slurryM3Day.toFixed(0)} m³/day`, basis: `Feed solids ÷ digester TS` },
         { label: "Retention time", value: `${hrt} days`, basis: strawShare >= 0.45 ? "Straw and stalk are at least 45% of the mix" : "Wet-feed retention" },
         { label: "Digester working volume", value: `${workingM3.toFixed(0)} m³`, basis: `Slurry × HRT ÷ fill ${inv.digesterFill}` },
-        { label: "Digesters", value: `${digesterCount} × ${eachDigester.toFixed(0)} m³`, basis: `Max ${inv.maxDigesterM3} m³ each` },
+        { label: "Digesters", value: `${digesterCount} × ${eachDigester.toFixed(0)} m³`, basis: `Digester size ${digesterLimitM3} m³ each` },
         { label: "Raw biogas", value: `${rawNm3Day.toFixed(0)} Nm³/day`, basis: `CBG volume ÷ ${inv.rawToCbgFactor} methane share` },
         { label: "CBG", value: `${cbgTpd.toFixed(2)} TPD`, basis: `${cbgNm3Day.toFixed(0)} Nm³/day at ${inv.cbgDensity} kg/Nm³` },
         { label: "Solid FOM", value: `${fomTpd.toFixed(1)} TPD`, basis: `${inv.fomTPerTCbg} t FOM per t CBG` },
