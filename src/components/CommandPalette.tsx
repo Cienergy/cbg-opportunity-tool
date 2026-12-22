@@ -10,7 +10,9 @@ const shortcuts = [
   { type: "go" as const, label: "Location", to: "/location" },
   { type: "go" as const, label: "District", to: "/district" },
   { type: "go" as const, label: "Compare", to: "/compare" },
-  { type: "go" as const, label: "Settings", to: "/thresholds" },
+  { type: "go" as const, label: "Plant", to: "/plant" },
+  { type: "go" as const, label: "Finance", to: "/finance" },
+  { type: "go" as const, label: "Inventory & Setting", to: "/inventory" },
 ];
 
 export function CommandPalette() {

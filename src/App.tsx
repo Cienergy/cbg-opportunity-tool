@@ -18,8 +18,10 @@ const GaPage = lazy(() => import("./pages/GaPage").then((m) => ({ default: m.GaP
 const ComparePage = lazy(() =>
   import("./pages/ComparePage").then((m) => ({ default: m.ComparePage }))
 );
-const ThresholdsPage = lazy(() =>
-  import("./pages/ThresholdsPage").then((m) => ({ default: m.ThresholdsPage }))
+const PlantPage = lazy(() => import("./pages/PlantPage").then((m) => ({ default: m.PlantPage })));
+const FinancePage = lazy(() => import("./pages/FinancePage").then((m) => ({ default: m.FinancePage })));
+const InventoryPage = lazy(() =>
+  import("./pages/InventoryPage").then((m) => ({ default: m.InventoryPage }))
 );
 
 function RouteFallback() {
@@ -46,7 +48,10 @@ export default function App() {
               <Route path="catchment" element={<Navigate to="/location" replace />} />
               <Route path="gas" element={<Navigate to="/location" replace />} />
               <Route path="compare" element={<ComparePage />} />
-              <Route path="thresholds" element={<ThresholdsPage />} />
+              <Route path="plant" element={<PlantPage />} />
+              <Route path="finance" element={<FinancePage />} />
+              <Route path="inventory" element={<InventoryPage />} />
+              <Route path="thresholds" element={<Navigate to="/inventory" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

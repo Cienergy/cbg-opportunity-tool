@@ -65,7 +65,7 @@ export function HomePage() {
               <span className="font-semibold text-navy">
                 {isPellet ? "pellets & briquettes" : "compressed biogas"}
               </span>
-              : Scan for talukas, analyse a Location PIN, then open District data.
+              : Scan for talukas, analyse a Location PIN, then open District data. Plant, Finance, and Inventory & Setting size the line and the feedstock bill.
             </p>
 
             <div className="animate-rise stagger-3 mt-7 flex flex-wrap items-center gap-3">

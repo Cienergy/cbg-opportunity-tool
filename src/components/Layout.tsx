@@ -8,6 +8,8 @@ import {
   Scale,
   SlidersHorizontal,
   Home,
+  Factory,
+  IndianRupee,
 } from "lucide-react";
 import { useData } from "../lib/DataContext";
 import { CommandPalette } from "./CommandPalette";
@@ -21,7 +23,9 @@ const links = [
   { to: "/location", label: "Location", icon: CircleDot },
   { to: "/district", label: "District", icon: Building2 },
   { to: "/compare", label: "Compare", icon: Scale },
-  { to: "/thresholds", label: "Settings", icon: SlidersHorizontal },
+  { to: "/plant", label: "Plant", icon: Factory },
+  { to: "/finance", label: "Finance", icon: IndianRupee },
+  { to: "/inventory", label: "Inventory & Setting", icon: SlidersHorizontal },
 ];
 
 function prefetchRoute(to: string) {
@@ -29,7 +33,9 @@ function prefetchRoute(to: string) {
   else if (to === "/location") void import("../pages/LocationPage");
   else if (to === "/district") void import("../pages/DistrictPage");
   else if (to === "/compare") void import("../pages/ComparePage");
-  else if (to === "/thresholds") void import("../pages/ThresholdsPage");
+  else if (to === "/plant") void import("../pages/PlantPage");
+  else if (to === "/finance") void import("../pages/FinancePage");
+  else if (to === "/inventory") void import("../pages/InventoryPage");
 }
 
 export function Layout() {
