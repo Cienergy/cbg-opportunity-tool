@@ -1,6 +1,7 @@
 import { priceFor, stateCodeOf, type FeedId } from "./feedCatalog";
 import type { InventoryConfig } from "./plantInventory";
 import type { PlantDesign } from "./plantDesign";
+import { capitalSubsidy, type StateSubsidyPolicy } from "./plantSubsidy";
 
 export type FinanceResult = {
   stateCode: string;
@@ -22,6 +23,14 @@ export type FinanceResult = {
   ebitdaLakh: number;
   paybackYears: number | null;
   govSupport: string | null;
+  centralOn: boolean;
+  stateOn: boolean;
+  eligibleShare: number;
+  centralSubsidyLakh: number;
+  stateSubsidyLakh: number;
+  subsidyLakh: number;
+  netCapexLakh: number;
+  statePolicy: StateSubsidyPolicy | null;
 };
 
 export function financePlant(opts: {
@@ -30,6 +39,8 @@ export function financePlant(opts: {
   stateCode?: string | null;
   govSupport?: string | null;
   inv: InventoryConfig;
+  centralSubsidy?: boolean;
+  stateSubsidy?: boolean;
 }): FinanceResult {
   const { design, inv } = opts;
   const stateCode = stateCodeOf(opts.state, opts.stateCode);
@@ -62,7 +73,14 @@ export function financePlant(opts: {
     design.product === "cbg" ? (design.lfomSellTpd * design.operatingDays * sellFactor * (inv.lfomPricePerT ?? 1000)) / 1e5 : 0;
   const revenueLakh = productRevenueLakh + fomRevenueLakh + lfomRevenueLakh;
   const ebitdaLakh = revenueLakh - opexLakh;
-  const paybackYears = ebitdaLakh > 0 ? capexLakh / ebitdaLakh : null;
+  const centralOn = Boolean(opts.centralSubsidy) && design.product === "cbg";
+  const stateOn = Boolean(opts.stateSubsidy) && design.product === "cbg";
+  const subsidy = capitalSubsidy({ design, inv, stateCode, capexLakh, centralOn });
+  const centralSubsidyLakh = subsidy.centralLakh;
+  const stateSubsidyLakh = subsidy.stateLakh;
+  const subsidyLakh = (centralOn ? centralSubsidyLakh : 0) + (stateOn ? stateSubsidyLakh : 0);
+  const netCapexLakh = Math.max(0, capexLakh - subsidyLakh);
+  const paybackYears = ebitdaLakh > 0 ? netCapexLakh / ebitdaLakh : null;
 
   return {
     stateCode,
@@ -84,5 +102,13 @@ export function financePlant(opts: {
     ebitdaLakh,
     paybackYears,
     govSupport: opts.govSupport ?? null,
+    centralOn,
+    stateOn,
+    eligibleShare: subsidy.eligibleShare,
+    centralSubsidyLakh,
+    stateSubsidyLakh,
+    subsidyLakh,
+    netCapexLakh,
+    statePolicy: subsidy.statePolicy,
   };
 }

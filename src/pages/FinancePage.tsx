@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card, CardBody, CardHeader, PageIntro, Stat } from "../components/ui";
 import { useData } from "../lib/DataContext";
@@ -10,11 +10,25 @@ import { locationHref, siteKey } from "../lib/SiteContext";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
 import { fmt, fmtCr } from "../lib/utils";
 
+const SUBSIDY_KEY = "canopy.financeSubsidy.v1";
+
+function readSubsidyToggles() {
+  try {
+    const raw = localStorage.getItem(SUBSIDY_KEY);
+    if (!raw) return { central: false, state: false };
+    const parsed = JSON.parse(raw) as { central?: boolean; state?: boolean };
+    return { central: Boolean(parsed.central), state: Boolean(parsed.state) };
+  } catch {
+    return { central: false, state: false };
+  }
+}
+
 export function FinancePage() {
   const { mode, loading, error, data } = useData();
   const { inventory } = useInventory();
   const { site, district, catchment, pool } = useSiteCatchment();
   const saved = usePlantCase();
+  const [subsidy, setSubsidy] = useState(readSubsidyToggles);
   const key = siteKey(site);
   const product = mode === "pellet" ? (saved?.siteKey === key && saved.product === "briquette" ? "briquette" : "pellet") : "cbg";
   const savedHere = saved?.siteKey === key && saved.product === product;
@@ -73,8 +87,22 @@ export function FinancePage() {
       stateCode: district.stateCode,
       govSupport: district.govSupport,
       inv: inventory,
+      centralSubsidy: subsidy.central,
+      stateSubsidy: subsidy.state,
     });
-  }, [design, district, inventory]);
+  }, [design, district, inventory, subsidy.central, subsidy.state]);
+
+  const setSubsidyToggle = (which: "central" | "state", on: boolean) => {
+    setSubsidy((prev) => {
+      const next = { ...prev, [which]: on };
+      try {
+        localStorage.setItem(SUBSIDY_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore quota */
+      }
+      return next;
+    });
+  };
 
   if (loading) return <div className="py-16 text-center text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
@@ -113,14 +141,58 @@ export function FinancePage() {
               Change location
             </Link>
           </p>
+          {design.product === "cbg" ? (
+            <Card>
+              <CardHeader
+                title="Subsidy"
+                subtitle="Central is the MoPNG capital subsidy. State is the capital subsidy for the selected state. Turn each one on to deduct it from capex and payback."
+              />
+              <CardBody className="grid gap-3 md:grid-cols-2">
+                <SubsidyToggle
+                  label="Central subsidy"
+                  detail={`MoPNG · ₹ ${fmtCr(finance.centralSubsidyLakh)} Cr`}
+                  on={subsidy.central}
+                  onToggle={(on) => setSubsidyToggle("central", on)}
+                />
+                <SubsidyToggle
+                  label="State subsidy"
+                  detail={`${district.state} · ₹ ${fmtCr(finance.stateSubsidyLakh)} Cr`}
+                  on={subsidy.state}
+                  onToggle={(on) => setSubsidyToggle("state", on)}
+                />
+                <p className="text-xs text-muted md:col-span-2">
+                  Eligible CBG share {fmt(finance.eligibleShare * 100, 0)}%. Organic MSW is outside the central subsidy.
+                  {finance.statePolicy ? ` ${finance.statePolicy.note}.` : " No capital-subsidy rate is listed for this state on the costing sheet."}
+                  {finance.statePolicy?.durationYears ? ` State capital subsidy is spread over ${finance.statePolicy.durationYears} years on the costing sheet; the full amount is deducted here.` : ""}
+                </p>
+              </CardBody>
+            </Card>
+          ) : (
+            <p className="text-xs text-muted">Central and state capital subsidies on this page apply to the CBG case.</p>
+          )}
+
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Feedstock cost" value={`₹ ${fmtCr(finance.feedstockLakh)} Cr/year`} hint={`Weighted ₹ ${fmt(finance.weightedPrice, 0)}/t`} />
-            <Stat label="Project capex" value={`₹ ${fmtCr(finance.capexLakh)} Cr`} hint={`Machines ₹ ${fmtCr(finance.machineLakh)} Cr`} />
+            <Stat
+              label={finance.subsidyLakh > 0 ? "Net capex" : "Project capex"}
+              value={`₹ ${fmtCr(finance.subsidyLakh > 0 ? finance.netCapexLakh : finance.capexLakh)} Cr`}
+              hint={
+                finance.subsidyLakh > 0
+                  ? `Gross ₹ ${fmtCr(finance.capexLakh)} Cr · subsidy ₹ ${fmtCr(finance.subsidyLakh)} Cr`
+                  : `Machines ₹ ${fmtCr(finance.machineLakh)} Cr`
+              }
+            />
             <Stat label="Annual EBITDA" value={`₹ ${fmtCr(finance.ebitdaLakh)} Cr`} hint={`Revenue ₹ ${fmtCr(finance.revenueLakh)} Cr`} />
             <Stat
               label="Simple payback"
               value={finance.paybackYears ? `${fmt(finance.paybackYears, 1)} years` : "No surplus"}
-              hint={finance.pricePass ? "Feed price within cutoff" : "Feed price above cutoff"}
+              hint={
+                finance.subsidyLakh > 0
+                  ? "On net capex after subsidy"
+                  : finance.pricePass
+                    ? "Feed price within cutoff"
+                    : "Feed price above cutoff"
+              }
             />
           </div>
 
@@ -195,6 +267,9 @@ export function FinancePage() {
                   value={finance.civilLakh}
                 />
                 <Row label="Total capex" value={finance.capexLakh} strong />
+                {finance.centralOn ? <Row label="Central subsidy" value={-finance.centralSubsidyLakh} /> : null}
+                {finance.stateOn ? <Row label="State subsidy" value={-finance.stateSubsidyLakh} /> : null}
+                {finance.subsidyLakh > 0 ? <Row label="Net capex" value={finance.netCapexLakh} strong /> : null}
               </CardBody>
             </Card>
             <Card>
@@ -213,10 +288,41 @@ export function FinancePage() {
           </div>
 
           <p className="text-xs text-muted">
-            State support rating: {finance.govSupport || "not rated"}. High means a notified CBG policy with a capital or VGF incentive on the shortlist. No subsidy rupee amount is deducted here.
+            State support rating: {finance.govSupport || "not rated"}. High means a notified CBG policy with a capital or VGF incentive on the shortlist. Subsidy rupees are deducted only when the central or state toggle is on. SGST refund and electricity-duty waiver stay outside this capex figure.
           </p>
         </>
       )}
+    </div>
+  );
+}
+
+function SubsidyToggle({
+  label,
+  detail,
+  on,
+  onToggle,
+}: {
+  label: string;
+  detail: string;
+  on: boolean;
+  onToggle: (on: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-white/60 px-3 py-2.5">
+      <div>
+        <div className="text-sm font-semibold text-navy">{label}</div>
+        <div className="text-xs text-muted">{detail}</div>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        onClick={() => onToggle(!on)}
+        className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${on ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}
+      >
+        {on ? "On" : "Off"}
+      </button>
     </div>
   );
 }
@@ -225,7 +331,7 @@ function Row({ label, value, strong }: { label: string; value: number; strong?: 
   return (
     <div className={`flex items-center justify-between gap-3 ${strong ? "font-semibold text-navy" : "text-muted"}`}>
       <span>{label}</span>
-      <span className="tabular text-navy">₹ {fmtCr(value)} Cr</span>
+      <span className="tabular text-navy">{value < 0 ? "− " : ""}₹ {fmtCr(Math.abs(value))} Cr</span>
     </div>
   );
 }
