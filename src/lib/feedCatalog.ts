@@ -43,7 +43,7 @@ export const FEEDS: FeedDef[] = [
   { id: "soybean", label: "Soybean residue", cbgNm3PerT: 70, plantCbgTPerT: 0.10968, ts: 0.86, moisture: 0.14, pelletYield: 0.82, cbg: true, pellet: true, form: "stalk" },
   { id: "pressmud", label: "Press mud", cbgNm3PerT: 80, plantCbgTPerT: 0.04048, ts: 0.28, moisture: 0.72, pelletYield: 0, cbg: true, pellet: false, form: "wet" },
   { id: "ofmsw", label: "Organic MSW", cbgNm3PerT: 80, plantCbgTPerT: 0.034, ts: 0.25, moisture: 0.75, pelletYield: 0, cbg: true, pellet: false, form: "wet" },
-  { id: "napier", label: "Napier grass", cbgNm3PerT: 57, plantCbgTPerT: 0.0393, ts: 0.25, moisture: 0.75, pelletYield: 0.35, cbg: true, pellet: false, form: "grass" },
+  { id: "napier", label: "Napier grass", cbgNm3PerT: 57, plantCbgTPerT: 0.0393, ts: 0.25, moisture: 0.75, pelletYield: 0.35, cbg: true, pellet: true, form: "grass" },
   { id: "sawdust", label: "Sawdust", cbgNm3PerT: 0, plantCbgTPerT: 0, ts: 0.7, moisture: 0.3, pelletYield: 0.72, cbg: false, pellet: true, form: "wood" },
   { id: "bagasse", label: "Bagasse", cbgNm3PerT: 0, plantCbgTPerT: 0, ts: 0.5, moisture: 0.5, pelletYield: 0.55, cbg: false, pellet: true, form: "wood" },
 ];

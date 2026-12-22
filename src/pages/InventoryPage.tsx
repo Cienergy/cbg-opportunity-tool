@@ -36,7 +36,7 @@ const NUMBER_FIELDS: { key: keyof InventoryConfig; label: string; step?: string 
   { key: "finishedStorageDays", label: "Finished storage (days)" },
   { key: "powerTariff", label: "Power tariff (INR/kWh)" },
   { key: "loadFactor", label: "Motor load factor", step: "0.01" },
-  { key: "labourLakhPerYear", label: "Labour (INR Cr/year)", step: "0.01" },
+  { key: "labourLakhPerYear", label: "CBG labour (INR Cr/year)", step: "0.01" },
   { key: "civilPct", label: "Civil and installation (fraction)", step: "0.01" },
   { key: "cbgPricePerKg", label: "CBG price (INR/kg)" },
   { key: "pelletPricePerT", label: "Pellet price (INR/t)" },
@@ -60,8 +60,9 @@ const LAND_FIELDS: { key: keyof InventoryConfig; label: string; step?: string }[
 
 const PELLET_PRICE_FIELDS: { id: FeedId; label: string }[] = [
   { id: "sawdust", label: "Sawdust price (INR/t)" },
-  { id: "bagasse", label: "Bagasse price (INR/t)" },
-  { id: "cotton", label: "Cotton stalk price (INR/t)" },
+  { id: "bagasse", label: "Bagasse landed price (INR/t)" },
+  { id: "cotton", label: "Cotton stalk landed price (INR/t)" },
+  { id: "cane", label: "Cane trash landed price (INR/t)" },
   { id: "napier", label: "Napier price (INR/t)" },
 ];
 

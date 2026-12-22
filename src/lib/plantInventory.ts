@@ -85,26 +85,29 @@ export const DEFAULT_MACHINES: MachineSpec[] = [
   { id: "cbg-separator", name: "Digestate separator", line: "cbg", capacity: 15, unit: "TPH", motorKw: 22, costLakh: 32, note: "Splits slurry into FOM and LFOM", section: "Digestate", ...BUILTIN },
   { id: "cbg-lfom", name: "LFOM storage tank", line: "cbg", capacity: 1, unit: "m3", motorKw: 7.5, costLakh: 0.18, note: "Cost is INR Cr per m³. Holds 7 days of liquid digestate.", section: "Digestate", ...BUILTIN },
   { id: "cbg-pump", name: "Slurry feed pump", line: "cbg", capacity: 40, unit: "TPH", motorKw: 18, costLakh: 8, note: "Duty plus standby", section: "Slurry preparation", ...BUILTIN },
-  { id: "pel-shredder", name: "Twin-shaft shredder", line: "both", capacity: 6, unit: "TPH", motorKw: 110, costLakh: 42, note: "Bales, stalks, bagasse", section: "Feed preparation", ...BUILTIN },
-  { id: "pel-sawdust", name: "Sawdust maker", line: "both", capacity: 2, unit: "TPH", motorKw: 55, costLakh: 18, note: "Wood offcuts before the hammer mill", section: "Feed preparation", ...BUILTIN },
-  { id: "pel-dryer", name: "Flash dryer", line: "both", capacity: 5, unit: "TPH", motorKw: 40, costLakh: 38, note: "Used when feed moisture is above the product target", section: "Feed preparation", ...BUILTIN },
-  { id: "pel-hammer", name: "Hammer mill", line: "pellet", capacity: 3, unit: "TPH", motorKw: 110, costLakh: 28, note: "Grind to 3–6 mm for the pellet mill", section: "Pellet line", ...BUILTIN },
-  { id: "briq-crusher", name: "Briquette crusher", line: "briquette", capacity: 3, unit: "TPH", motorKw: 55, costLakh: 16, note: "Coarser grind than pellets, about 8–12 mm", section: "Briquette line", ...BUILTIN },
-  { id: "pel-mill", name: "Ring-die pellet mill", line: "pellet", capacity: 1.5, unit: "TPH", motorKw: 160, costLakh: 48, note: "Finished pellet output", section: "Pellet line", ...BUILTIN },
-  { id: "briq-press", name: "Briquette press", line: "briquette", capacity: 1.5, unit: "TPH", motorKw: 68, costLakh: 22, note: "90 mm briquette, about 1.5–2 TPH class", section: "Briquette line", ...BUILTIN },
-  { id: "pel-cooler", name: "Pellet cooler", line: "pellet", capacity: 3, unit: "TPH", motorKw: 12, costLakh: 14, note: "Cools pellets after the die", section: "Pellet line", ...BUILTIN },
-  { id: "pel-screen", name: "Screener", line: "both", capacity: 4, unit: "TPH", motorKw: 5.5, costLakh: 6, note: "Fines return to the mill or press", section: "Finishing", ...BUILTIN },
-  { id: "pel-bag", name: "Bagging line", line: "both", capacity: 3, unit: "TPH", motorKw: 4, costLakh: 8, note: "25–50 kg bags", section: "Finishing", ...BUILTIN },
-  { id: "pel-silo", name: "Raw-material silo / covered yard", line: "both", capacity: 1, unit: "m3", motorKw: 0, costLakh: 0.04, note: "Cost is INR Cr per m³ of storage", section: "Storage", ...BUILTIN },
-  { id: "pel-finished", name: "Finished-goods godown", line: "both", capacity: 1, unit: "m3", motorKw: 0, costLakh: 0.05, note: "Cost is INR Cr per m³ of storage", section: "Storage", ...BUILTIN },
+  { id: "sbf-shredder", name: "Shredder system", line: "both", capacity: 5, unit: "TPH", motorKw: 136.891, costLakh: 85, note: "Cost is ex-GST for one line pair. Used when the blend needs shredding.", section: "Feed preparation", ...BUILTIN },
+  { id: "sbf-belt", name: "Belt feeders and conveyors", line: "both", capacity: 5, unit: "TPH", motorKw: 11.19, costLakh: 15, note: "Cost is ex-GST for one line pair. Used when the blend does not need a shredder.", section: "Feed preparation", ...BUILTIN },
+  { id: "sbf-dryer", name: "Dryer system", line: "both", capacity: 5, unit: "TPH", motorKw: 76.838, costLakh: 57.36, note: "Cost is ex-GST for one line pair. On when feed moisture is at least 15%.", section: "Feed preparation", ...BUILTIN },
+  { id: "sbf-hammer", name: "Hammer mill system", line: "both", capacity: 5, unit: "TPH", motorKw: 246.553, costLakh: 62.06, note: "Cost is ex-GST for one line pair.", section: "Size reduction", ...BUILTIN },
+  { id: "sbf-briq", name: "Briquette line, two presses", line: "briquette", capacity: 2.5, unit: "TPH", motorKw: 179.04, costLakh: 50, note: "Two presses at ₹25 lakh each, ex-GST. 240 HP for the pair.", section: "Briquette line", ...BUILTIN },
+  { id: "sbf-pellet", name: "Pellet line, two presses", line: "pellet", capacity: 2.5, unit: "TPH", motorKw: 305.86, costLakh: 79, note: "Two pellet lines at ₹39.5 lakh each, ex-GST. 410 HP for the pair.", section: "Pellet line", ...BUILTIN },
+  { id: "sbf-electrical", name: "Electricals and controls", line: "both", capacity: 1, unit: "kW", motorKw: 0, costLakh: 41.39, note: "One set per plant, ex-GST.", section: "Utilities", ...BUILTIN },
+  { id: "sbf-fire", name: "Fire fighting system", line: "both", capacity: 1, unit: "kW", motorKw: 7.46, costLakh: 25, note: "One set per plant, ex-GST.", section: "Utilities", ...BUILTIN },
+  { id: "sbf-compressor", name: "Air compressor, plumbing, and cooling tower", line: "both", capacity: 1, unit: "kW", motorKw: 7.46, costLakh: 5.09, note: "One set per plant, ex-GST.", section: "Utilities", ...BUILTIN },
+  { id: "sbf-tractor", name: "Tractor with loader", line: "both", capacity: 1, unit: "TPH", motorKw: 0, costLakh: 15.5, note: "One tractor set per line pair, ex-GST.", section: "Material handling", ...BUILTIN },
+  { id: "sbf-grabber", name: "Grabber", line: "both", capacity: 1, unit: "TPH", motorKw: 0, costLakh: 4.7, note: "One grabber per line pair, ex-GST.", section: "Material handling", ...BUILTIN },
+  { id: "sbf-weigh", name: "Weigh bridge", line: "both", capacity: 1, unit: "TPH", motorKw: 0, costLakh: 15.5, note: "One per plant, ex-GST.", section: "Utilities", ...BUILTIN },
+  { id: "sbf-transformer", name: "Transformer setup", line: "both", capacity: 800, unit: "kW", motorKw: 0, costLakh: 39.1, note: "One per plant, ex-GST.", section: "Utilities", ...BUILTIN },
+  { id: "sbf-lighting", name: "Plant lighting, electricals, furniture, and fixtures", line: "both", capacity: 1, unit: "kW", motorKw: 0, costLakh: 25, note: "One set per plant, ex-GST.", section: "Utilities", ...BUILTIN },
+  { id: "sbf-contingency", name: "P&M contingency", line: "both", capacity: 1, unit: "kW", motorKw: 0, costLakh: 20, note: "One allowance per plant, ex-GST.", section: "Utilities", ...BUILTIN },
 ];
 
 export const DEFAULT_INVENTORY: InventoryConfig = {
   cbgDensity: 0.753,
   cbgDays: 340,
   pelletDays: 300,
-  pelletHours: 20,
-  briquetteHours: 16,
+  pelletHours: 22,
+  briquetteHours: 20,
   digesterTs: 0.1,
   hrtStrawDays: 35,
   hrtWetDays: 28,
@@ -114,8 +117,8 @@ export const DEFAULT_INVENTORY: InventoryConfig = {
   rawToCbgFactor: 0.55,
   organicFraction: 0.5,
   mswCollection: 0.7,
-  pelletTargetMoisture: 0.12,
-  briquetteTargetMoisture: 0.14,
+  pelletTargetMoisture: 0.1,
+  briquetteTargetMoisture: 0.1,
   rawStorageDays: 15,
   finishedStorageDays: 7,
   powerTariff: 8.6,
@@ -124,7 +127,7 @@ export const DEFAULT_INVENTORY: InventoryConfig = {
   civilPct: 0.25,
   cbgPricePerKg: 104,
   pelletPricePerT: 9000,
-  briquettePricePerT: 7500,
+  briquettePricePerT: 6500,
   fomPricePerT: 2000,
   fomTPerTCbg: 3.5,
   lfomPricePerT: 1000,
@@ -137,12 +140,50 @@ export const DEFAULT_INVENTORY: InventoryConfig = {
   fomStorageDays: 7,
   roadPct: 0.2,
   greenPct: 0.15,
-  pelletPrices: { sawdust: 4500, bagasse: 2200, cotton: 2800, napier: 1800 },
+  pelletPrices: { sawdust: 4500, bagasse: 5149, cotton: 3450, napier: 1800, cane: 3100 },
   plantYields: Object.fromEntries(FEEDS.filter((feed) => feed.cbg).map((feed) => [feed.id, feed.plantCbgTPerT])),
   machines: DEFAULT_MACHINES,
 };
 
 const DEFAULT_BY_ID = Object.fromEntries(DEFAULT_MACHINES.map((m) => [m.id, m]));
+const LEGACY_PELLET_IDS = new Set([
+  "pel-shredder",
+  "pel-sawdust",
+  "pel-dryer",
+  "pel-hammer",
+  "briq-crusher",
+  "pel-mill",
+  "briq-press",
+  "pel-cooler",
+  "pel-screen",
+  "pel-bag",
+  "pel-silo",
+  "pel-finished",
+]);
+
+/** Replace the old indicative pellet machines and the old pellet defaults, and keep later user edits. */
+function alignSbfInventory(inv: InventoryConfig, raw: Partial<InventoryConfig> | null): InventoryConfig {
+  const legacy = inv.machines.some((machine) => LEGACY_PELLET_IDS.has(machine.id));
+  let machines = inv.machines.filter((machine) => !LEGACY_PELLET_IDS.has(machine.id));
+  const present = new Set(machines.map((machine) => machine.id));
+  for (const spec of DEFAULT_MACHINES) {
+    if (!present.has(spec.id)) machines.push({ ...spec });
+  }
+  const prices = { ...inv.pelletPrices };
+  if (legacy && (raw?.pelletPrices?.cotton == null || raw.pelletPrices.cotton === 2800)) prices.cotton = 3450;
+  if (legacy && (raw?.pelletPrices?.bagasse == null || raw.pelletPrices.bagasse === 2200)) prices.bagasse = 5149;
+  if (prices.cane == null) prices.cane = 3100;
+  return {
+    ...inv,
+    pelletHours: legacy && inv.pelletHours === 20 ? 22 : inv.pelletHours,
+    briquetteHours: legacy && inv.briquetteHours === 16 ? 20 : inv.briquetteHours,
+    pelletTargetMoisture: legacy && inv.pelletTargetMoisture === 0.12 ? 0.1 : inv.pelletTargetMoisture,
+    briquetteTargetMoisture: legacy && inv.briquetteTargetMoisture === 0.14 ? 0.1 : inv.briquetteTargetMoisture,
+    briquettePricePerT: legacy && inv.briquettePricePerT === 7500 ? 6500 : inv.briquettePricePerT,
+    pelletPrices: prices,
+    machines,
+  };
+}
 
 function normalizeMachine(raw: Partial<MachineSpec>, fallback?: MachineSpec): MachineSpec | null {
   const id = (raw.id || fallback?.id || "").trim();
@@ -179,7 +220,7 @@ function mergeInventory(raw: Partial<InventoryConfig> | null): InventoryConfig {
     plantYields: { ...DEFAULT_INVENTORY.plantYields, ...raw?.plantYields },
     machines,
   };
-  return alignDigesterSize(merged);
+  return alignSbfInventory(alignDigesterSize(merged), raw);
 }
 
 /** Digester count follows the CSTR rated volume. A legacy capacity of 1 m³ means the max-volume setting. */
@@ -201,7 +242,7 @@ function migrateLegacy(raw: Partial<InventoryConfig>): InventoryConfig {
   const next = mergeInventory(raw);
   const digester = next.machines.find((machine) => machine.id === "cbg-digester");
   const size = !digester || digester.capacity === 6000 || digester.capacity === 1 ? 9408 : digester.capacity;
-  return alignDigesterSize({
+  return alignSbfInventory(alignDigesterSize({
     ...next,
     cbgDensity: raw.cbgDensity == null || raw.cbgDensity === 0.72 ? 0.753 : next.cbgDensity,
     cbgDays: raw.cbgDays == null || raw.cbgDays === 330 ? 340 : next.cbgDays,
@@ -214,7 +255,7 @@ function migrateLegacy(raw: Partial<InventoryConfig>): InventoryConfig {
     machines: next.machines.map((machine) =>
       machine.id === "cbg-digester" ? { ...machine, capacity: size, costLakh: machine.costLakh === 0.22 ? 822 : machine.costLakh } : machine
     ),
-  });
+  }), raw);
 }
 
 function readStore(): InventoryConfig {

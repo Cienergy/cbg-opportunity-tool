@@ -4,6 +4,7 @@ import { Button, Card, CardBody, CardHeader, Field, Input, PageIntro, Select, St
 import { useData } from "../lib/DataContext";
 import { FEED_BY_ID, type FeedId } from "../lib/feedCatalog";
 import { CBG_FEED } from "../lib/plantCosting";
+import { SBF_FEED } from "../lib/pelletCosting";
 import { defaultMix, designPlant, type MixLine, type PlantDesign, type ProductKind } from "../lib/plantDesign";
 import { financePlant, type FinanceResult } from "../lib/plantFinance";
 import { plantYieldTPerT, useInventory } from "../lib/plantInventory";
@@ -85,8 +86,9 @@ export function PlantPage() {
       mix,
       inv: inventory,
       targetOutputTpd: Number.isFinite(targetNum) && targetNum > 0 ? targetNum : null,
+      stateCode: district?.stateCode,
     });
-  }, [mix, product, inventory, targetNum]);
+  }, [mix, product, inventory, targetNum, district?.stateCode]);
 
   const finance = useMemo(() => {
     if (!design || !district) return null;
@@ -203,7 +205,7 @@ export function PlantPage() {
                   </thead>
                   <tbody>
                     {summaryRows(design, finance, inventory.civilPct).map((row) => (
-                      <tr key={row.item} className={`border-t border-line/60 ${row.strong ? "font-semibold text-navy" : ""}`}>
+                      <tr key={`${row.item}-${row.quantity}`} className={`border-t border-line/60 ${row.strong ? "font-semibold text-navy" : ""}`}>
                         <td className="px-4 py-2 font-medium text-navy">{row.item}</td>
                         <td className="tabular px-4 py-2">{row.count}</td>
                         <td className="tabular px-4 py-2">{row.quantity}</td>
@@ -307,10 +309,11 @@ export function PlantPage() {
                   {design.mix.map((line) => {
                     const def = FEED_BY_ID[line.id];
                     const spec = CBG_FEED[line.id];
+                    const sbf = SBF_FEED[line.id];
                     const contribution =
                       product === "cbg"
                         ? (line.tpd * plantYieldTPerT(inventory, line.id) * 1000) / Math.max(inventory.cbgDensity, 0.01)
-                        : line.useKtpa * 1000 * def.pelletYield;
+                        : design.annualOutputT * line.share;
                     return (
                       <tr key={line.id} className="border-t border-line/60">
                         <td className="px-4 py-2 font-medium text-navy">{line.label}</td>
@@ -321,7 +324,7 @@ export function PlantPage() {
                         <td className="px-4 py-2 text-xs text-muted">
                           {product === "cbg" && spec
                             ? `${fmt((1 - spec.moisture) * 100, 0)}% TS · ${fmt(spec.moisture * 100, 0)}% moisture`
-                            : `${fmt(def.ts * 100, 0)}% TS · ${fmt(def.moisture * 100, 0)}% moisture`}
+                            : `${fmt((1 - (sbf?.moisture ?? def.moisture)) * 100, 0)}% TS · ${fmt((sbf?.moisture ?? def.moisture) * 100, 0)}% moisture`}
                         </td>
                       </tr>
                     );
@@ -470,7 +473,7 @@ export function PlantPage() {
           <Card>
             <CardHeader
               title="7. Electrical load"
-              subtitle={design.product === "cbg" ? "Connected load and daily energy follow plant output." : "Connected load is the sum of installed motors. Running load uses the inventory load factor."}
+              subtitle={design.product === "cbg" ? "Connected load and daily energy follow plant output." : "Connected load follows the equipment list. Daily energy excludes the dryer, which is costed separately."}
             />
             <CardBody className="grid gap-3 sm:grid-cols-3">
               <Stat label="Connected load" value={`${fmt(design.connectedKw, 0)} kW`} />
@@ -491,7 +494,7 @@ export function PlantPage() {
                   <li key={note}>{note}</li>
                 ))}
                 {design.product !== "cbg" ? (
-                  <li>Land uses the yard, clearance, machine-pad, road, and green-belt settings on Inventory & Setting.</li>
+                  <li>Plot area is the 65,000 sq ft four-line case, scaled by the installed line count. Land is rented.</li>
                 ) : null}
               </ul>
             </CardBody>
@@ -508,7 +511,7 @@ function summaryRows(design: PlantDesign, finance: FinanceResult, civilPct: numb
   const mainLine =
     design.product === "cbg"
       ? digester
-      : design.machines.find((machine) => machine.id === (design.product === "pellet" ? "pel-mill" : "briq-press"));
+      : design.machines.find((machine) => machine.id === (design.product === "pellet" ? "sbf-pellet" : "sbf-briq"));
   const mainCount = design.product === "cbg" ? digester?.count ?? 0 : mainLine && "count" in mainLine ? mainLine.count : 0;
   const mainQty =
     design.product === "cbg" && digester
@@ -528,7 +531,7 @@ function summaryRows(design: PlantDesign, finance: FinanceResult, civilPct: numb
     },
     { item: "Installed machines", count: String(machineCount), quantity: `${fmt(design.connectedKw, 0)} kW connected`, amount: "—", strong: false },
     { item: "Land", count: "—", quantity: `${fmt(design.land.acres, 2)} acres · ${fmt(design.land.totalM2, 0)} m²`, amount: "—", strong: false },
-    ...(design.product === "cbg" && design.capexLines.length
+    ...(design.capexLines.length
       ? design.capexLines.map((line) => ({
           item: line.section,
           count: line.count,
@@ -546,6 +549,6 @@ function summaryRows(design: PlantDesign, finance: FinanceResult, civilPct: numb
             strong: false,
           },
         ]),
-    { item: "Full CAPEX", count: "—", quantity: design.product === "cbg" ? "Plant packages, without GST" : "Machines, tanks, civil, and installation", amount: fmtCr(finance.capexLakh), strong: true },
+    { item: "Full CAPEX", count: "—", quantity: design.product === "cbg" ? "Plant packages, without GST" : "P&M including GST, plus engineering", amount: fmtCr(finance.capexLakh), strong: true },
   ];
 }
