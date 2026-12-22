@@ -617,7 +617,7 @@ export function LocationPage() {
         </CardBody>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4">
         <Card>
           <CardHeader
             title={isPellet ? "Pellet / briquette competitors" : "CBG plant competitors"}
