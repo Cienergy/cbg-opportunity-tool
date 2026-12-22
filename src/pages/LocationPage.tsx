@@ -2,15 +2,29 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { LocationMap } from "../components/LocationMap";
 import { MapLayerPanel } from "../components/MapLayerPanel";
-import { Button, Card, CardBody, CardHeader, Field, Input, PageIntro, Select, Stat } from "../components/ui";
+import {
+  Button,
+  CapsBadge,
+  Card,
+  CardBody,
+  CardHeader,
+  Field,
+  Input,
+  LevelPill,
+  PageIntro,
+  Select,
+  Stat,
+} from "../components/ui";
 import { useData } from "../lib/DataContext";
 import type { BasemapId } from "../lib/basemaps";
 import { bhuvanLulcForState } from "../lib/bhuvanLayers";
+import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
+import { buildLocationCatchment, dominantCrop } from "../lib/locationCatchment";
 import { findDistrictInState, matchesState } from "../lib/types";
-import { fmt, haversineKm } from "../lib/utils";
+import { cn, fmt } from "../lib/utils";
 
 export function LocationPage() {
-  const { data, mode, loading, error } = useData();
+  const { data, params, mode, loading, error } = useData();
   const [searchParams, setSearchParams] = useSearchParams();
   const [radiusKm, setRadiusKm] = useState(() => {
     const r = Number(searchParams.get("radius") || "");
@@ -28,6 +42,9 @@ export function LocationPage() {
     closed: true,
     bhuvan: false,
   });
+  const [agro, setAgro] = useState<AgroBundle | null>(null);
+  const [agroLoading, setAgroLoading] = useState(false);
+  const [activeFactor, setActiveFactor] = useState("cultivation");
 
   const state = searchParams.get("state") || "";
   const district = searchParams.get("district") || "";
@@ -84,40 +101,51 @@ export function LocationPage() {
     return { lat: 22.3, lon: 72.9, label: "Centre" };
   }, [pinLat, pinLon, selectedDistrict, pinDraft]);
 
-  const inRadius = useMemo(() => {
-    if (!data) return { talukas: [], pellets: [], closed: [] };
-    const talukas = (data.talukas || [])
-      .filter((t) => t.lat != null && t.lon != null)
-      .map((t) => ({
-        ...t,
-        distanceKm: haversineKm(center, { lat: t.lat!, lon: t.lon! }),
-      }))
-      .filter((t) => t.distanceKm <= radiusKm)
-      .sort((a, b) => a.distanceKm - b.distanceKm);
+  useEffect(() => {
+    let cancelled = false;
+    setAgroLoading(true);
+    fetchAgroBundle(center.lat, center.lon)
+      .then((b) => {
+        if (!cancelled) setAgro(b);
+      })
+      .catch(() => {
+        if (!cancelled) setAgro(null);
+      })
+      .finally(() => {
+        if (!cancelled) setAgroLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [center.lat, center.lon]);
 
-    const pellets = (data.pelletUnits || [])
-      .filter((p) => p.lat != null && p.lon != null)
-      .map((p) => ({
-        ...p,
-        distanceKm: haversineKm(center, { lat: p.lat!, lon: p.lon! }),
-      }))
-      .filter((p) => p.distanceKm <= radiusKm);
-
-    const closed = (data.closedPlants || [])
-      .filter((p) => p.lat != null && p.lon != null)
-      .map((p) => ({
-        ...p,
-        distanceKm: haversineKm(center, { lat: p.lat!, lon: p.lon! }),
-      }))
-      .filter((p) => p.distanceKm <= radiusKm);
-
-    return { talukas, pellets, closed };
-  }, [data, center, radiusKm]);
-
-  const agroSurplus = useMemo(
-    () => inRadius.talukas.reduce((s, t) => s + (t.totalSurplusKtpa || 0), 0),
-    [inRadius.talukas]
+  const live = useMemo(
+    () => ({
+      ndviMean: latestNdvi(agro),
+      soilMoisture: agro?.soil?.moisture ?? null,
+      tempC: agro?.weather?.tempC ?? null,
+    }),
+    [agro]
   );
+
+  const catchment = useMemo(() => {
+    if (!data || !selectedDistrict) return null;
+    return buildLocationCatchment({
+      center,
+      radiusKm,
+      talukas: data.talukas || [],
+      districts: data.districts,
+      plants: data.plants,
+      pellets: data.pelletUnits || [],
+      closed: data.closedPlants || [],
+      mills: data.sugarMills || [],
+      sawmills: data.sawmills || [],
+      host: selectedDistrict,
+      params,
+      mode,
+      live,
+    });
+  }, [data, selectedDistrict, center, radiusKm, params, mode, live]);
 
   const applyCoords = () => {
     const lat = Number(latDraft);
@@ -154,7 +182,7 @@ export function LocationPage() {
   };
 
   if (loading) return <div className="py-16 text-center text-muted">Loading location…</div>;
-  if (error || !data || !selectedDistrict) {
+  if (error || !data || !selectedDistrict || !catchment) {
     return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
   }
 
@@ -167,7 +195,10 @@ export function LocationPage() {
 
   const isPellet = mode === "pellet";
   const modeLabel = isPellet ? "Pellets" : "CBG";
-  const competitorCount = isPellet ? inRadius.pellets.length : selectedDistrict.plantCount || 0;
+  const activeCaps = catchment.caps.factors.find((f) => f.id === activeFactor) || catchment.caps.factors[0];
+  const competitorHint = isPellet
+    ? `${catchment.pellets.length} units · ${catchment.closed.length} closed`
+    : `${catchment.plants.length} plants in ${catchment.districtsHit.length} nearby districts`;
 
   return (
     <div className="space-y-4">
@@ -176,10 +207,12 @@ export function LocationPage() {
         title="Location"
         body={
           <>
-            Drop a PIN or enter coordinates, set the radius, and read taluka surplus around that
-            point for <span className="font-semibold text-navy">{modeLabel}</span>.
+            Drop a PIN or enter coordinates, set the radius, and read crop surplus, other biomass,
+            competitors, and cultivation suitability around that point for{" "}
+            <span className="font-semibold text-navy">{modeLabel}</span>.
           </>
         }
+        action={<CapsBadge band={catchment.band} score={catchment.score} />}
       />
 
       <Card>
@@ -273,9 +306,9 @@ export function LocationPage() {
               <LocationMap
                 center={center}
                 radiusKm={radiusKm}
-                talukas={layers.talukas ? inRadius.talukas : []}
-                pellets={isPellet && layers.competitors ? inRadius.pellets : []}
-                closed={isPellet && layers.closed ? inRadius.closed : []}
+                talukas={layers.talukas ? catchment.talukas : []}
+                pellets={isPellet && layers.competitors ? catchment.pellets : []}
+                closed={isPellet && layers.closed ? catchment.closed : []}
                 showBhuvan={layers.bhuvan}
                 bhuvanLayer={bhuvanLulcForState(selectedDistrict.state)}
                 basemap={basemap}
@@ -312,8 +345,8 @@ export function LocationPage() {
                 {fmt(center.lat, 4)}° N · {fmt(center.lon, 4)}° E
               </div>
               <div className="mt-0.5 text-muted">
-                {radiusKm} km · {inRadius.talukas.length} talukas · {competitorCount}{" "}
-                {isPellet ? "pellet units" : "CBG plants (district)"}
+                {radiusKm} km · {catchment.talukas.length} talukas · {catchment.competitors}{" "}
+                {isPellet ? "pellet units" : "CBG plants"}
               </div>
             </div>
           </div>
@@ -321,20 +354,32 @@ export function LocationPage() {
 
         <div className="flex min-h-0 min-w-0 flex-col gap-2 lg:h-[min(72dvh,740px)]">
           <div className="grid w-full shrink-0 grid-cols-2 gap-2 xl:grid-cols-4">
-            <Stat label="Surplus" value={`${fmt(agroSurplus, 0)} KTPA`} />
-            <Stat label="Talukas" value={String(inRadius.talukas.length)} />
-            <Stat label={isPellet ? "Pellet units" : "CBG plants"} value={String(competitorCount)} />
+            <Stat label="Surplus" value={`${fmt(catchment.totalSurplusKtpa, 0)} KTPA`} />
             <Stat
-              label="Coords"
-              value={`${fmt(center.lat, 2)}, ${fmt(center.lon, 2)}`}
-              hint={pinDraft.trim() ? `PIN ${pinDraft.trim()}` : "Map or Set PIN"}
+              label="Top crop"
+              value={catchment.topCrop?.label || "—"}
+              hint={
+                catchment.topCrop
+                  ? `${fmt(catchment.topCrop.ktpa, 0)} KTPA · ${fmt(catchment.topCrop.share * 100, 0)}%`
+                  : "No crop residue in radius"
+              }
+            />
+            <Stat
+              label={isPellet ? "Pellet units" : "CBG plants"}
+              value={String(catchment.competitors)}
+              hint={competitorHint}
+            />
+            <Stat
+              label="Score"
+              value={catchment.score}
+              hint={catchment.band.toUpperCase()}
             />
           </div>
 
           <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <CardHeader
               title="Nearest talukas"
-              subtitle={`Inside ${radiusKm} km`}
+              subtitle={`Inside ${radiusKm} km · dominant residue`}
               action={
                 <div className="flex flex-wrap gap-2">
                   <Link
@@ -355,25 +400,33 @@ export function LocationPage() {
                     <th className="px-3 py-2">Taluka</th>
                     <th className="px-3 py-2">Km</th>
                     <th className="px-3 py-2">Surplus</th>
+                    <th className="px-3 py-2">Top crop</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {inRadius.talukas.slice(0, 40).map((t) => (
-                    <tr
-                      key={`${t.state}-${t.district}-${t.taluka}`}
-                      className="border-b border-line/50"
-                    >
-                      <td className="px-3 py-2">
-                        <div className="font-medium text-navy">{t.taluka}</div>
-                        <div className="text-[11px] text-muted">{t.district}</div>
-                      </td>
-                      <td className="px-3 py-2 tabular">{fmt(t.distanceKm, 1)}</td>
-                      <td className="px-3 py-2 tabular">{fmt(t.totalSurplusKtpa, 0)} KTPA</td>
-                    </tr>
-                  ))}
-                  {!inRadius.talukas.length && (
+                  {catchment.talukas.slice(0, 40).map((t) => {
+                    const top = dominantCrop(t);
+                    return (
+                      <tr
+                        key={`${t.state}-${t.district}-${t.taluka}`}
+                        className="border-b border-line/50"
+                      >
+                        <td className="px-3 py-2">
+                          <div className="font-medium text-navy">{t.taluka}</div>
+                          <div className="text-[11px] text-muted">{t.district}</div>
+                        </td>
+                        <td className="px-3 py-2 tabular">{fmt(t.distanceKm, 1)}</td>
+                        <td className="px-3 py-2 tabular">{fmt(t.totalSurplusKtpa, 0)} KTPA</td>
+                        <td className="px-3 py-2 text-xs">
+                          <div>{top.label}</div>
+                          <div className="tabular text-muted">{fmt(top.ktpa, 1)} KTPA</div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!catchment.talukas.length && (
                     <tr>
-                      <td colSpan={3} className="px-3 py-8 text-center text-muted">
+                      <td colSpan={4} className="px-3 py-8 text-center text-muted">
                         No talukas in this radius. Widen the radius or move the PIN.
                       </td>
                     </tr>
@@ -383,6 +436,300 @@ export function LocationPage() {
             </div>
           </Card>
         </div>
+      </div>
+
+      <Card>
+        <CardHeader
+          title={`Catchment · ${center.label}`}
+          subtitle={`${selectedDistrict.district}, ${selectedDistrict.state} · ${radiusKm} km · ${catchment.summary}`}
+          action={<CapsBadge band={catchment.band} score={catchment.score} />}
+        />
+        <CardBody className="space-y-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <Stat
+              label="Coordinates"
+              value={`${fmt(center.lat, 4)}, ${fmt(center.lon, 4)}`}
+              hint={pinDraft.trim() ? `PIN ${pinDraft.trim()}` : "Map or Set PIN"}
+            />
+            <Stat
+              label="Biomass in radius"
+              value={`${fmt(catchment.totalSurplusKtpa, 0)} KTPA`}
+              hint={`${catchment.talukas.length} talukas`}
+            />
+            <Stat
+              label="Crop production"
+              value={`${fmt(catchment.cropProductionKtpa, 0)} KTPA`}
+              hint="Cultivation volume around PIN"
+            />
+            <Stat
+              label={isPellet ? "Pellet competition" : "CBG competition"}
+              value={String(catchment.competitors)}
+              hint={competitorHint}
+            />
+            <Stat
+              label="Pipeline"
+              value={
+                catchment.pipelineKm != null ? `${fmt(catchment.pipelineKm, 0)} km` : "—"
+              }
+              hint={selectedDistrict.pipelineName || selectedDistrict.pipelineType || "Host district"}
+            />
+            <Stat
+              label={isPellet ? "Industrial biomass" : "Gas demand"}
+              value={
+                isPellet
+                  ? `${fmt(catchment.industrialKtpa, 0)} KTPA`
+                  : `${fmt(catchment.demandTpd, 1)} TPD`
+              }
+              hint={isPellet ? "Sawdust + bagasse + MSW + soy" : "Host district current demand"}
+            />
+          </div>
+
+          <div>
+            <div className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+              Crop residue in surplus
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {catchment.crops.map((c) => (
+                <div key={c.id} className="rounded-xl border border-line/70 bg-white/55 px-3 py-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-sm font-medium text-navy">{c.label}</div>
+                    <div className="tabular text-sm font-semibold text-navy">
+                      {fmt(c.ktpa, 1)} KTPA
+                    </div>
+                  </div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-mist">
+                    <div
+                      className="h-full rounded-full bg-leaf"
+                      style={{ width: `${Math.min(100, Math.max(0, c.share * 100))}%` }}
+                    />
+                  </div>
+                  <div className="mt-1 text-[11px] text-muted">
+                    {fmt(c.share * 100, 0)}% of catchment surplus
+                    {catchment.topCrop?.id === c.id && c.ktpa > 0 ? " · leading crop" : ""}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+              Other biomass
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              <Stat label="Field crop residue" value={`${fmt(catchment.fieldCropKtpa, 0)} KTPA`} hint="Rice + wheat + maize + cotton" />
+              <Stat label="Cane residue" value={`${fmt(catchment.caneKtpa, 0)} KTPA`} />
+              <Stat label="Sawdust" value={`${fmt(catchment.sawdustKtpa, 1)} KTPA`} hint={`${catchment.sawmills.length} sawmills nearby`} />
+              <Stat label="Bagasse" value={`${fmt(catchment.bagasseKtpa, 1)} KTPA`} hint={`${catchment.mills.length} sugar mills`} />
+              <Stat label="MSW / OFMSW" value={`${fmt(catchment.mswKtpa, 1)} KTPA`} />
+              <Stat label="Napier / energy crop" value={`${fmt(catchment.napierKtpa, 1)} KTPA`} />
+            </div>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {catchment.checks.map((c) => (
+              <div
+                key={c.id}
+                className={cn(
+                  "flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-sm",
+                  c.pass ? "border-invest/30 bg-invest-bg/40" : "border-line bg-canvas"
+                )}
+              >
+                <div>
+                  <div className="font-medium text-navy">{c.label}</div>
+                  <div className="text-[11px] text-muted">Need {c.cutoff}</div>
+                </div>
+                <div className="tabular text-xs font-semibold">{c.value}</div>
+              </div>
+            ))}
+          </div>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Cultivation suitability"
+          subtitle={
+            agroLoading
+              ? "Loading Agromonitoring…"
+              : agro?.sample
+                ? "Sample live signals (API key unbound on this host)"
+                : agro?.ok
+                  ? "Agromonitoring NDVI · soil · weather at this PIN"
+                  : "Live feed unavailable — using catchment crop and residue data"
+          }
+        />
+        <CardBody className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <div className="text-xs text-muted">NDVI mean</div>
+              <div className="tabular text-lg font-semibold">{fmt(live.ndviMean, 2)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted">Soil moisture</div>
+              <div className="tabular text-lg font-semibold">{fmt(live.soilMoisture, 3)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted">Temp</div>
+              <div className="tabular text-lg font-semibold">
+                {live.tempC != null ? `${fmt(live.tempC, 1)} °C` : "—"}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-muted">Weather</div>
+              <div className="text-sm font-semibold">{agro?.weather?.description || "—"}</div>
+            </div>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {catchment.caps.factors.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={cn(
+                  "rounded-xl border border-line bg-card p-4 text-left transition hover:border-navy-2",
+                  activeFactor === p.id && "border-navy-2 ring-1 ring-navy-2/30"
+                )}
+                onClick={() => setActiveFactor(p.id)}
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium uppercase tracking-wide text-muted">
+                    {p.letter} · {p.label}
+                  </span>
+                  <LevelPill level={p.level} />
+                </div>
+                <div className="text-sm font-semibold text-navy">{p.headline}</div>
+                <div className="mt-1 text-xs text-muted">{p.detail}</div>
+              </button>
+            ))}
+          </div>
+
+          {activeCaps && (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {activeCaps.metrics.map((m) => (
+                <div key={m.label}>
+                  <div className="text-xs text-muted">{m.label}</div>
+                  <div className="tabular text-sm font-semibold">{m.value}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardBody>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader
+            title={isPellet ? "Pellet / briquette competitors" : "CBG plant competitors"}
+            subtitle={
+              isPellet
+                ? `${catchment.pellets.length} inside ${radiusKm} km · ${catchment.closed.length} closed`
+                : `${catchment.plants.length} plants in districts touched by this radius (plants are not geocoded)`
+            }
+          />
+          <div className="max-h-72 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 bg-card text-xs text-muted">
+                <tr className="border-b border-line/70">
+                  <th className="px-3 py-2">{isPellet ? "Unit" : "Plant"}</th>
+                  <th className="px-3 py-2">Status</th>
+                  <th className="px-3 py-2">{isPellet ? "Km" : "District"}</th>
+                  <th className="px-3 py-2">TPD</th>
+                </tr>
+              </thead>
+              <tbody>
+                {isPellet
+                  ? catchment.pellets.slice(0, 40).map((p, i) => (
+                      <tr key={`${p.company}-${i}`} className="border-b border-line/50">
+                        <td className="px-3 py-2">
+                          <div className="font-medium text-navy">{p.company || "Unit"}</div>
+                          <div className="text-[11px] text-muted">
+                            {p.taluka || p.place || p.district}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-xs">{p.status || "—"}</td>
+                        <td className="px-3 py-2 tabular">{fmt(p.distanceKm, 1)}</td>
+                        <td className="px-3 py-2 tabular">{fmt(p.capacityTpd, 0)}</td>
+                      </tr>
+                    ))
+                  : catchment.plants.slice(0, 40).map((p, i) => (
+                      <tr key={`${p.projectId || p.plantName}-${i}`} className="border-b border-line/50">
+                        <td className="px-3 py-2">
+                          <div className="font-medium text-navy">{p.plantName || p.entityName || "Plant"}</div>
+                          <div className="text-[11px] text-muted">{p.block || p.district}</div>
+                        </td>
+                        <td className="px-3 py-2 text-xs">{p.status || "—"}</td>
+                        <td className="px-3 py-2 text-xs">{p.viaDistrict}</td>
+                        <td className="px-3 py-2 tabular">{fmt(p.capacityTpd, 0)}</td>
+                      </tr>
+                    ))}
+                {!(isPellet ? catchment.pellets.length : catchment.plants.length) && (
+                  <tr>
+                    <td colSpan={4} className="px-3 py-8 text-center text-muted">
+                      No {isPellet ? "pellet units" : "CBG plants"} in this catchment.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="Mills and offtake nearby"
+            subtitle={`${catchment.mills.length} sugar mills · ${catchment.sawmills.length} sawmills in touched districts`}
+          />
+          <div className="max-h-72 overflow-auto">
+            <table className="w-full min-w-[420px] text-left text-sm">
+              <thead className="sticky top-0 bg-card text-xs text-muted">
+                <tr className="border-b border-line/70">
+                  <th className="px-3 py-2">Facility</th>
+                  <th className="px-3 py-2">Type</th>
+                  <th className="px-3 py-2">Place</th>
+                  <th className="px-3 py-2">Residue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {catchment.mills.slice(0, 20).map((m, i) => (
+                  <tr key={`mill-${m.factoryCode || i}`} className="border-b border-line/50">
+                    <td className="max-w-[10rem] truncate px-3 py-2 font-medium text-navy" title={m.factory || m.shortName || ""}>
+                      {m.factory || m.shortName}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs">Sugar mill</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs">
+                      {m.taluka || "—"}, {m.district}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular text-xs">
+                      {fmt((m.bagasseSurplusT || 0) / 1000, 1)} KTPA bagasse
+                    </td>
+                  </tr>
+                ))}
+                {catchment.sawmills.slice(0, 20).map((s, i) => (
+                  <tr key={`saw-${s.sr || i}`} className="border-b border-line/50">
+                    <td className="max-w-[10rem] truncate px-3 py-2 font-medium text-navy" title={s.name || ""}>
+                      {s.name || "Sawmill"}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs">Sawmill</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-xs">
+                      {s.taluka || "—"}, {s.district}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular text-xs">
+                      {fmt((s.recoverableSawdustT || s.sawdustGeneratedT || 0) / 1000, 1)} KTPA sawdust
+                    </td>
+                  </tr>
+                ))}
+                {!catchment.mills.length && !catchment.sawmills.length && (
+                  <tr>
+                    <td colSpan={4} className="px-3 py-8 text-center text-muted">
+                      No sugar mills or sawmills mapped in districts touched by this radius.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       </div>
     </div>
   );
