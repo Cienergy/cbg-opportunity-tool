@@ -126,7 +126,7 @@ export const DEFAULT_INVENTORY: InventoryConfig = {
   labourLakhPerYear: 180,
   civilPct: 0.25,
   cbgPricePerKg: 104,
-  pelletPricePerT: 9000,
+  pelletPricePerT: 6500,
   briquettePricePerT: 6500,
   fomPricePerT: 2000,
   fomTPerTCbg: 3.5,
@@ -180,6 +180,7 @@ function alignSbfInventory(inv: InventoryConfig, raw: Partial<InventoryConfig> |
     pelletTargetMoisture: legacy && inv.pelletTargetMoisture === 0.12 ? 0.1 : inv.pelletTargetMoisture,
     briquetteTargetMoisture: legacy && inv.briquetteTargetMoisture === 0.14 ? 0.1 : inv.briquetteTargetMoisture,
     briquettePricePerT: legacy && inv.briquettePricePerT === 7500 ? 6500 : inv.briquettePricePerT,
+    pelletPricePerT: inv.pelletPricePerT === 9000 ? 6500 : inv.pelletPricePerT,
     pelletPrices: prices,
     machines,
   };
