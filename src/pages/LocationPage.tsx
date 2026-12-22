@@ -20,13 +20,17 @@ import { useSite } from "../lib/SiteContext";
 import type { BasemapId } from "../lib/basemaps";
 import { bhuvanLulcForState } from "../lib/bhuvanLayers";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
+import { buildCbgDpr } from "../lib/cbgDpr";
+import { downloadDocx } from "../lib/docxExport";
 import { buildLocationCatchment, dominantCrop } from "../lib/locationCatchment";
+import { useInventory } from "../lib/plantInventory";
 import { findDistrictInState, matchesState } from "../lib/types";
 import { cn, fmt } from "../lib/utils";
 
 export function LocationPage() {
   const { data, params, mode, loading, error } = useData();
   const { site, setSite } = useSite();
+  const { inventory } = useInventory();
   const [searchParams, setSearchParams] = useSearchParams();
   const [radiusKm, setRadiusKm] = useState(() => {
     const r = Number(searchParams.get("radius") || "");
@@ -261,7 +265,43 @@ export function LocationPage() {
             <span className="font-semibold text-navy">{modeLabel}</span>.
           </>
         }
-        action={<CapsBadge band={catchment.band} score={catchment.score} />}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (!data || !selectedDistrict) return;
+                const exported = buildCbgDpr({
+                  data,
+                  params,
+                  site: {
+                    state: selectedDistrict.state || activeState,
+                    district: selectedDistrict.district || district,
+                    lat: center.lat,
+                    lon: center.lon,
+                    radiusKm,
+                    label: center.label,
+                    pin: pinDraft.trim() || undefined,
+                    source: "location",
+                  },
+                  district: selectedDistrict,
+                  pin: pinDraft.trim() || undefined,
+                  inv: inventory,
+                  live: {
+                    ndviMean: live.ndviMean,
+                    soilMoisture: live.soilMoisture,
+                    tempC: live.tempC,
+                    weather: agro?.weather?.description || null,
+                  },
+                });
+                downloadDocx(exported.filename, exported.blocks);
+              }}
+            >
+              Export CBG DPR
+            </Button>
+            <CapsBadge band={catchment.band} score={catchment.score} />
+          </div>
+        }
       />
 
       <Card>
