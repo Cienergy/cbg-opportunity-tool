@@ -1,5 +1,5 @@
 import { FEED_BY_ID, type FeedId } from "./feedCatalog";
-import { machineById, type InventoryConfig } from "./plantInventory";
+import { machineById, plantYieldTPerT, type InventoryConfig } from "./plantInventory";
 
 export type ProductKind = "cbg" | "pellet" | "briquette";
 
@@ -259,7 +259,7 @@ export function designPlant(opts: {
 
   if (product === "cbg") {
     const fullCbg =
-      usable.reduce((s, l) => s + l.useKtpa * l.def.cbgNm3PerT, 0) * inv.cbgDensity / days;
+      usable.reduce((s, l) => s + l.useKtpa * 1000 * plantYieldTPerT(inv, l.id), 0) / days;
     if (opts.targetOutputTpd && opts.targetOutputTpd > 0 && fullCbg > opts.targetOutputTpd) {
       scale = opts.targetOutputTpd / fullCbg;
     }
@@ -299,7 +299,7 @@ export function designPlant(opts: {
   if (product === "cbg") {
     const cbgTpd =
       days > 0
-        ? (scaled.reduce((s, l) => s + l.useKtpa * l.def.cbgNm3PerT, 0) * inv.cbgDensity) / days
+        ? scaled.reduce((s, l) => s + l.useKtpa * 1000 * plantYieldTPerT(inv, l.id), 0) / days
         : 0;
     const strawShare = scaled
       .filter((l) => l.def.form === "straw" || l.def.form === "stalk")
@@ -312,7 +312,7 @@ export function designPlant(opts: {
 
     const hrt = strawShare >= 0.45 ? inv.hrtStrawDays : inv.hrtWetDays;
     const slurryM3Day = inv.digesterTs > 0 ? (feedTpd * weightedTs) / inv.digesterTs : 0;
-    const workingM3 = (slurryM3Day * hrt) / Math.max(inv.digesterFill, 0.5);
+    const workingM3 = slurryM3Day * hrt;
     const digesterRatedM3 = machineById(inv, "cbg-digester")?.capacity ?? inv.maxDigesterM3;
     const digesterLimitM3 = digesterRatedM3 > 1 ? digesterRatedM3 : inv.maxDigesterM3;
     const digesterCount = Math.max(1, Math.ceil(workingM3 / Math.max(digesterLimitM3, 500)));
@@ -338,7 +338,7 @@ export function designPlant(opts: {
         count: digesterCount,
         volumeM3: eachDigester,
         ...digShape,
-        note: `Working volume. HRT ${hrt} days, slurry ${slurryM3Day.toFixed(0)} m³/day at ${(inv.digesterTs * 100).toFixed(0)}% TS`,
+        note: `Working volume. Gross volume ${(eachDigester / Math.max(inv.digesterFill, 0.5)).toFixed(0)} m³ at fill ${inv.digesterFill}. HRT ${hrt} days, slurry ${slurryM3Day.toFixed(0)} m³/day at ${(inv.digesterTs * 100).toFixed(0)}% TS`,
       }, clear),
       withFootprint({ name: "Gas holder", section: "Gas handling", count: 1, volumeM3: holderM3, ...holderShape, note: `${inv.gasStorageHours} h raw-gas storage, IS 9478 basis` }, clear),
       withFootprint({ name: "LFOM tank", section: "Digestate", count: 1, volumeM3: lfomM3, ...lfomShape, note: "7 days of liquid digestate" }, clear)
@@ -389,8 +389,8 @@ export function designPlant(opts: {
 
     appendAddedMachines(machines, inv, product, feedTph, cbgTpd / 24);
 
-    notes.push(`CBG yield uses the shortlist Nm³/t row, density ${inv.cbgDensity} kg/Nm³, and ${days} operating days.`);
-    notes.push(`Digester volume = daily slurry × HRT ÷ fill factor. HRT is ${inv.hrtStrawDays} days when straw and stalk are at least 45% of the mix, otherwise ${inv.hrtWetDays} days.`);
+    notes.push(`Plant feed uses the design yield of each feedstock, in tonnes of CBG per tonne of wet feed, over ${days} operating days.`);
+    notes.push(`Digester working volume = daily slurry × HRT. HRT is ${inv.hrtStrawDays} days when straw and stalk are at least 45% of the mix, otherwise ${inv.hrtWetDays} days. Count is that volume divided by the rated working volume of one digester, rounded up.`);
     if (scale < 0.999) notes.push("Feed quantities were scaled down to the output cap.");
 
     const connectedKw = machines.reduce((s, m) => s + m.motorKwTotal, 0);
@@ -417,7 +417,7 @@ export function designPlant(opts: {
         { label: "Dilution water", value: `${waterTpd.toFixed(1)} TPD`, basis: `Brings slurry to ${(inv.digesterTs * 100).toFixed(0)}% TS` },
         { label: "Slurry to digesters", value: `${slurryM3Day.toFixed(0)} m³/day`, basis: `Feed solids ÷ digester TS` },
         { label: "Retention time", value: `${hrt} days`, basis: strawShare >= 0.45 ? "Straw and stalk are at least 45% of the mix" : "Wet-feed retention" },
-        { label: "Digester working volume", value: `${workingM3.toFixed(0)} m³`, basis: `Slurry × HRT ÷ fill ${inv.digesterFill}` },
+        { label: "Digester working volume", value: `${workingM3.toFixed(0)} m³`, basis: `Slurry × HRT ${hrt} days` },
         { label: "Digesters", value: `${digesterCount} × ${eachDigester.toFixed(0)} m³`, basis: `Digester size ${digesterLimitM3} m³ each` },
         { label: "Raw biogas", value: `${rawNm3Day.toFixed(0)} Nm³/day`, basis: `CBG volume ÷ ${inv.rawToCbgFactor} methane share` },
         { label: "CBG", value: `${cbgTpd.toFixed(2)} TPD`, basis: `${cbgNm3Day.toFixed(0)} Nm³/day at ${inv.cbgDensity} kg/Nm³` },

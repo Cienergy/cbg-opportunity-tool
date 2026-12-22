@@ -5,7 +5,7 @@ import { useData } from "../lib/DataContext";
 import { FEED_BY_ID, type FeedId } from "../lib/feedCatalog";
 import { defaultMix, designPlant, type MixLine, type PlantDesign, type ProductKind } from "../lib/plantDesign";
 import { financePlant, type FinanceResult } from "../lib/plantFinance";
-import { useInventory } from "../lib/plantInventory";
+import { plantYieldTPerT, useInventory } from "../lib/plantInventory";
 import { savePlantCase, syncMixToPool, usePlantCase } from "../lib/plantCase";
 import { locationHref, siteKey } from "../lib/SiteContext";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
@@ -307,7 +307,7 @@ export function PlantPage() {
                     const def = FEED_BY_ID[line.id];
                     const contribution =
                       product === "cbg"
-                        ? (line.useKtpa * 1000 * def.cbgNm3PerT) / design.operatingDays
+                        ? (line.useKtpa * 1000 * plantYieldTPerT(inventory, line.id) * 1000) / Math.max(inventory.cbgDensity, 0.01) / design.operatingDays
                         : line.useKtpa * 1000 * def.pelletYield;
                     return (
                       <tr key={line.id} className="border-t border-line/60">

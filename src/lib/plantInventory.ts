@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { FeedId } from "./feedCatalog";
+import { FEEDS, type FeedId } from "./feedCatalog";
 
 export type MachineLine = "cbg" | "pellet" | "briquette" | "both";
 export type MachineUnit = "TPH" | "m3" | "Nm3/h" | "kW";
@@ -59,6 +59,8 @@ export type InventoryConfig = {
   roadPct: number;
   greenPct: number;
   pelletPrices: Partial<Record<FeedId, number>>;
+  /** Plant design yield, tonnes of CBG per tonne of wet feed. */
+  plantYields: Partial<Record<FeedId, number>>;
   machines: MachineSpec[];
 };
 
@@ -131,6 +133,7 @@ export const DEFAULT_INVENTORY: InventoryConfig = {
   roadPct: 0.2,
   greenPct: 0.15,
   pelletPrices: { sawdust: 4500, bagasse: 2200, cotton: 2800, napier: 1800 },
+  plantYields: Object.fromEntries(FEEDS.filter((feed) => feed.cbg).map((feed) => [feed.id, feed.plantCbgTPerT])),
   machines: DEFAULT_MACHINES,
 };
 
@@ -168,6 +171,7 @@ function mergeInventory(raw: Partial<InventoryConfig> | null): InventoryConfig {
     ...DEFAULT_INVENTORY,
     ...raw,
     pelletPrices: { ...DEFAULT_INVENTORY.pelletPrices, ...raw?.pelletPrices },
+    plantYields: { ...DEFAULT_INVENTORY.plantYields, ...raw?.plantYields },
     machines,
   };
   return alignDigesterSize(merged);
@@ -241,6 +245,12 @@ export function useInventory() {
 
 export function machineById(inv: InventoryConfig, id: string) {
   return inv.machines.find((m) => m.id === id);
+}
+
+export function plantYieldTPerT(inv: InventoryConfig, id: FeedId) {
+  const saved = inv.plantYields?.[id];
+  if (saved != null && Number.isFinite(saved) && saved > 0) return saved;
+  return FEEDS.find((feed) => feed.id === id)?.plantCbgTPerT ?? 0;
 }
 
 export function newMachineId() {

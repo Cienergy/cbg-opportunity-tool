@@ -3,6 +3,7 @@ import { Button, Card, CardBody, CardHeader, Field, Input, PageIntro, Select } f
 import { useData } from "../lib/DataContext";
 import {
   newMachineId,
+  plantYieldTPerT,
   useInventory,
   type InventoryConfig,
   type MachineLine,
@@ -10,7 +11,7 @@ import {
   type MachineSpec,
   type MachineUnit,
 } from "../lib/plantInventory";
-import type { FeedId } from "../lib/feedCatalog";
+import { FEEDS, type FeedId } from "../lib/feedCatalog";
 import { ThresholdsPage } from "./ThresholdsPage";
 
 const NUMBER_FIELDS: { key: keyof InventoryConfig; label: string; step?: string }[] = [
@@ -169,6 +170,34 @@ export function InventoryPage() {
           ))}
         </CardBody>
       </Card>
+
+      {mode === "cbg" ? (
+        <Card>
+          <CardHeader
+            title="CBG design yield"
+            subtitle="Tonnes of CBG per tonne of wet feed. Technology Selection uses this yield to size feed intake and the digesters."
+          />
+          <CardBody className="grid gap-3 md:grid-cols-3">
+            {FEEDS.filter((feed) => feed.cbg).map((feed) => (
+              <Field key={feed.id} label={`${feed.label} (t CBG / t)`}>
+                <Input
+                  type="number"
+                  step="0.001"
+                  value={Number(plantYieldTPerT(inventory, feed.id).toFixed(4))}
+                  onChange={(e) => {
+                    const value = Number(e.target.value);
+                    if (!Number.isFinite(value) || value <= 0) return;
+                    setInventory({
+                      ...inventory,
+                      plantYields: { ...inventory.plantYields, [feed.id]: value },
+                    });
+                  }}
+                />
+              </Field>
+            ))}
+          </CardBody>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader title="Land settings" subtitle="Technology Selection uses these to break the plot into yards, vessels, roads, and green belt." />
