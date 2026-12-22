@@ -1,11 +1,11 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card, CardBody, CardHeader, PageIntro, Stat } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { defaultMix, designPlant } from "../lib/plantDesign";
 import { financePlant } from "../lib/plantFinance";
 import { useInventory } from "../lib/plantInventory";
-import { usePlantCase } from "../lib/plantCase";
+import { savePlantCase, syncMixToPool, usePlantCase } from "../lib/plantCase";
 import { locationHref, siteKey } from "../lib/SiteContext";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
 import { fmt } from "../lib/utils";
@@ -18,19 +18,50 @@ export function FinancePage() {
   const key = siteKey(site);
   const product = mode === "pellet" ? (saved?.siteKey === key && saved.product === "briquette" ? "briquette" : "pellet") : "cbg";
 
-  const design = useMemo(() => {
-    if (!district || !pool.length) return null;
-    const mix =
+  const mix = useMemo(() => {
+    if (!pool.length) return [];
+    const savedMix =
       saved?.siteKey === key && saved.mix.length && saved.product === product
         ? saved.mix
         : defaultMix(pool, product);
+    if (saved?.siteKey === key && saved.mix.length && saved.product === product) {
+      return syncMixToPool(savedMix, pool, product, saved.poolAvail);
+    }
+    return savedMix;
+  }, [pool, product, saved, key]);
+
+  const design = useMemo(() => {
+    if (!district || !mix.length) return null;
     return designPlant({
       product,
       mix,
       inv: inventory,
       targetOutputTpd: saved?.siteKey === key ? saved.targetOutputTpd : product === "cbg" ? 10 : 20,
     });
-  }, [district, pool, inventory, product, saved, key]);
+  }, [district, mix, inventory, product, saved, key]);
+
+  useEffect(() => {
+    if (!site || !mix.length) return;
+    const poolAvail = Object.fromEntries(pool.map((row) => [row.id, row.availableKtpa]));
+    const sameMix =
+      saved?.siteKey === key &&
+      saved.product === product &&
+      saved.mix.length === mix.length &&
+      saved.mix.every((line, i) => line.id === mix[i].id && Math.abs(line.useKtpa - mix[i].useKtpa) < 0.001);
+    const samePool =
+      saved?.poolAvail &&
+      pool.every((row) => Math.abs((saved.poolAvail?.[row.id] ?? -1) - row.availableKtpa) < 0.001);
+    if (sameMix && samePool) return;
+    savePlantCase({
+      state: site.state,
+      district: site.district,
+      siteKey: key,
+      product,
+      mix,
+      targetOutputTpd: saved?.siteKey === key ? saved.targetOutputTpd : product === "cbg" ? 10 : 20,
+      poolAvail,
+    });
+  }, [site, key, product, mix, pool, saved]);
 
   const finance = useMemo(() => {
     if (!design || !district) return null;
@@ -90,6 +121,35 @@ export function FinancePage() {
               hint={finance.pricePass ? "Feed price within cutoff" : "Feed price above cutoff"}
             />
           </div>
+
+          <Card>
+            <CardHeader
+              title="Machine and tank cost"
+              subtitle={`${fmt(design.land.acres, 2)} acres · ${fmt(design.land.totalM2, 0)} m² plot from the Technology Selection land breakup`}
+            />
+            <CardBody className="overflow-x-auto p-0">
+              <table className="w-full text-left text-sm">
+                <thead className="text-[11px] uppercase tracking-wide text-muted">
+                  <tr>
+                    <th className="px-4 py-2">Section</th>
+                    <th className="px-4 py-2">Machine</th>
+                    <th className="px-4 py-2">Count</th>
+                    <th className="px-4 py-2">Cost, INR lakh</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {design.machines.map((m) => (
+                    <tr key={m.id} className="border-t border-line/60">
+                      <td className="px-4 py-2 text-xs text-muted">{m.section}</td>
+                      <td className="px-4 py-2 font-medium text-navy">{m.name}</td>
+                      <td className="tabular px-4 py-2">{m.count}</td>
+                      <td className="tabular px-4 py-2">{fmt(m.costLakh, 1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardBody>
+          </Card>
 
           <Card>
             <CardHeader title="Feedstock bill" subtitle={`State code ${finance.stateCode}. Cutoff ₹ ${fmt(inventory.priceCutoff, 0)}/t.`} />
