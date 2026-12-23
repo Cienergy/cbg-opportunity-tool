@@ -78,7 +78,6 @@ export function ComparePinsPage() {
                     : "—"}
                 </div>
                 <div>Competitors {catchment ? catchment.competitors : "—"}</div>
-                <div>Score {catchment ? `${catchment.score} · ${catchment.band}` : "—"}</div>
                 <Link to={locationHref(pin)} className="inline-block font-semibold text-leaf">
                   Open suitability
                 </Link>

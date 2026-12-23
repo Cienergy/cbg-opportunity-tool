@@ -4,25 +4,21 @@ import { Download, MapPinned, Printer } from "lucide-react";
 import { IndiaMap } from "../components/IndiaMap";
 import {
   Button,
-  CapsBadge,
   Card,
   CardBody,
   CardHeader,
   Field,
   Input,
-  LevelPill,
   PageIntro,
   Select,
   Stat,
 } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import {
-  assessDistrict,
   districtKey,
   fmt,
   plantsInDistrict,
   rankDistricts,
-  type Pillar,
 } from "../lib/feasibility";
 import { buildGasCatchment } from "../lib/gasCatchment";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
@@ -41,7 +37,6 @@ export function DistrictPage() {
   const openedWithDistrict = useRef(Boolean(searchParams.get("state") && searchParams.get("district")));
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("");
-  const [activePillar, setActivePillar] = useState<string>("cultivation");
   const [agro, setAgro] = useState<AgroBundle | null>(null);
   const [agroLoading, setAgroLoading] = useState(false);
   const [latDraft, setLatDraft] = useState("");
@@ -188,11 +183,6 @@ export function DistrictPage() {
     [agro]
   );
 
-  const feasibility = useMemo(() => {
-    if (!data || !selected) return null;
-    return assessDistrict(selected, params, data.plants, catchment, mode, live);
-  }, [data, selected, params, catchment, mode, live]);
-
   const localPlants = useMemo(() => {
     if (!data || !selected) return [];
     return plantsInDistrict(data.plants, selected);
@@ -223,19 +213,11 @@ export function DistrictPage() {
     return m;
   }, [data, params, mode]);
 
-  useEffect(() => {
-    if (!feasibility) return;
-    if (!feasibility.pillars.some((p) => p.id === activePillar)) {
-      setActivePillar(feasibility.pillars[0]?.id || "cultivation");
-    }
-  }, [feasibility, activePillar]);
-
   if (loading) return <div className="py-16 text-center text-muted">Loading district intelligence…</div>;
-  if (error || !data || !selected || !feasibility || !catchment) {
+  if (error || !data || !selected || !catchment) {
     return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
   }
 
-  const active = feasibility.pillars.find((p) => p.id === activePillar) as Pillar | undefined;
   const gaRows = [...catchment.home, ...catchment.nearby];
 
   const locationHref = (() => {
@@ -360,11 +342,7 @@ export function DistrictPage() {
         <PageIntro
           eyebrow="District data"
           title={selected.district}
-          body={
-            <>
-              {selected.state} · {feasibility.summary}
-            </>
-          }
+          body={<>{selected.state}</>}
           action={
             <div className="no-print flex flex-wrap gap-2">
               <Button
@@ -387,7 +365,6 @@ export function DistrictPage() {
           }
         />
         <div className="mb-1 flex flex-wrap items-center gap-2">
-          <CapsBadge band={feasibility.band} score={feasibility.score} />
           <span className="rounded-lg border border-line/80 px-2.5 py-1 text-xs text-muted">
             {mode === "pellet" ? "Pellets" : "CBG"}
           </span>
@@ -409,11 +386,6 @@ export function DistrictPage() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <Stat
-            label="Site score"
-            value={feasibility.score}
-            hint="C–A–P–S · Cultivate · Aggregate · Process · Sell"
-          />
           <Stat
             label="Coordinates"
             value={
@@ -477,41 +449,6 @@ export function DistrictPage() {
             </div>
           </CardBody>
         </Card>
-
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {feasibility.pillars.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={cn(
-                "rounded-xl border border-line bg-card p-4 text-left transition hover:border-navy-2",
-                activePillar === p.id && "border-navy-2 ring-1 ring-navy-2/30"
-              )}
-              onClick={() => setActivePillar(p.id)}
-            >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted">{p.label}</span>
-                <LevelPill level={p.level} />
-              </div>
-              <div className="text-sm font-semibold text-navy">{p.headline}</div>
-              <div className="mt-1 text-xs text-muted">{p.detail}</div>
-            </button>
-          ))}
-        </div>
-
-        {active && (
-          <Card>
-            <CardHeader title={active.label} subtitle={active.headline} />
-            <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {active.metrics.map((m) => (
-                <div key={m.label}>
-                  <div className="text-xs text-muted">{m.label}</div>
-                  <div className="tabular text-sm font-semibold">{m.value}</div>
-                </div>
-              ))}
-            </CardBody>
-          </Card>
-        )}
 
         <Suspense
           fallback={
@@ -646,8 +583,7 @@ export function DistrictPage() {
             <Download className="h-4 w-4" /> Site memo
           </div>
           <p className="mt-2 text-sm text-muted">
-            {selected.district}, {selected.state} · {feasibility.band.toUpperCase()} ({feasibility.score}) · Mode{" "}
-            {mode.toUpperCase()}
+            {selected.district}, {selected.state} · Mode {mode.toUpperCase()}
           </p>
         </div>
       </section>

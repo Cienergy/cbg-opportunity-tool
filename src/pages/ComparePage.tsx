@@ -3,18 +3,16 @@ import { Link } from "react-router-dom";
 import { Plus, X } from "lucide-react";
 import {
   Button,
-  CapsBadge,
   Card,
   CardBody,
   CardHeader,
   Field,
   Input,
-  LevelPill,
   PageIntro,
   Select,
 } from "../components/ui";
 import { useData } from "../lib/DataContext";
-import { assessDistrict, districtKey, fmt, scoreMaPlant } from "../lib/feasibility";
+import { districtKey, fmt, scoreMaPlant } from "../lib/feasibility";
 import { matchesState } from "../lib/types";
 import { cn } from "../lib/utils";
 
@@ -32,14 +30,6 @@ export function ComparePage() {
       .filter(Boolean)
       .map((d) => d!);
   }, [data, compareIds]);
-
-  const dossiers = useMemo(() => {
-    if (!data) return [];
-    return selected.map((d) => ({
-      d,
-      feasibility: assessDistrict(d, params, data.plants, null, mode),
-    }));
-  }, [selected, data, params, mode]);
 
   const states = useMemo(() => {
     if (!data) return [] as string[];
@@ -226,7 +216,7 @@ export function ComparePage() {
             </div>
           </Card>
 
-          {dossiers.length === 0 ? (
+          {selected.length === 0 ? (
             <Card>
               <CardBody className="flex flex-col items-center gap-4 py-12 text-center">
                 <div className="max-w-sm">
@@ -245,14 +235,13 @@ export function ComparePage() {
             </Card>
           ) : (
             <div className="grid gap-4 lg:grid-cols-3">
-              {dossiers.map(({ d, feasibility }) => (
+              {selected.map((d) => (
                 <Card key={districtKey(d.state, d.district)} className="overflow-hidden">
                   <CardHeader
                     title={d.district}
                     subtitle={d.state || ""}
                     action={
                       <div className="flex items-center gap-2">
-                        <CapsBadge band={feasibility.band} score={feasibility.score} />
                         <button
                           type="button"
                           className="rounded-md p-1 text-muted hover:bg-canvas hover:text-navy"
@@ -265,19 +254,6 @@ export function ComparePage() {
                     }
                   />
                   <CardBody className="space-y-3">
-                    <p className="text-sm text-muted">{feasibility.summary}</p>
-                    {feasibility.pillars.map((p) => (
-                      <div
-                        key={p.id}
-                        className="flex items-start justify-between gap-2 rounded-lg bg-canvas px-3 py-2"
-                      >
-                        <div>
-                          <div className="text-xs font-medium text-navy">{p.label}</div>
-                          <div className="text-[11px] text-muted">{p.headline}</div>
-                        </div>
-                        <LevelPill level={p.level} />
-                      </div>
-                    ))}
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div className="rounded-lg border border-line p-2">
                         <div className="text-muted">

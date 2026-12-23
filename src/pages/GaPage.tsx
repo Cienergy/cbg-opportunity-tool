@@ -7,15 +7,13 @@ import {
   CardHeader,
   Field,
   Input,
-  LevelPill,
   PageIntro,
   Select,
   Stat,
-  CapsBadge,
   Fold,
 } from "../components/ui";
 import { useData } from "../lib/DataContext";
-import { assessGa, fmt, rankGas } from "../lib/feasibility";
+import { fmt, rankGas } from "../lib/feasibility";
 import { gaCoversDistrict } from "../lib/gasCatchment";
 import { matchesState, type GA } from "../lib/types";
 import { cn } from "../lib/utils";
@@ -25,7 +23,6 @@ export function GaPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("");
-  const [activePillar, setActivePillar] = useState<string>("demand");
 
   const ranked = useMemo(() => {
     if (!data) return [];
@@ -49,11 +46,6 @@ export function GaPage() {
     setQuery("");
     setStateFilter(g.state || "");
   };
-
-  const feasibility = useMemo(() => {
-    if (!selected) return null;
-    return assessGa(selected, params);
-  }, [selected, params]);
 
   const coveredDistricts = useMemo(() => {
     if (!data || !selected) return [];
@@ -100,11 +92,9 @@ export function GaPage() {
   }, [ranked]);
 
   if (loading) return <div className="py-16 text-center text-muted">Loading GAs…</div>;
-  if (error || !data || !selected || !feasibility) {
+  if (error || !data || !selected) {
     return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
   }
-
-  const active = feasibility.pillars.find((p) => p.id === activePillar);
 
   return (
     <div className="grid gap-4 xl:grid-cols-[320px_1fr]">
@@ -163,10 +153,9 @@ export function GaPage() {
           title={selected.area}
           body={
             <>
-              {selected.state} · {selected.entity} · {feasibility.summary}
+              {selected.state} · {selected.entity}
             </>
           }
-          action={<CapsBadge band={feasibility.band} score={feasibility.score} />}
         />
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -175,40 +164,6 @@ export function GaPage() {
           <Stat label="Biomass" value={`${fmt(selected.netSurplusKtpa, 0)} KTPA`} />
           <Stat label="Plants" value={String(selected.plantCount)} />
         </div>
-
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {feasibility.pillars.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={cn(
-                "rounded-xl border border-line bg-card p-4 text-left",
-                activePillar === p.id && "border-navy-2 ring-1 ring-navy-2/30"
-              )}
-              onClick={() => setActivePillar(p.id)}
-            >
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs uppercase text-muted">{p.label}</span>
-                <LevelPill level={p.level} />
-              </div>
-              <div className="text-sm font-semibold">{p.headline}</div>
-            </button>
-          ))}
-        </div>
-
-        {active && (
-          <Card>
-            <CardHeader title={active.label} subtitle={active.headline} />
-            <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {active.metrics.map((m) => (
-                <div key={m.label}>
-                  <div className="text-xs text-muted">{m.label}</div>
-                  <div className="tabular text-sm font-semibold">{m.value}</div>
-                </div>
-              ))}
-            </CardBody>
-          </Card>
-        )}
 
         <Fold title="Covered districts">
           <p className="text-xs text-muted">{coveredDistricts.length} matched from GA area string</p>

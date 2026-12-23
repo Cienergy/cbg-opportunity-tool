@@ -4,14 +4,12 @@ import { LocationMap } from "../components/LocationMap";
 import { MapLayerPanel } from "../components/MapLayerPanel";
 import {
   Button,
-  CapsBadge,
   Card,
   CardBody,
   CardHeader,
   Field,
   Fold,
   Input,
-  LevelPill,
   PageIntro,
   Select,
   Stat,
@@ -62,7 +60,6 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
   });
   const [agro, setAgro] = useState<AgroBundle | null>(null);
   const [agroLoading, setAgroLoading] = useState(false);
-  const [activeFactor, setActiveFactor] = useState("cultivation");
 
   const state = searchParams.get("state") || "";
   const district = searchParams.get("district") || "";
@@ -224,9 +221,8 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
       host: selectedDistrict,
       params,
       mode,
-      live,
     });
-  }, [data, selectedDistrict, center, radiusKm, params, mode, live]);
+  }, [data, selectedDistrict, center, radiusKm, params, mode]);
 
   const gasCatchment = useMemo(() => {
     if (!data || !selectedDistrict || !catchment) return null;
@@ -303,7 +299,6 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
 
   const isPellet = mode === "pellet";
   const modeLabel = isPellet ? "Pellets" : "CBG";
-  const activeCaps = catchment.caps.factors.find((f) => f.id === activeFactor) || catchment.caps.factors[0];
   const viewedPin =
     pins.find(
       (pin) =>
@@ -370,7 +365,6 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
                 }}
               />
             ) : null}
-            <CapsBadge band={catchment.band} score={catchment.score} />
           </div>
         }
       />
@@ -487,7 +481,13 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
       ) : null}
 
       {section !== "demand" ? (
-      <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.9fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.85fr)]">
+      <div
+        className={cn(
+          "grid min-w-0 items-stretch gap-4",
+          section === "feedstock" &&
+            "lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.9fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.85fr)]"
+        )}
+      >
         <Card className="min-w-0 overflow-hidden lg:h-[min(72dvh,740px)]">
           <div className="relative h-[min(68dvh,560px)] min-h-[420px] w-full lg:h-full">
             <div className="absolute inset-0">
@@ -627,12 +627,9 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
 
       {section === "feedstock" ? (
       <Fold title={`Feedstock · ${center.label}`} defaultOpen>
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-xs text-muted">
-            {selectedDistrict.district}, {selectedDistrict.state} · {radiusKm} km · {catchment.summary}
-          </p>
-          <CapsBadge band={catchment.band} score={catchment.score} />
-        </div>
+        <p className="text-xs text-muted">
+          {selectedDistrict.district}, {selectedDistrict.state} · {radiusKm} km · {catchment.summary}
+        </p>
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <Stat
@@ -901,7 +898,6 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
             <Stat label="Crop production" value={`${fmt(catchment.cropProductionKtpa, 0)} KTPA`} hint={`${catchment.talukas.length} talukas in radius`} />
             <Stat label="Napier / energy crop" value={`${fmt(catchment.napierKtpa, 1)} KTPA`} />
             <Stat label="Top crop" value={catchment.topCrop?.label || "—"} hint={catchment.topCrop ? `${fmt(catchment.topCrop.ktpa, 0)} KTPA residue` : "No crop residue"} />
-            <Stat label="Cultivation score" value={catchment.score} hint={catchment.band.toUpperCase()} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
@@ -924,39 +920,6 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
             </div>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {catchment.caps.factors.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={cn(
-                  "rounded-xl border border-line bg-card p-4 text-left transition hover:border-navy-2",
-                  activeFactor === p.id && "border-navy-2 ring-1 ring-navy-2/30"
-                )}
-                onClick={() => setActiveFactor(p.id)}
-              >
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium uppercase tracking-wide text-muted">
-                    {p.letter} · {p.label}
-                  </span>
-                  <LevelPill level={p.level} />
-                </div>
-                <div className="text-sm font-semibold text-navy">{p.headline}</div>
-                <div className="mt-1 text-xs text-muted">{p.detail}</div>
-              </button>
-            ))}
-          </div>
-
-          {activeCaps && (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {activeCaps.metrics.map((m) => (
-                <div key={m.label}>
-                  <div className="text-xs text-muted">{m.label}</div>
-                  <div className="tabular text-sm font-semibold">{m.value}</div>
-                </div>
-              ))}
-            </div>
-          )}
           <div className="max-h-80 overflow-auto rounded-xl border border-line/70">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-card text-xs text-muted">

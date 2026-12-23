@@ -134,48 +134,6 @@ export function Field({
   );
 }
 
-export function CapsBadge({
-  band,
-  score,
-}: {
-  band: "high" | "med" | "low";
-  score?: number;
-}) {
-  const label = band === "high" ? "High" : band === "med" ? "Med" : "Low";
-  const styles =
-    band === "high"
-      ? "bg-invest-bg text-invest"
-      : band === "med"
-        ? "bg-watch-bg text-watch"
-        : "bg-pass-bg text-pass";
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold tracking-wide",
-        styles
-      )}
-    >
-      {label}
-      {score != null ? <span className="tabular opacity-80">{score}</span> : null}
-    </span>
-  );
-}
-
-/** @deprecated use CapsBadge */
-export function VerdictBadge({
-  band,
-  verdict,
-  score,
-}: {
-  band?: "high" | "med" | "low";
-  verdict?: "high" | "med" | "low" | string;
-  score?: number;
-}) {
-  const b = (band || verdict || "med") as "high" | "med" | "low";
-  const normalized = b === "high" || b === "med" || b === "low" ? b : "med";
-  return <CapsBadge band={normalized} score={score} />;
-}
-
 export function LevelPill({ level }: { level: string }) {
   const normalized =
     level === "strong" || level === "high"

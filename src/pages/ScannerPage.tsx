@@ -4,7 +4,6 @@ import { MapPinned } from "lucide-react";
 import { ScanMap } from "../components/ScanMap";
 import {
   Button,
-  CapsBadge,
   Card,
   CardBody,
   CardHeader,
@@ -344,10 +343,7 @@ export function ScannerPage() {
                       </div>
                     </td>
                     <td className="px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <span className="tabular font-semibold">{s.score}</span>
-                        <CapsBadge band={s.band} />
-                      </div>
+                      <span className="tabular font-semibold">{s.score}</span>
                     </td>
                     <td className="px-3 py-2 text-xs">
                       <div className="tabular font-medium">
@@ -404,7 +400,6 @@ export function ScannerPage() {
           <CardHeader
             title={`Taluka · ${selected.taluka.taluka}`}
             subtitle={`District ${selected.taluka.district}, ${selected.taluka.state} · ${filters.radiusKm} km radius`}
-            action={<CapsBadge band={selected.band} score={selected.score} />}
           />
           <CardBody className="space-y-4">
             <p className="text-sm text-muted">{selected.summary}</p>
@@ -431,11 +426,7 @@ export function ScannerPage() {
                     : `${selected.plantsInRadius} plants in nearby districts`
                 }
               />
-              <Stat
-                label="Score"
-                value={selected.score}
-                hint={selected.band.toUpperCase()}
-              />
+              <Stat label="Score" value={selected.score} />
             </div>
 
             <Fold title="Screening checks">
