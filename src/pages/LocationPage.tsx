@@ -79,6 +79,8 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
   const pinLon = searchParams.get("lon");
   const pinLabel = searchParams.get("pin") || "";
   const activeKey = siteId(site);
+  const activeKeyRef = useRef(activeKey);
+  activeKeyRef.current = activeKey;
   const pinnedHere = Boolean(
     site &&
       pinLat &&
@@ -111,14 +113,17 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
     setSearchParams(next, { replace: true });
   }, [activeKey, site, searchParams, setSearchParams]);
 
+  // Follow the coordinates in the URL. Do not re-run this when the active pin
+  // changes: a header switch updates the active pin before the URL, and the
+  // previous coordinates would immediately switch the pin back.
   useEffect(() => {
     if (!pinLat || !pinLon) return;
     const match = pins.find(
       (pin) =>
         Math.abs(pin.lat - Number(pinLat)) < 0.0002 && Math.abs(pin.lon - Number(pinLon)) < 0.0002
     );
-    if (match && siteId(match) !== activeKey) activateSite(siteId(match));
-  }, [pinLat, pinLon, pins, activeKey, activateSite]);
+    if (match && siteId(match) !== activeKeyRef.current) activateSite(siteId(match));
+  }, [pinLat, pinLon, pins, activateSite]);
 
   const followedRadius = useRef<number | null>(null);
   useEffect(() => {
