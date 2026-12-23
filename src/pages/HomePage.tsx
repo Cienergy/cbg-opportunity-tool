@@ -44,7 +44,7 @@ export function HomePage() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
-      <section className="relative overflow-hidden rounded-[28px] border border-line/70 bg-card/95 px-6 py-8 md:px-8 md:py-9">
+      <section className="relative overflow-hidden rounded-[28px] border border-line/70 bg-card/95 px-4 py-6 sm:px-6 sm:py-8 md:px-8 md:py-9">
         <div className="canopy-home-field pointer-events-none absolute inset-y-0 right-0 w-2/3 opacity-80" aria-hidden />
         <div className="relative flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-mist px-2.5 py-1 text-[11px] font-semibold text-navy">{business}</span>
@@ -57,14 +57,14 @@ export function HomePage() {
             </Link>
           ) : null}
         </div>
-        <h1 className="relative mt-4 max-w-xl font-display text-4xl font-semibold tracking-tight text-navy md:text-5xl">
+        <h1 className="relative mt-4 max-w-xl font-display text-3xl font-semibold tracking-tight text-navy sm:text-4xl md:text-5xl">
           Bioenergy Intelligence Platform
         </h1>
         <p className="relative mt-3 max-w-md text-base text-navy/80">Find a site, size the plant, and read the case.</p>
         <Link
           to="/location"
           onMouseEnter={() => ensureDataset()}
-          className="relative mt-6 inline-flex items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white"
+          className="relative mt-6 inline-flex max-w-full items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white"
         >
           Start with a location
           <ArrowRight className="h-4 w-4" />
@@ -96,7 +96,7 @@ export function HomePage() {
 
       <section>
         <h2 className="mb-3 font-display text-2xl font-semibold text-navy">Modules</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {PLATFORM_MODULES.map((mod) => {
             const Icon = MODULE_ICONS[mod.id as keyof typeof MODULE_ICONS];
             return (

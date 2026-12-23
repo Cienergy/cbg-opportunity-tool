@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import {
   Command,
@@ -8,9 +7,7 @@ import {
   LandPlot,
   Leaf,
   MapPinned,
-  Menu,
   Sprout,
-  X,
 } from "lucide-react";
 import { useData } from "../lib/DataContext";
 import { locationHref, useSite } from "../lib/SiteContext";
@@ -46,7 +43,6 @@ export function Layout() {
   const { site } = useSite();
   const { pathname } = useLocation();
   const active = moduleForPath(pathname);
-  const [navOpen, setNavOpen] = useState(false);
 
   const warmTool = (to: string) => {
     if (to !== "/") ensureDataset();
@@ -58,63 +54,35 @@ export function Layout() {
       <div className="canopy-contours pointer-events-none fixed inset-0 opacity-80" aria-hidden />
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-[1760px]">
-        {navOpen ? (
-          <button
-            type="button"
-            className="fixed inset-0 z-40 bg-navy/30 md:hidden"
-            aria-label="Close navigation"
-            onClick={() => setNavOpen(false)}
-          />
-        ) : null}
-
-        <aside
-          className={cn(
-            "no-print z-50 h-screen w-[248px] shrink-0 flex-col border-r border-line bg-[#f4faf6] px-3 py-5",
-            navOpen ? "fixed inset-y-0 left-0 flex shadow-xl" : "hidden",
-            "md:sticky md:top-0 md:flex md:shadow-none xl:w-[268px]"
-          )}
-        >
-          <div className="mb-6 flex items-start gap-2 px-2">
-            <Link to="/" className="flex min-w-0 flex-1 items-center gap-3" onClick={() => setNavOpen(false)}>
-              <img
-                src={`${import.meta.env.BASE_URL}cienergy-mark.png`}
-                alt="Cienergy"
-                className="h-9 w-auto"
-              />
-              <div className="min-w-0">
-                <div className="font-display text-[15px] font-semibold leading-tight tracking-tight text-navy">
-                  Bioenergy Intelligence Platform
-                </div>
-                <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
-                  Cienergy
-                </div>
+        <aside className="no-print sticky top-0 flex h-screen w-[188px] shrink-0 flex-col border-r border-line bg-[#f4faf6] px-2 py-4 sm:w-[220px] sm:px-3 sm:py-5 xl:w-[268px]">
+          <Link to="/" className="mb-4 flex items-center gap-2 px-1 sm:mb-6 sm:gap-3 sm:px-2">
+            <img
+              src={`${import.meta.env.BASE_URL}cienergy-mark.png`}
+              alt="Cienergy"
+              className="h-8 w-auto sm:h-9"
+            />
+            <div className="min-w-0">
+              <div className="font-display text-[13px] font-semibold leading-tight tracking-tight text-navy sm:text-[15px]">
+                Bioenergy Intelligence Platform
               </div>
-            </Link>
-            <button
-              type="button"
-              className="rounded-lg p-1 text-muted hover:text-navy md:hidden"
-              aria-label="Close navigation"
-              onClick={() => setNavOpen(false)}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+              <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
+                Cienergy
+              </div>
+            </div>
+          </Link>
 
-          <nav
-            className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1"
-            onClick={() => setNavOpen(false)}
-          >
+          <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
             <NavLink
               to="/"
               end
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-navy/80 transition hover:bg-mist/80 hover:text-navy",
+                  "flex items-center gap-2 rounded-xl px-2 py-2 text-sm text-navy/80 transition hover:bg-mist/80 hover:text-navy sm:gap-2.5 sm:px-3 sm:py-2.5",
                   isActive && "bg-mist font-semibold text-navy"
                 )
               }
             >
-              <Home className="h-4 w-4 opacity-80" />
+              <Home className="h-4 w-4 shrink-0 opacity-80" />
               Home
             </NavLink>
 
@@ -129,7 +97,7 @@ export function Layout() {
                     onFocus={() => warmTool(mod.to)}
                     className={() =>
                       cn(
-                        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-navy/80 transition hover:bg-mist/80 hover:text-navy",
+                        "flex items-center gap-2 rounded-xl px-2 py-2 text-[13px] text-navy/80 transition hover:bg-mist/80 hover:text-navy sm:gap-2.5 sm:px-3 sm:text-sm",
                         selected && "bg-mist font-semibold text-navy"
                       )
                     }
@@ -137,13 +105,13 @@ export function Layout() {
                     <Icon className="h-4 w-4 shrink-0 opacity-80" />
                     <span className="leading-snug">{mod.navLabel}</span>
                     {mod.pending ? (
-                      <span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      <span className="ml-auto hidden text-[10px] font-semibold uppercase tracking-wide text-muted sm:inline">
                         Soon
                       </span>
                     ) : null}
                   </NavLink>
                   {selected && mod.sections.length > 1 ? (
-                    <div className="mt-1 ml-4 flex flex-col gap-0.5 border-l border-line/70 pl-3">
+                    <div className="mt-1 ml-3 flex flex-col gap-0.5 border-l border-line/70 pl-2 sm:ml-4 sm:pl-3">
                       {mod.sections.map((section) => (
                         <NavLink
                           key={section.to}
@@ -167,7 +135,7 @@ export function Layout() {
             })}
           </nav>
 
-          <div className="mt-4 space-y-3 border-t border-line/70 pt-4">
+          <div className="mt-3 space-y-2 border-t border-line/70 pt-3 sm:mt-4 sm:space-y-3 sm:pt-4">
             <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
               Business
             </div>
@@ -175,7 +143,7 @@ export function Layout() {
               <button
                 type="button"
                 className={cn(
-                  "rounded-lg px-2 py-2 text-xs font-semibold",
+                  "rounded-lg px-1 py-2 text-[11px] font-semibold sm:px-2 sm:text-xs",
                   mode === "cbg" ? "bg-navy text-white" : "text-muted hover:text-navy"
                 )}
                 onClick={() => setMode("cbg")}
@@ -185,7 +153,7 @@ export function Layout() {
               <button
                 type="button"
                 className={cn(
-                  "rounded-lg px-2 py-2 text-xs font-semibold",
+                  "rounded-lg px-1 py-2 text-[11px] font-semibold sm:px-2 sm:text-xs",
                   mode === "pellet" ? "bg-navy text-white" : "text-muted hover:text-navy"
                 )}
                 onClick={() => setMode("pellet")}
@@ -194,7 +162,7 @@ export function Layout() {
               </button>
             </div>
             {meta ? (
-              <div className="px-1 text-[11px] text-muted">
+              <div className="hidden px-1 text-[11px] text-muted sm:block">
                 {meta.districtCount} districts · {meta.talukaCount ?? 0} talukas
               </div>
             ) : null}
@@ -203,28 +171,8 @@ export function Layout() {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="no-print sticky top-0 z-40 border-b border-line/60 bg-card/85 backdrop-blur-md">
-            <div className="flex items-center gap-3 px-4 py-2.5">
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-line/80 bg-white/80 px-2.5 py-1.5 text-xs font-semibold text-navy md:hidden"
-                aria-expanded={navOpen}
-                aria-label="Open navigation"
-                onClick={() => setNavOpen(true)}
-              >
-                <Menu className="h-4 w-4" />
-                Menu
-              </button>
-
-              <Link to="/" className="flex min-w-0 items-center gap-2 md:hidden">
-                <img
-                  src={`${import.meta.env.BASE_URL}cienergy-mark.png`}
-                  alt="Cienergy"
-                  className="h-8 w-auto"
-                />
-                <span className="hidden truncate text-sm font-semibold text-navy min-[420px]:inline">Bioenergy Intelligence Platform</span>
-              </Link>
-
-              <div className="hidden min-w-0 text-sm text-muted md:block">
+            <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
+              <div className="min-w-0 text-sm text-muted">
                 {active ? (
                   <span className="font-semibold text-navy">{active.title}</span>
                 ) : (
@@ -242,42 +190,18 @@ export function Layout() {
                 </Link>
               ) : null}
 
-              <div className="ml-auto flex items-center gap-2">
-                <div className="flex rounded-lg border border-line/80 bg-white/70 p-0.5 md:hidden">
-                  <button
-                    type="button"
-                    className={cn(
-                      "rounded-md px-2.5 py-1 text-xs font-semibold",
-                      mode === "cbg" ? "bg-navy text-white" : "text-muted"
-                    )}
-                    onClick={() => setMode("cbg")}
-                  >
-                    CBG
-                  </button>
-                  <button
-                    type="button"
-                    className={cn(
-                      "rounded-md px-2.5 py-1 text-xs font-semibold",
-                      mode === "pellet" ? "bg-navy text-white" : "text-muted"
-                    )}
-                    onClick={() => setMode("pellet")}
-                  >
-                    Pellets
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 rounded-lg border border-line/80 bg-white/70 px-2 py-1.5 text-xs text-muted hover:text-navy"
-                  onClick={() =>
-                    window.dispatchEvent(
-                      new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true })
-                    )
-                  }
-                >
-                  <Command className="h-3.5 w-3.5" />
-                  K
-                </button>
-              </div>
+              <button
+                type="button"
+                className="ml-auto inline-flex items-center gap-1 rounded-lg border border-line/80 bg-white/70 px-2 py-1.5 text-xs text-muted hover:text-navy"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true })
+                  )
+                }
+              >
+                <Command className="h-3.5 w-3.5" />
+                K
+              </button>
             </div>
 
             {active && active.sections.length > 1 ? (
@@ -301,7 +225,7 @@ export function Layout() {
             ) : null}
           </header>
 
-          <main className="animate-fade min-w-0 flex-1 px-4 py-5 md:px-6 lg:px-8">
+          <main className="animate-fade min-w-0 flex-1 px-3 py-4 sm:px-4 sm:py-5 md:px-6 lg:px-8">
             <ErrorBoundary label="This page hit a problem" resetKey={pathname}>
               <Outlet />
             </ErrorBoundary>
