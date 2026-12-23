@@ -62,8 +62,8 @@ export function Layout() {
     <div className="canopy-grain relative min-h-screen text-ink">
       <div className="canopy-contours pointer-events-none fixed inset-0 opacity-80" aria-hidden />
 
-      <div className="relative mx-auto flex min-h-screen w-full max-w-[1760px]">
-        <aside className="no-print sticky top-0 flex h-screen w-[188px] shrink-0 flex-col border-r border-line bg-[#f4faf6] px-2 py-4 sm:w-[220px] sm:px-3 sm:py-5 xl:w-[268px]">
+      <div className="relative mx-auto flex min-h-screen w-full max-w-[1760px] flex-col md:flex-row">
+        <aside className="no-print z-30 flex w-full shrink-0 flex-col border-b border-line bg-[#f4faf6] px-2 py-3 md:sticky md:top-0 md:h-screen md:w-[220px] md:border-r md:border-b-0 md:px-3 md:py-5 xl:w-[268px]">
           <Link to="/" className="mb-4 flex items-center gap-2 px-1 sm:mb-6 sm:gap-3 sm:px-2">
             <img
               src={`${import.meta.env.BASE_URL}cienergy-mark.png`}
@@ -80,7 +80,7 @@ export function Layout() {
             </div>
           </Link>
 
-          <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
+          <nav className="flex min-h-0 gap-1 overflow-x-auto pr-1 md:flex-1 md:flex-col md:overflow-y-auto md:overflow-x-hidden">
             <NavLink
               to="/"
               end
@@ -99,7 +99,7 @@ export function Layout() {
               const Icon = MODULE_ICONS[mod.id as keyof typeof MODULE_ICONS];
               const selected = active?.id === mod.id;
               return (
-                <div key={mod.id} className="pt-1">
+                <div key={mod.id} className="shrink-0 pt-1 md:shrink">
                   <NavLink
                     to={mod.id === "feedstock" ? sectionHref(mod.to, search) : mod.to}
                     onMouseEnter={() => warmTool(mod.to)}
@@ -120,7 +120,7 @@ export function Layout() {
                     ) : null}
                   </NavLink>
                   {selected && mod.sections.length > 1 ? (
-                    <div className="mt-1 ml-3 flex flex-col gap-0.5 border-l border-line/70 pl-2 sm:ml-4 sm:pl-3">
+                    <div className="mt-1 ml-3 hidden flex-col gap-0.5 border-l border-line/70 pl-2 md:flex sm:ml-4 sm:pl-3">
                       {mod.sections.map((section) => (
                         <NavLink
                           key={section.to}
@@ -143,8 +143,8 @@ export function Layout() {
             })}
           </nav>
 
-          <div className="mt-3 space-y-2 border-t border-line/70 pt-3 sm:mt-4 sm:space-y-3 sm:pt-4">
-            <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+          <div className="mt-3 flex items-center gap-2 border-t border-line/70 pt-3 md:mt-4 md:block md:space-y-3 md:pt-4">
+            <div className="hidden px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted md:block">
               Business
             </div>
             <div className="grid grid-cols-2 gap-1 rounded-xl border border-line/80 bg-white/70 p-1">

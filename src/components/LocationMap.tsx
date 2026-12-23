@@ -11,10 +11,11 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { styleForBasemap, type BasemapId } from "../lib/basemaps";
 import { pointsBounds, renderSurplusHeat } from "../lib/biomassHeat";
+import { fitCatchment } from "../lib/mapCamera";
 import type { ClosedPlant, PelletUnit, Taluka } from "../lib/types";
+import { MapFallback, canUseWebGL } from "./MapFallback";
 
 export type MapMarker = { lat: number; lon: number; label: string; weight?: number };
-import { MapFallback, canUseWebGL } from "./MapFallback";
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -66,6 +67,15 @@ function bhuvanTileUrl(layer: string) {
   return `/api/bhuvan?action=proxy&layer=${encodeURIComponent(layer)}&bbox={bbox-epsg-3857}`;
 }
 
+function centerPin() {
+  const el = document.createElement("div");
+  el.style.width = "22px";
+  el.style.height = "30px";
+  el.innerHTML =
+    '<svg viewBox="0 0 24 32" width="22" height="30" aria-hidden="true"><path d="M12 1C6.5 1 2 5.4 2 10.8 2 18.2 12 31 12 31s10-12.8 10-20.2C22 5.4 17.5 1 12 1z" fill="#dc2626" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="11" r="3.4" fill="#fff"/></svg>';
+  return el;
+}
+
 export function LocationMap({
   center,
   radiusKm,
@@ -84,6 +94,10 @@ export function LocationMap({
   const mapRef = useRef<MaplibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const onPickRef = useRef(onPick);
+  const syncRef = useRef<() => void>(() => {});
+  const fittedKey = useRef("");
+  const userMoved = useRef(false);
+  const programmatic = useRef(false);
   const [unsupported, setUnsupported] = useState(() => !canUseWebGL());
   useEffect(() => {
     onPickRef.current = onPick;
@@ -112,16 +126,30 @@ export function LocationMap({
     }
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     map.on("click", (e: MapLayerMouseEvent) => onPickRef.current?.(e.lngLat.lat, e.lngLat.lng));
-    map.on("load", () => map.resize());
+    map.on("movestart", (e) => {
+      if (!programmatic.current && (e as { originalEvent?: unknown }).originalEvent) userMoved.current = true;
+    });
+    map.on("load", () => {
+      map.resize();
+      syncRef.current();
+    });
     // Soft errors (tile blips) must not blank the whole map
     map.on("error", (e) => {
       const msg = String((e as { error?: { message?: string } }).error?.message || "");
       if (/webgl|context lost|failed to initialize/i.test(msg)) setUnsupported(true);
     });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => map.resize()) : null;
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            map.resize();
+            if (!userMoved.current) syncRef.current();
+          })
+        : null;
     ro?.observe(ref.current);
     requestAnimationFrame(() => map.resize());
     mapRef.current = map;
+    fittedKey.current = "";
+    userMoved.current = false;
     return () => {
       ro?.disconnect();
       markersRef.current.forEach((m) => m.remove());
@@ -138,6 +166,7 @@ export function LocationMap({
     if (!map) return;
 
     const sync = () => {
+      if (!map.getSource("radius") && !map.isStyleLoaded()) return;
       const circle = circlePolygon(center.lat, center.lon, radiusKm);
       const radiusSrc = map.getSource("radius") as GeoJSONSource | undefined;
       if (radiusSrc) radiusSrc.setData(circle);
@@ -315,11 +344,10 @@ export function LocationMap({
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
 
-      const centerEl = document.createElement("div");
-      centerEl.className =
-        "h-3.5 w-3.5 rounded-full border-2 border-white bg-sky-500 shadow-[0_0_0_3px_rgba(14,165,233,0.35)]";
       markersRef.current.push(
-        new Marker({ element: centerEl }).setLngLat([center.lon, center.lat]).addTo(map)
+        new Marker({ element: centerPin(), anchor: "bottom" })
+          .setLngLat([center.lon, center.lat])
+          .addTo(map)
       );
 
       for (const p of pellets.slice(0, 80)) {
@@ -352,14 +380,31 @@ export function LocationMap({
         markersRef.current.push(new Marker({ element: el }).setLngLat([d.lon, d.lat]).addTo(map));
       }
 
-      map.easeTo({
-        center: [center.lon, center.lat],
-        zoom: radiusKm > 120 ? 6.2 : radiusKm > 60 ? 7 : 8,
-      });
+      const fitKey = `${center.lat.toFixed(5)},${center.lon.toFixed(5)},${radiusKm}`;
+      if (fittedKey.current !== fitKey) {
+        fittedKey.current = fitKey;
+        userMoved.current = false;
+        programmatic.current = true;
+        fitCatchment(map, center.lat, center.lon, radiusKm);
+        const done = () => {
+          programmatic.current = false;
+        };
+        map.once("moveend", done);
+        window.setTimeout(done, 600);
+      } else if (!userMoved.current) {
+        programmatic.current = true;
+        fitCatchment(map, center.lat, center.lon, radiusKm, 0);
+        const done = () => {
+          programmatic.current = false;
+        };
+        map.once("moveend", done);
+        window.setTimeout(done, 80);
+      }
     };
 
-    if (map.isStyleLoaded()) sync();
-    else map.once("load", sync);
+    syncRef.current = sync;
+    // Sources exist after the first paint even while tiles are still loading.
+    if (map.getSource("radius") || map.isStyleLoaded()) sync();
   }, [center.lat, center.lon, radiusKm, talukas, napierTalukas, pellets, closed, plants, demand, showBhuvan, bhuvanLayer]);
 
   if (unsupported) return <MapFallback height="100%" />;
