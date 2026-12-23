@@ -11,6 +11,7 @@ import {
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { streetStyle } from "../lib/basemaps";
+import { fitCatchment } from "../lib/mapCamera";
 import type { TalukaSuggestion } from "../lib/scanLocations";
 import { MapFallback, canUseWebGL } from "./MapFallback";
 
@@ -56,6 +57,10 @@ export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 
   const mapRef = useRef<MaplibreMap | null>(null);
   const popupRef = useRef<Popup | null>(null);
   const onSelectRef = useRef(onSelect);
+  const syncRef = useRef<() => void>(() => {});
+  const fittedKey = useRef("");
+  const userMoved = useRef(false);
+  const programmatic = useRef(false);
   const [unsupported, setUnsupported] = useState(() => !canUseWebGL());
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -72,15 +77,29 @@ export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 
         attributionControl: false,
       });
       map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-      map.on("load", () => map.resize());
+      map.on("movestart", (e) => {
+        if (!programmatic.current && (e as { originalEvent?: unknown }).originalEvent) userMoved.current = true;
+      });
+      map.on("load", () => {
+        map.resize();
+        syncRef.current();
+      });
       map.on("error", (e) => {
         const msg = String((e as { error?: { message?: string } }).error?.message || "");
         if (/webgl|context lost|failed to initialize/i.test(msg)) setUnsupported(true);
       });
-      const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => map.resize()) : null;
+      const ro =
+        typeof ResizeObserver !== "undefined"
+          ? new ResizeObserver(() => {
+              map.resize();
+              if (!userMoved.current) syncRef.current();
+            })
+          : null;
       ro?.observe(ref.current);
       requestAnimationFrame(() => map.resize());
       mapRef.current = map;
+      fittedKey.current = "";
+      userMoved.current = false;
       return () => {
         ro?.disconnect();
         popupRef.current?.remove();
@@ -97,6 +116,7 @@ export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 
     if (!map) return;
 
     const sync = () => {
+      if (!map.getSource("scan-pins") && !map.isStyleLoaded()) return;
       const features = suggestions
         .filter((s) => s.taluka.lat != null && s.taluka.lon != null)
         .map((s) => ({
@@ -213,10 +233,19 @@ export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 
           )
           .addTo(map);
 
-        map.easeTo({
-          center: [selected.taluka.lon, selected.taluka.lat],
-          zoom: radiusKm > 150 ? 6.2 : radiusKm > 80 ? 7 : 8,
-        });
+        const fitKey = `${selected.id},${radiusKm}`;
+        if (fittedKey.current !== fitKey || !userMoved.current) {
+          const fresh = fittedKey.current !== fitKey;
+          fittedKey.current = fitKey;
+          if (fresh) userMoved.current = false;
+          programmatic.current = true;
+          fitCatchment(map, selected.taluka.lat, selected.taluka.lon, radiusKm, fresh ? 450 : 0);
+          const done = () => {
+            programmatic.current = false;
+          };
+          map.once("moveend", done);
+          window.setTimeout(done, fresh ? 600 : 80);
+        }
       } else if (features.length) {
         const empty: FeatureCollection = {
           type: "FeatureCollection",
@@ -225,20 +254,30 @@ export function ScanMap({ suggestions, selectedId, radiusKm, onSelect, height = 
         const rSrc = map.getSource("scan-radius") as GeoJSONSource | undefined;
         if (rSrc) rSrc.setData(empty);
         popupRef.current?.remove();
-        const lngs = features.map((f) => f.geometry.coordinates[0]);
-        const lats = features.map((f) => f.geometry.coordinates[1]);
-        map.fitBounds(
-          [
-            [Math.min(...lngs), Math.min(...lats)],
-            [Math.max(...lngs), Math.max(...lats)],
-          ],
-          { padding: 48, maxZoom: 8 }
-        );
+        const fitKey = `all:${features.length}`;
+        if (!userMoved.current) {
+          fittedKey.current = fitKey;
+          const lngs = features.map((f) => f.geometry.coordinates[0]);
+          const lats = features.map((f) => f.geometry.coordinates[1]);
+          programmatic.current = true;
+          map.fitBounds(
+            [
+              [Math.min(...lngs), Math.min(...lats)],
+              [Math.max(...lngs), Math.max(...lats)],
+            ],
+            { padding: 48, maxZoom: 8 }
+          );
+          const done = () => {
+            programmatic.current = false;
+          };
+          map.once("moveend", done);
+          window.setTimeout(done, 600);
+        }
       }
     };
 
-    if (map.isStyleLoaded()) sync();
-    else map.once("load", sync);
+    syncRef.current = sync;
+    if (map.getSource("scan-pins") || map.isStyleLoaded()) sync();
   }, [suggestions, selectedId, radiusKm]);
 
   if (unsupported) return <MapFallback height={height} />;

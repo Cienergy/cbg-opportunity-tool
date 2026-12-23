@@ -55,9 +55,14 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
     feedstock: true,
     competition: true,
     gasDemand: true,
-    napier: false,
+    napier: section === "cultivation",
     bhuvan: false,
   });
+  useEffect(() => {
+    if (section === "cultivation") {
+      setLayers((prev) => (prev.napier ? prev : { ...prev, napier: true }));
+    }
+  }, [section]);
   const [agro, setAgro] = useState<AgroBundle | null>(null);
   const [agroLoading, setAgroLoading] = useState(false);
 

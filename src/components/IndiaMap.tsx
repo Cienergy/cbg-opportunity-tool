@@ -89,7 +89,14 @@ export function IndiaMap({
       return;
     }
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    map.on("error", () => setUnsupported(true));
+    map.on("load", () => map.resize());
+    map.on("error", (e) => {
+      const msg = String((e as { error?: { message?: string } }).error?.message || "");
+      if (/webgl|context lost|failed to initialize/i.test(msg)) setUnsupported(true);
+    });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => map.resize()) : null;
+    if (ref.current) ro?.observe(ref.current);
+    requestAnimationFrame(() => map.resize());
     mapRef.current = map;
 
     let cancelled = false;
@@ -208,6 +215,7 @@ export function IndiaMap({
 
     return () => {
       cancelled = true;
+      ro?.disconnect();
       map.remove();
       mapRef.current = null;
     };
