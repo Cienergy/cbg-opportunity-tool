@@ -1,13 +1,6 @@
 # Bioenergy Intelligence Platform
 
-Layer-1 site selection for CBG and pellets/briquettes. Districts are scored with **C–A–P–S**:
-
-1. **C — Cultivate** (crop / NDVI / soil signals)
-2. **A — Aggregate** (residue available to collect)
-3. **P — Process** (existing CBG or pellet processors)
-4. **S — Sell** (pipeline / route to market)
-
-Bands are **High / Med / Low** (no Invest language).
+Layer-1 site selection for CBG and pellets/briquettes.
 
 ## Scan
 

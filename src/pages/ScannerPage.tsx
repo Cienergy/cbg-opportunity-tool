@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { MapPinned } from "lucide-react";
 import { ScanMap } from "../components/ScanMap";
 import {
   Button,
-  CapsBadge,
   Card,
   CardBody,
   CardHeader,
   Field,
+  Fold,
   Input,
   LevelPill,
   PageIntro,
@@ -16,7 +16,6 @@ import {
   Stat,
 } from "../components/ui";
 import { useData } from "../lib/DataContext";
-import { districtKey } from "../lib/feasibility";
 import {
   BIOMASS_OPTIONS,
   DEFAULT_SCAN_FILTERS,
@@ -29,11 +28,16 @@ import { useSite } from "../lib/SiteContext";
 import { fmt, cn } from "../lib/utils";
 
 export function ScannerPage() {
-  const { data, params, mode, loading, error, toggleCompare, compareIds } = useData();
-  const { setSite } = useSite();
+  const { data, params, mode, loading, error } = useData();
+  const { site, pinSite, setRadius } = useSite();
+  const [searchParams] = useSearchParams();
+  const [pinNote, setPinNote] = useState("");
   const [filters, setFilters] = useState<ScanFilters>({
     ...DEFAULT_SCAN_FILTERS,
     mode,
+    radiusKm: site?.radiusKm || DEFAULT_SCAN_FILTERS.radiusKm,
+    state: searchParams.get("state") || DEFAULT_SCAN_FILTERS.state,
+    district: searchParams.get("district") || "",
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [latDraft, setLatDraft] = useState("");
@@ -95,24 +99,6 @@ export function ScannerPage() {
   const isPellet = mode === "pellet";
   const modeLabel = isPellet ? "Pellets & briquettes" : "CBG";
   const sitesTitle = isPellet ? "Suitable talukas · pellets" : "Suitable talukas · CBG";
-  const resolvedDistrict =
-    data && selected
-      ? findDistrictInState(data.districts, selected.taluka.state, selected.taluka.district)
-      : null;
-  const compareId = selected
-    ? districtKey(
-        resolvedDistrict?.state || selected.taluka.state,
-        resolvedDistrict?.district || selected.taluka.district
-      )
-    : "";
-  const districtHref = selected
-    ? `/district?state=${encodeURIComponent(
-        resolvedDistrict?.state || selected.taluka.state || ""
-      )}&district=${encodeURIComponent(
-        resolvedDistrict?.district || selected.taluka.district || ""
-      )}`
-    : "/district";
-
   const patch = <K extends keyof ScanFilters>(key: K, value: ScanFilters[K]) => {
     setFilters((f) => ({ ...f, [key]: value }));
   };
@@ -122,8 +108,18 @@ export function ScannerPage() {
     const hit = suggestions.find((s) => s.id === id);
     const taluka = hit?.taluka;
     if (!taluka || taluka.lat == null || taluka.lon == null) return;
+  };
+
+  useEffect(() => {
+    if (!site) return;
+    setFilters((current) => (current.radiusKm === site.radiusKm ? current : { ...current, radiusKm: site.radiusKm }));
+  }, [site?.radiusKm]);
+
+  const pinSelected = () => {
+    const taluka = selected?.taluka;
+    if (!taluka || taluka.lat == null || taluka.lon == null) return;
     const host = data ? findDistrictInState(data.districts, taluka.state, taluka.district) : null;
-    setSite({
+    const result = pinSite({
       state: host?.state || taluka.state || "",
       district: host?.district || taluka.district || "",
       lat: taluka.lat,
@@ -132,6 +128,7 @@ export function ScannerPage() {
       label: taluka.taluka || host?.district || "Taluka",
       source: "scan",
     });
+    setPinNote(result.ok ? "Location pinned." : result.reason);
   };
 
   useEffect(() => {
@@ -144,8 +141,8 @@ export function ScannerPage() {
     const lat = Number(latDraft);
     const lon = Number(lonDraft);
     const base = selected
-      ? `/location?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&radius=${filters.radiusKm}`
-      : `/location?state=${encodeURIComponent(filters.state || "")}&radius=${filters.radiusKm}`;
+      ? `/suitability/feedstock?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&radius=${filters.radiusKm}`
+      : `/suitability/feedstock?state=${encodeURIComponent(filters.state || "")}&radius=${filters.radiusKm}`;
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return base;
     const pin = pinDraft.trim() ? `&pin=${encodeURIComponent(pinDraft.trim())}` : "";
     return `${base}&lat=${lat}&lon=${lon}${pin}`;
@@ -158,13 +155,13 @@ export function ScannerPage() {
     <div className="space-y-4">
       <PageIntro
         eyebrow="Taluka scan"
-        title="Scan"
+        title="Site Selection Optimizer"
         body={
           <>
-            Choose state, district, radius, biomass and pipeline. Matching{" "}
+            Choose a state and district, then rank matching{" "}
             <span className="font-semibold text-navy">talukas</span> for{" "}
-            <span className="font-semibold text-navy">{modeLabel}</span> show in the list and on the
-            map (pin = taluka centre). Enter coordinates or a PIN to analyse that point in Location.
+            <span className="font-semibold text-navy">{modeLabel}</span>. Pin up to three locations.
+            Location Suitability reads the same point and radius.
           </>
         }
         action={
@@ -205,11 +202,15 @@ export function ScannerPage() {
             <Field label={`Radius · ${filters.radiusKm} km`}>
               <input
                 type="range"
-                min={25}
-                max={200}
+                min={15}
+                max={300}
                 step={5}
                 value={filters.radiusKm}
-                onChange={(e) => patch("radiusKm", Number(e.target.value))}
+                onChange={(e) => {
+                  const radiusKm = Number(e.target.value);
+                  patch("radiusKm", radiusKm);
+                  if (site) setRadius(radiusKm);
+                }}
                 className="mt-2 w-full"
               />
             </Field>
@@ -297,7 +298,7 @@ export function ScannerPage() {
             <div className="flex flex-col justify-end">
               <Link to={locationHrefFromDraft}>
                 <Button variant="secondary" className="w-full">
-                  <MapPinned className="h-4 w-4" /> Analyse PIN in Location
+                  <MapPinned className="h-4 w-4" /> Open suitability
                 </Button>
               </Link>
             </div>
@@ -313,7 +314,7 @@ export function ScannerPage() {
             subtitle={`Taluka centres ranked for a ${filters.radiusKm} km radius`}
           />
           <div className="min-h-0 flex-1 overflow-x-auto overflow-y-auto">
-            <table className="w-full min-w-[520px] text-left text-sm">
+            <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-card/95 text-xs text-muted backdrop-blur">
                 <tr className="border-b border-line/70">
                   <th className="px-3 py-2.5 font-semibold">#</th>
@@ -342,10 +343,7 @@ export function ScannerPage() {
                       </div>
                     </td>
                     <td className="px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <span className="tabular font-semibold">{s.score}</span>
-                        <CapsBadge band={s.band} />
-                      </div>
+                      <span className="tabular font-semibold">{s.score}</span>
                     </td>
                     <td className="px-3 py-2 text-xs">
                       <div className="tabular font-medium">
@@ -395,12 +393,13 @@ export function ScannerPage() {
         </div>
       </div>
 
+      {pinNote ? <p className="text-xs text-muted">{pinNote}</p> : null}
+
       {selected && (
         <Card>
           <CardHeader
             title={`Taluka · ${selected.taluka.taluka}`}
             subtitle={`District ${selected.taluka.district}, ${selected.taluka.state} · ${filters.radiusKm} km radius`}
-            action={<CapsBadge band={selected.band} score={selected.score} />}
           />
           <CardBody className="space-y-4">
             <p className="text-sm text-muted">{selected.summary}</p>
@@ -427,13 +426,10 @@ export function ScannerPage() {
                     : `${selected.plantsInRadius} plants in nearby districts`
                 }
               />
-              <Stat
-                label="Score"
-                value={selected.score}
-                hint={selected.band.toUpperCase()}
-              />
+              <Stat label="Score" value={selected.score} />
             </div>
 
+            <Fold title="Screening checks">
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {selected.checks.map((c) => (
                 <div
@@ -451,25 +447,26 @@ export function ScannerPage() {
                 </div>
               ))}
             </div>
+            </Fold>
 
             <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={pinSelected}>
+                Pin location
+              </Button>
               <Link
                 to={
                   selected.taluka.lat != null && selected.taluka.lon != null
-                    ? `/location?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&lat=${selected.taluka.lat}&lon=${selected.taluka.lon}&radius=${filters.radiusKm}`
-                    : "/location"
+                    ? `/suitability/feedstock?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&lat=${selected.taluka.lat}&lon=${selected.taluka.lon}&radius=${filters.radiusKm}`
+                    : "/suitability/feedstock"
                 }
               >
-                <Button variant="primary">
-                  <MapPinned className="h-4 w-4" /> Analyse Location PIN
+                <Button variant="secondary">
+                  <MapPinned className="h-4 w-4" /> Open suitability
                 </Button>
               </Link>
-              <Link to={districtHref}>
-                <Button variant="secondary">Open District</Button>
+              <Link to="/compare">
+                <Button variant="ghost">Compare pinned locations</Button>
               </Link>
-              <Button variant="ghost" onClick={() => toggleCompare(compareId)}>
-                {compareIds.includes(compareId) ? "In compare" : "Add to compare"}
-              </Button>
             </div>
           </CardBody>
         </Card>

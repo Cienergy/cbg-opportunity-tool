@@ -1,6 +1,23 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { cn } from "../lib/utils";
 
+export function Fold({
+  title,
+  children,
+  defaultOpen = false,
+}: {
+  title: string;
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
+  return (
+    <details className="rounded-2xl border border-line/70 bg-card/90" open={defaultOpen || undefined}>
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">{title}</summary>
+      <div className="space-y-4 px-4 pb-4">{children}</div>
+    </details>
+  );
+}
+
 export function Card({
   children,
   className,
@@ -115,48 +132,6 @@ export function Field({
       {children}
     </div>
   );
-}
-
-export function CapsBadge({
-  band,
-  score,
-}: {
-  band: "high" | "med" | "low";
-  score?: number;
-}) {
-  const label = band === "high" ? "High" : band === "med" ? "Med" : "Low";
-  const styles =
-    band === "high"
-      ? "bg-invest-bg text-invest"
-      : band === "med"
-        ? "bg-watch-bg text-watch"
-        : "bg-pass-bg text-pass";
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold tracking-wide",
-        styles
-      )}
-    >
-      {label}
-      {score != null ? <span className="tabular opacity-80">{score}</span> : null}
-    </span>
-  );
-}
-
-/** @deprecated use CapsBadge */
-export function VerdictBadge({
-  band,
-  verdict,
-  score,
-}: {
-  band?: "high" | "med" | "low";
-  verdict?: "high" | "med" | "low" | string;
-  score?: number;
-}) {
-  const b = (band || verdict || "med") as "high" | "med" | "low";
-  const normalized = b === "high" || b === "med" || b === "low" ? b : "med";
-  return <CapsBadge band={normalized} score={score} />;
 }
 
 export function LevelPill({ level }: { level: string }) {

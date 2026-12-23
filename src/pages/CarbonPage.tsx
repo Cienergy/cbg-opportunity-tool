@@ -11,7 +11,7 @@ export function CarbonPage() {
       <Card>
         <CardBody>
           <p className="text-sm text-muted">
-            Feedstock, site selection, technology, finance, and earthworks are available from the top ribbon. Carbon tracing will use the same selected location when that module is added.
+            Location Suitability and Site Selection Optimizer can pin a location. Carbon tracing will use that pinned location when this module is added.
           </p>
         </CardBody>
       </Card>

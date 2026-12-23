@@ -36,6 +36,8 @@ type DataCtx = {
   clearCompare: () => void;
   /** Prefetch full dataset (e.g. nav hover) without waiting for route change */
   ensureDataset: () => void;
+  /** Load the full dataset and return it, for export from Home. */
+  awaitDataset: () => Promise<Dataset>;
 };
 
 const Ctx = createContext<DataCtx | null>(null);
@@ -148,6 +150,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
     void loadFull();
   }, [loadFull]);
 
+  const awaitDataset = useCallback(async () => {
+    const json = await fetchDataset();
+    setData((prev) => prev ?? json);
+    setParams((prev) => (data ? prev : normalizeParams(json.controlDefaults)));
+    setLoading(false);
+    return json;
+  }, [data]);
+
   useEffect(() => {
     if (data) {
       setLoading(false);
@@ -215,6 +225,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }),
       clearCompare: () => setCompareIds([]),
       ensureDataset,
+      awaitDataset,
     }),
     [
       data,
@@ -228,6 +239,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       compareIds,
       bootstrap,
       ensureDataset,
+      awaitDataset,
     ]
   );
 

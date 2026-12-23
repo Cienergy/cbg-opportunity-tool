@@ -1,133 +1,96 @@
-import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  Factory,
-  IndianRupee,
-  LandPlot,
-  Leaf,
-  MapPinned,
-  Sprout,
-} from "lucide-react";
-import { PLATFORM_MODULES } from "../lib/modules";
-import { useData } from "../lib/DataContext";
-import { locationHref, useSite } from "../lib/SiteContext";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
+import { locationHref, siteId, useSite } from "../lib/SiteContext";
 import { cn } from "../lib/utils";
 
-const MODULE_ICONS = {
-  feedstock: Sprout,
-  site: MapPinned,
-  technology: Factory,
-  finance: IndianRupee,
-  earthworks: LandPlot,
-  carbon: Leaf,
-} as const;
-
-const MODULE_HINT: Record<string, string> = {
-  feedstock: "Surplus by district",
-  site: "Scan, then read a PIN",
-  technology: "Machines, land, utilities",
-  finance: "Capex, subsidy, payback",
-  earthworks: "Clearing and site works",
-  carbon: "Coming soon",
-};
-
-const STEPS = [
-  { n: "1", title: "Catchment", hint: "Site and feedstock", to: "/location", icon: MapPinned },
-  { n: "2", title: "Plant", hint: "Technology and land", to: "/technology", icon: Factory },
-  { n: "3", title: "Case", hint: "Finance and earthworks", to: "/finance", icon: IndianRupee },
-];
-
 export function HomePage() {
-  const { mode, ensureDataset } = useData();
-  const { site } = useSite();
-  const business = mode === "pellet" ? "Pellets and briquettes" : "Compressed biogas";
+  const { pins, site, activateSite } = useSite();
+  const navigate = useNavigate();
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
-      <section className="relative overflow-hidden rounded-[28px] border border-line/70 bg-card/95 px-4 py-6 sm:px-6 sm:py-8 md:px-8 md:py-9">
-        <div className="canopy-home-field pointer-events-none absolute inset-y-0 right-0 w-2/3 opacity-80" aria-hidden />
-        <div className="relative flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-mist px-2.5 py-1 text-[11px] font-semibold text-navy">{business}</span>
-          {site ? (
-            <Link
-              to={locationHref(site)}
-              className="rounded-full border border-line/80 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-leaf"
-            >
-              {site.label} · {site.radiusKm} km
-            </Link>
-          ) : null}
-        </div>
-        <h1 className="relative mt-4 max-w-xl font-display text-3xl font-semibold tracking-tight text-navy sm:text-4xl md:text-5xl">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+      <section className="rounded-[28px] border border-line/70 bg-card/95 px-5 py-6 md:px-7">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-leaf">Cienergy</div>
+        <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-navy md:text-4xl">
           Bioenergy Intelligence Platform
         </h1>
-        <p className="relative mt-3 max-w-md text-base text-navy/80">Find a site, size the plant, and read the case.</p>
-        <Link
-          to="/location"
-          onMouseEnter={() => ensureDataset()}
-          className="relative mt-6 inline-flex max-w-full items-center gap-2 rounded-xl bg-navy px-4 py-2.5 text-sm font-semibold text-white"
-        >
-          Start with a location
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-      </section>
-
-      <section className="grid gap-3 md:grid-cols-3">
-        {STEPS.map((step) => {
-          const Icon = step.icon;
-          return (
-            <Link
-              key={step.n}
-              to={step.to}
-              onMouseEnter={() => ensureDataset()}
-              className="flex items-center gap-4 rounded-2xl border border-line/70 bg-card/90 px-4 py-4 transition hover:border-leaf/40 hover:bg-white"
-            >
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-mist text-navy">
-                <Icon className="h-5 w-5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-[11px] font-semibold tracking-[0.14em] text-leaf">0{step.n}</span>
-                <span className="mt-0.5 block font-display text-xl font-semibold text-navy">{step.title}</span>
-                <span className="mt-0.5 block text-xs text-muted">{step.hint}</span>
-              </span>
-            </Link>
-          );
-        })}
-      </section>
-
-      <section>
-        <h2 className="mb-3 font-display text-2xl font-semibold text-navy">Modules</h2>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {PLATFORM_MODULES.map((mod) => {
-            const Icon = MODULE_ICONS[mod.id as keyof typeof MODULE_ICONS];
-            return (
-              <Link
-                key={mod.id}
-                to={mod.to}
-                onMouseEnter={() => ensureDataset()}
-                className={cn(
-                  "group flex min-h-[148px] flex-col rounded-2xl border border-line/70 bg-card/90 p-5 transition hover:border-leaf/40 hover:bg-white",
-                  mod.pending && "opacity-80"
-                )}
-              >
-                <span className="flex items-start justify-between gap-3">
-                  <span className="grid h-11 w-11 place-items-center rounded-2xl bg-navy text-white">
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  {mod.pending ? (
-                    <span className="rounded-full bg-watch-bg px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-watch">
-                      Soon
-                    </span>
-                  ) : (
-                    <ArrowRight className="h-4 w-4 text-muted transition group-hover:text-leaf" />
+        <p className="mt-2 max-w-2xl text-sm text-navy/80">
+          Pin up to three locations. Location Suitability reads one point. Site Selection Optimizer finds talukas. Technology and finance follow the active pin.
+        </p>
+        {pins.length ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {pins.map((pin) => {
+              const id = siteId(pin);
+              const on = site ? siteId(site) === id : false;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1.5 text-xs font-medium",
+                    on ? "border-navy bg-navy text-white" : "border-line bg-white text-navy"
                   )}
-                </span>
-                <span className="mt-4 block font-display text-xl font-semibold leading-tight text-navy">{mod.navLabel}</span>
-                <span className="mt-1 block text-sm text-muted">{MODULE_HINT[mod.id]}</span>
+                  onClick={() => {
+                    activateSite(id);
+                    navigate(locationHref(pin));
+                  }}
+                >
+                  {pin.label} · {pin.radiusKm} km
+                </button>
+              );
+            })}
+            {pins.length > 1 ? (
+              <Link to="/compare" className="text-xs font-semibold text-leaf">
+                Compare
               </Link>
-            );
-          })}
-        </div>
+            ) : null}
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-muted">No location is pinned yet.</p>
+        )}
       </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <article className="rounded-2xl border border-line/70 bg-card/95 p-5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-leaf">Independent</div>
+          <h2 className="mt-2 font-display text-2xl font-semibold text-navy">Location Suitability</h2>
+          <p className="mt-2 text-sm text-muted">
+            Choose a point and read feedstock, demand, competition, and cultivation for that location.
+          </p>
+          <Link to="/suitability/feedstock" className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-leaf">
+            Open Location Suitability
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </article>
+        <article className="rounded-2xl border border-line/70 bg-card/95 p-5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-leaf">Independent</div>
+          <h2 className="mt-2 font-display text-2xl font-semibold text-navy">Site Selection Optimizer</h2>
+          <p className="mt-2 text-sm text-muted">
+            Choose a state and district, then rank talukas that match the feedstock and competition need.
+          </p>
+          <Link to="/scan" className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-leaf">
+            Open Site Selection Optimizer
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </article>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <article className="rounded-2xl border border-line/70 bg-white/70 p-5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">After a pin</div>
+          <h2 className="mt-2 font-display text-xl font-semibold text-navy">Plant Technology</h2>
+          <p className="mt-2 text-sm text-muted">Machines, land, and utilities follow the active pinned location.</p>
+          <Link to="/technology" className="mt-3 inline-flex text-sm font-semibold text-leaf">Open technology</Link>
+        </article>
+        <article className="rounded-2xl border border-line/70 bg-white/70 p-5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">After a pin</div>
+          <h2 className="mt-2 font-display text-xl font-semibold text-navy">Financial Modelling</h2>
+          <p className="mt-2 text-sm text-muted">Capex, subsidy, and payback follow that same pinned location.</p>
+          <Link to="/finance" className="mt-3 inline-flex text-sm font-semibold text-leaf">Open finance</Link>
+        </article>
+      </section>
+
+      <p className="text-xs text-muted">Earthworks and Carbon stay marked Soon until those modules are opened.</p>
     </div>
   );
 }

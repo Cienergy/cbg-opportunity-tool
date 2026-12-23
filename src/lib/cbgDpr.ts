@@ -212,7 +212,6 @@ export function buildCbgDpr(opts: {
     host: district,
     params,
     mode: "cbg",
-    live: opts.live,
   });
   const pool = catchmentFeedPool(catchment, inv);
   const saved = loadPlantCase();
@@ -714,16 +713,9 @@ export function buildCbgDpr(opts: {
       ["Weather", opts.live?.weather || "—"],
       ["Catchment surplus", `${fmt(catchment.totalSurplusKtpa, 0)} KTPA`],
       ["Crop production", `${fmt(catchment.cropProductionKtpa, 0)} KTPA`],
-      ["Cultivation factor", catchment.caps.factors.find((factor) => factor.id === "cultivation")?.headline || "—"],
       ["State support", district.govSupport || "Not rated"],
     ],
   });
-  for (const factor of catchment.caps.factors) {
-    blocks.push({
-      kind: "p",
-      text: `${factor.letter} · ${factor.label}: ${factor.headline}. ${factor.detail}`,
-    });
-  }
 
   blocks.push({
     kind: "h1",
@@ -831,7 +823,6 @@ export function buildCbgDpr(opts: {
       ["Competition", `${catchment.plants.length} CBG plants in touched districts`],
       ["Offtake", `${demandTpd(district.currentDemandTpd)} host demand against ${design ? `${fmt(design.outputTpd, 1)} TPD` : "no"} output`],
       ["Pipeline", catchment.pipelineKm != null ? `${fmt(catchment.pipelineKm, 0)} km` : "Not listed"],
-      ["Location score", `${catchment.score} · ${catchment.band}`],
     ],
   });
   blocks.push({ kind: "h2", text: "Suggested Next steps" });

@@ -14,7 +14,6 @@ import type {
   Taluka,
 } from "./types";
 import { normalizeStateName } from "./types";
-import { assessCaps, type CapsAssessment } from "./caps";
 import { fmt, haversineKm } from "./utils";
 
 export type CropLine = {
@@ -62,20 +61,11 @@ export type LocationCatchment = {
   pipelineOk: boolean;
   demandTpd: number;
   checks: LocationCheck[];
-  caps: CapsAssessment;
-  score: number;
-  band: "high" | "med" | "low";
   summary: string;
 };
 
 function ktpa(tons: number) {
   return tons / 1000;
-}
-
-function bandOf(score: number): "high" | "med" | "low" {
-  if (score >= 70) return "high";
-  if (score >= 45) return "med";
-  return "low";
 }
 
 function districtKey(state: string | null | undefined, district: string | null | undefined) {
@@ -112,7 +102,6 @@ export function buildLocationCatchment(opts: {
   host: District;
   params: ControlParams;
   mode: BusinessMode;
-  live?: { ndviMean?: number | null; soilMoisture?: number | null; tempC?: number | null } | null;
 }): LocationCatchment {
   const {
     center,
@@ -127,7 +116,6 @@ export function buildLocationCatchment(opts: {
     host,
     params,
     mode,
-    live,
   } = opts;
 
   const inRadius: CatchmentTaluka[] = talukas
@@ -299,32 +287,12 @@ export function buildLocationCatchment(opts: {
     },
   ];
 
-  const synthetic: District = {
-    ...host,
-    agroSurplusKtpa: totalSurplusKtpa,
-    netSurplusKtpa: totalSurplusKtpa,
-    riceSurplus: ktpa(riceT),
-    wheatSurplus: ktpa(wheatT),
-    maizeSurplus: ktpa(maizeT),
-    sawdustKtpa: sawdustKtpa || host.sawdustKtpa,
-    bagasseKtpa: bagasseKtpa || host.bagasseKtpa,
-    talukaCount: inRadius.length,
-    plantCount: plantsIn.length,
-    pelletUnitCount: pelletsIn.length,
-    closedPlantCount: closedIn.length,
-    sugarMillCount: millIn.length,
-    sawmillCount: sawIn.length,
-    hasLocationCoverage: inRadius.length > 0 || host.hasLocationCoverage,
-  };
-
-  const caps = assessCaps(synthetic, params, plantsIn, live, mode);
   const passCount = checks.filter((c) => c.pass).length;
-  const score = caps.score;
   const failed = checks.filter((c) => !c.pass).map((c) => c.label);
   const summary =
     failed.length === 0
-      ? `Strong catchment inside ${R} km · ${caps.summary}`
-      : `${passCount}/${checks.length} checks pass · ${caps.summary}`;
+      ? `Strong catchment inside ${R} km`
+      : `${passCount}/${checks.length} checks pass · soft on ${failed[0]?.toLowerCase() || "metrics"}`;
 
   return {
     talukas: inRadius,
@@ -351,9 +319,6 @@ export function buildLocationCatchment(opts: {
     pipelineOk,
     demandTpd,
     checks,
-    caps,
-    score,
-    band: bandOf(score),
     summary,
   };
 }

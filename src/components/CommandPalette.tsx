@@ -6,14 +6,16 @@ import { matchesState } from "../lib/types";
 
 const shortcuts = [
   { type: "go" as const, label: "Home", to: "/" },
-  { type: "go" as const, label: "Feedstock & Location Intelligence", to: "/district" },
-  { type: "go" as const, label: "Scan", to: "/scan" },
-  { type: "go" as const, label: "Location", to: "/location" },
-  { type: "go" as const, label: "Compare", to: "/compare" },
+  { type: "go" as const, label: "Location Suitability", to: "/suitability/feedstock" },
+  { type: "go" as const, label: "Demand", to: "/suitability/demand" },
+  { type: "go" as const, label: "Competition", to: "/suitability/competition" },
+  { type: "go" as const, label: "Cultivation", to: "/suitability/cultivation" },
+  { type: "go" as const, label: "Site Selection Optimizer", to: "/scan" },
+  { type: "go" as const, label: "Compare pinned locations", to: "/compare" },
   { type: "go" as const, label: "Plant Technology Selection", to: "/technology" },
   { type: "go" as const, label: "Financial Modelling", to: "/finance" },
-  { type: "go" as const, label: "Earthworks Estimation", to: "/earthworks" },
   { type: "go" as const, label: "Inventory & Setting", to: "/inventory" },
+  { type: "go" as const, label: "Earthworks Estimation", to: "/earthworks" },
   { type: "go" as const, label: "Carbon Tracing & Accounting", to: "/carbon" },
 ];
 
@@ -52,7 +54,7 @@ export function CommandPalette() {
       .map((d) => ({
         type: "district" as const,
         label: `${d.district}, ${d.state}`,
-        to: `/district?state=${encodeURIComponent(d.state || "")}&district=${encodeURIComponent(d.district || "")}`,
+        to: `/suitability/feedstock?state=${encodeURIComponent(d.state || "")}&district=${encodeURIComponent(d.district || "")}`,
       }));
     const gas = data.gas
       .filter(
@@ -77,7 +79,7 @@ export function CommandPalette() {
       .map((t) => ({
         type: "taluka" as const,
         label: `${t.taluka}, ${t.district}`,
-        to: `/location?state=${encodeURIComponent(t.state || "")}&district=${encodeURIComponent(t.district || "")}${t.lat != null && t.lon != null ? `&lat=${t.lat}&lon=${t.lon}` : ""}`,
+        to: `/suitability/feedstock?state=${encodeURIComponent(t.state || "")}&district=${encodeURIComponent(t.district || "")}${t.lat != null && t.lon != null ? `&lat=${t.lat}&lon=${t.lon}` : ""}`,
       }));
     return [...navHits, ...districts, ...gas, ...talukas];
   }, [data, q]);
@@ -123,7 +125,7 @@ export function CommandPalette() {
         </div>
         {data && q.length >= 2 && (
           <div className="border-t border-line/70 px-3 py-2 text-[11px] text-muted">
-            Tip: open District for{" "}
+            Tip: open Location Suitability for{" "}
             {data.districts.find(
               (d) => matchesState(d.state, q) || d.district?.toLowerCase().includes(q.toLowerCase())
             )?.district || "a district"}

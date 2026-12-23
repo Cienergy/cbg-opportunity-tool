@@ -1,9 +1,10 @@
 import { lazy, Suspense } from "react";
-import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { DataProvider } from "./lib/DataContext";
 import { SiteProvider } from "./lib/SiteContext";
 import { Layout } from "./components/Layout";
 import { HomePage } from "./pages/HomePage";
+import type { SuitabilitySection } from "./pages/LocationPage";
 import "./index.css";
 
 const ScannerPage = lazy(() =>
@@ -12,12 +13,9 @@ const ScannerPage = lazy(() =>
 const LocationPage = lazy(() =>
   import("./pages/LocationPage").then((m) => ({ default: m.LocationPage }))
 );
-const DistrictPage = lazy(() =>
-  import("./pages/DistrictPage").then((m) => ({ default: m.DistrictPage }))
-);
 const GaPage = lazy(() => import("./pages/GaPage").then((m) => ({ default: m.GaPage })));
-const ComparePage = lazy(() =>
-  import("./pages/ComparePage").then((m) => ({ default: m.ComparePage }))
+const ComparePinsPage = lazy(() =>
+  import("./pages/ComparePinsPage").then((m) => ({ default: m.ComparePinsPage }))
 );
 const PlantPage = lazy(() => import("./pages/PlantPage").then((m) => ({ default: m.PlantPage })));
 const FinancePage = lazy(() => import("./pages/FinancePage").then((m) => ({ default: m.FinancePage })));
@@ -37,6 +35,15 @@ function RouteFallback() {
   );
 }
 
+function KeepSearch({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
+}
+
+function SuitabilityRoute({ section }: { section: SuitabilitySection }) {
+  return <LocationPage section={section} />;
+}
+
 export default function App() {
   return (
     <HashRouter>
@@ -47,13 +54,17 @@ export default function App() {
               <Route element={<Layout />}>
                 <Route index element={<HomePage />} />
                 <Route path="scan" element={<ScannerPage />} />
-                <Route path="location" element={<LocationPage />} />
-                <Route path="district" element={<DistrictPage />} />
+                <Route path="suitability" element={<KeepSearch to="/suitability/feedstock" />} />
+                <Route path="suitability/feedstock" element={<SuitabilityRoute section="feedstock" />} />
+                <Route path="suitability/demand" element={<SuitabilityRoute section="demand" />} />
+                <Route path="suitability/competition" element={<SuitabilityRoute section="competition" />} />
+                <Route path="suitability/cultivation" element={<SuitabilityRoute section="cultivation" />} />
+                <Route path="location" element={<KeepSearch to="/suitability/feedstock" />} />
+                <Route path="district" element={<KeepSearch to="/suitability/feedstock" />} />
                 <Route path="ga" element={<GaPage />} />
-                {/* Legacy routes — Gas replaced by Location; GA detail lives at /ga */}
-                <Route path="catchment" element={<Navigate to="/location" replace />} />
-                <Route path="gas" element={<Navigate to="/location" replace />} />
-                <Route path="compare" element={<ComparePage />} />
+                <Route path="catchment" element={<KeepSearch to="/suitability/feedstock" />} />
+                <Route path="gas" element={<KeepSearch to="/suitability/feedstock" />} />
+                <Route path="compare" element={<ComparePinsPage />} />
                 <Route path="technology" element={<PlantPage />} />
                 <Route path="plant" element={<Navigate to="/technology" replace />} />
                 <Route path="finance" element={<FinancePage />} />
