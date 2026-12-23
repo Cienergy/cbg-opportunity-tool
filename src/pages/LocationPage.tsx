@@ -22,6 +22,12 @@ import { bhuvanLulcForState } from "../lib/bhuvanLayers";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
 import { buildGasCatchment } from "../lib/gasCatchment";
 import { buildLocationCatchment, dominantCrop } from "../lib/locationCatchment";
+import {
+  defaultTaluka,
+  findTaluka,
+  nearestTaluka,
+  talukasForDistrict,
+} from "../lib/talukaSelect";
 import { findDistrictInState, matchesState, type District, type Taluka } from "../lib/types";
 import type { MapMarker } from "../components/LocationMap";
 import { cn, fmt } from "../lib/utils";
@@ -68,6 +74,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
 
   const state = searchParams.get("state") || "";
   const district = searchParams.get("district") || "";
+  const talukaName = searchParams.get("taluka") || "";
   const pinLat = searchParams.get("lat");
   const pinLon = searchParams.get("lon");
   const pinLabel = searchParams.get("pin") || "";
@@ -95,6 +102,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
     const next = new URLSearchParams();
     next.set("state", site.state);
     next.set("district", site.district);
+    if (site.taluka) next.set("taluka", site.taluka);
     next.set("lat", String(site.lat));
     next.set("lon", String(site.lon));
     next.set("radius", String(site.radiusKm));
@@ -152,20 +160,104 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
     return data.districts.find((d) => d.hasLocationCoverage && d.lat != null) || data.districts[0] || null;
   }, [data, state, district]);
 
-  // Keep lat/lon fields filled from the active centre when URL has no pin yet
+  // District-only links open on that district's default taluka.
+  useEffect(() => {
+    if (!data || !selectedDistrict || pinLat || pinLon || talukaName) return;
+    const chosen = defaultTaluka(data.talukas || [], data.districts, selectedDistrict);
+    if (!chosen?.taluka || chosen.lat == null || chosen.lon == null) return;
+    const next = new URLSearchParams(searchParams);
+    next.set("state", selectedDistrict.state || state);
+    next.set("district", selectedDistrict.district || district);
+    next.set("taluka", chosen.taluka);
+    next.set("lat", String(chosen.lat));
+    next.set("lon", String(chosen.lon));
+    if (!next.get("radius")) next.set("radius", String(radiusKm));
+    setSearchParams(next, { replace: true });
+  }, [
+    data,
+    selectedDistrict,
+    pinLat,
+    pinLon,
+    talukaName,
+    searchParams,
+    setSearchParams,
+    state,
+    district,
+    radiusKm,
+  ]);
+
+  const talukaOptions = useMemo(() => {
+    if (!data || !selectedDistrict) return [] as Taluka[];
+    return talukasForDistrict(
+      data.talukas || [],
+      data.districts,
+      selectedDistrict.state,
+      selectedDistrict.district
+    );
+  }, [data, selectedDistrict]);
+
+  const selectedTaluka = useMemo(() => {
+    if (!data || !selectedDistrict) return null;
+    const named = findTaluka(
+      data.talukas || [],
+      data.districts,
+      selectedDistrict.state,
+      selectedDistrict.district,
+      talukaName
+    );
+    if (named) return named;
+    if (pinLat && pinLon) {
+      const near = nearestTaluka(data.talukas || [], Number(pinLat), Number(pinLon));
+      if (
+        near &&
+        findDistrictInState(data.districts, near.state, near.district)?.district ===
+          selectedDistrict.district
+      ) {
+        return near;
+      }
+      return null;
+    }
+    return defaultTaluka(data.talukas || [], data.districts, selectedDistrict);
+  }, [data, selectedDistrict, talukaName, pinLat, pinLon]);
+
+  // Keep lat/lon fields filled from the selected taluka when the URL has no pin yet
   useEffect(() => {
     if (pinLat && pinLon) return;
-    if (!selectedDistrict?.lat || !selectedDistrict?.lon) return;
-    setLatDraft(selectedDistrict.lat.toFixed(5));
-    setLonDraft(selectedDistrict.lon.toFixed(5));
-  }, [pinLat, pinLon, selectedDistrict?.lat, selectedDistrict?.lon, selectedDistrict?.district]);
+    const lat = selectedTaluka?.lat ?? selectedDistrict?.lat;
+    const lon = selectedTaluka?.lon ?? selectedDistrict?.lon;
+    if (lat == null || lon == null) {
+      setLatDraft("");
+      setLonDraft("");
+      return;
+    }
+    setLatDraft(lat.toFixed(5));
+    setLonDraft(lon.toFixed(5));
+  }, [
+    pinLat,
+    pinLon,
+    selectedTaluka?.lat,
+    selectedTaluka?.lon,
+    selectedTaluka?.taluka,
+    selectedDistrict?.lat,
+    selectedDistrict?.lon,
+    selectedDistrict?.district,
+  ]);
 
   const center = useMemo(() => {
+    const place =
+      selectedTaluka?.taluka || selectedDistrict?.district || "Selected point";
     if (pinLat && pinLon) {
       return {
         lat: Number(pinLat),
         lon: Number(pinLon),
-        label: pinDraft.trim() ? `PIN ${pinDraft.trim()}` : selectedDistrict?.district || "Selected point",
+        label: pinDraft.trim() ? `PIN ${pinDraft.trim()}` : place,
+      };
+    }
+    if (selectedTaluka?.lat != null && selectedTaluka?.lon != null) {
+      return {
+        lat: selectedTaluka.lat,
+        lon: selectedTaluka.lon,
+        label: selectedTaluka.taluka || place,
       };
     }
     if (selectedDistrict?.lat != null && selectedDistrict?.lon != null) {
@@ -178,9 +270,9 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
     return {
       lat: 22.3,
       lon: 72.9,
-      label: selectedDistrict?.district || "Selected point",
+      label: place,
     };
-  }, [pinLat, pinLon, selectedDistrict, pinDraft]);
+  }, [pinLat, pinLon, selectedDistrict, selectedTaluka, pinDraft]);
 
   useEffect(() => {
     let cancelled = false;
@@ -242,15 +334,21 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
   const currentSite = () => {
     if (!selectedDistrict) return null;
     const mapped = districtPoints.get(districtKey(selectedDistrict.state, selectedDistrict.district));
-    const lat = pinLat ? center.lat : selectedDistrict.lat ?? mapped?.lat ?? center.lat;
-    const lon = pinLon ? center.lon : selectedDistrict.lon ?? mapped?.lon ?? center.lon;
+    const lat = center.lat ?? selectedDistrict.lat ?? mapped?.lat;
+    const lon = center.lon ?? selectedDistrict.lon ?? mapped?.lon;
     return {
       state: selectedDistrict.state || state,
       district: selectedDistrict.district || district,
+      taluka: selectedTaluka?.taluka || undefined,
       lat,
       lon,
       radiusKm,
-      label: pinLabel || selectedDistrict.district || center.label || "Location",
+      label:
+        pinLabel ||
+        selectedTaluka?.taluka ||
+        selectedDistrict.district ||
+        center.label ||
+        "Location",
       pin: pinLabel || undefined,
       source: "location" as const,
     };
@@ -269,20 +367,43 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
     else next.delete("pin");
     if (state) next.set("state", state);
     if (district) next.set("district", district);
+    const near =
+      data && Number.isFinite(lat) && Number.isFinite(lon)
+        ? nearestTaluka(data.talukas || [], lat, lon)
+        : null;
+    if (near?.taluka) {
+      const host = data ? findDistrictInState(data.districts, near.state, near.district) : null;
+      next.set("state", host?.state || near.state || state);
+      next.set("district", host?.district || near.district || district);
+      next.set("taluka", near.taluka);
+    } else {
+      next.delete("taluka");
+    }
     setSearchParams(next);
   };
 
-  const jumpDistrict = (nextState: string, nextDistrict: string) => {
+  const jumpPlace = (nextState: string, nextDistrict: string, nextTaluka?: string | null) => {
     const d = data ? findDistrictInState(data.districts, nextState, nextDistrict) : null;
+    const hostState = d?.state || nextState;
+    const hostDistrict = d?.district || nextDistrict;
+    const chosen =
+      data && nextTaluka
+        ? findTaluka(data.talukas || [], data.districts, hostState, hostDistrict, nextTaluka)
+        : data
+          ? defaultTaluka(data.talukas || [], data.districts, d)
+          : null;
     const next = new URLSearchParams();
-    next.set("state", d?.state || nextState);
-    next.set("district", d?.district || nextDistrict);
+    next.set("state", hostState);
+    next.set("district", hostDistrict);
     next.set("radius", String(radiusKm));
-    if (d?.lat != null && d?.lon != null) {
-      next.set("lat", String(d.lat));
-      next.set("lon", String(d.lon));
-      setLatDraft(String(d.lat));
-      setLonDraft(String(d.lon));
+    const lat = chosen?.lat ?? d?.lat;
+    const lon = chosen?.lon ?? d?.lon;
+    if (chosen?.taluka) next.set("taluka", chosen.taluka);
+    if (lat != null && lon != null) {
+      next.set("lat", String(lat));
+      next.set("lon", String(lon));
+      setLatDraft(String(lat));
+      setLonDraft(String(lon));
     } else {
       next.delete("lat");
       next.delete("lon");
@@ -345,7 +466,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
       <PageIntro
         eyebrow="Location Suitability"
         title={SECTION_TITLE[section]}
-        body={`Read ${SECTION_TITLE[section].toLowerCase()} around this point for ${modeLabel}. Pin up to three locations, then switch them from the top bar.`}
+        body={`Read ${SECTION_TITLE[section].toLowerCase()} for the selected taluka and the radius around it, for ${modeLabel}. Pin up to three locations, then switch them from the top bar.`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -381,9 +502,40 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
       />
       {pinNote ? <p className="text-xs text-muted">{pinNote}</p> : null}
 
+      {selectedTaluka ? (
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+          <Stat
+            label="Selected taluka"
+            value={selectedTaluka.taluka || "—"}
+            hint={`${selectedDistrict.district}, ${selectedDistrict.state}`}
+          />
+          <Stat label="Taluka surplus" value={`${fmt(selectedTaluka.totalSurplusKtpa, 1)} KTPA`} />
+          <Stat
+            label="Crop production"
+            value={`${fmt((selectedTaluka.cropProductionT || 0) / 1000, 1)} KTPA`}
+          />
+          <Stat
+            label="Top residue"
+            value={dominantCrop(selectedTaluka).label}
+            hint={`${fmt(dominantCrop(selectedTaluka).ktpa, 1)} KTPA`}
+          />
+          <Stat label="Sawdust" value={`${fmt((selectedTaluka.sawdustT || 0) / 1000, 1)} KTPA`} />
+          <Stat
+            label="Napier"
+            value={`${fmt((selectedTaluka.napierT || 0) / 1000, 1)} KTPA`}
+            hint={`${fmt((selectedTaluka.mswT || 0) / 1000, 1)} KTPA MSW`}
+          />
+        </div>
+      ) : (
+        <p className="text-xs text-muted">
+          Taluka figures are available for Maharashtra, Madhya Pradesh, Uttar Pradesh, and Gujarat.
+          This district is read at district level.
+        </p>
+      )}
+
       <Card>
         <CardBody className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             <Field label="State">
               <Select
                 value={activeState}
@@ -392,7 +544,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
                   const pool = data.districts.filter((d) => matchesState(d.state, nextState));
                   const first =
                     pool.find((d) => d.hasLocationCoverage && d.lat != null) || pool[0];
-                  jumpDistrict(nextState, first?.district || "");
+                  jumpPlace(nextState, first?.district || "");
                 }}
               >
                 {states.map((s) => (
@@ -404,14 +556,33 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
             </Field>
             <Field label="District">
               <Select
-                value={district || selectedDistrict.district || ""}
-                onChange={(e) => jumpDistrict(activeState, e.target.value)}
+                value={selectedDistrict.district || district || ""}
+                onChange={(e) => jumpPlace(activeState, e.target.value)}
               >
                 {districts.map((d) => (
                   <option key={`${activeState}-${d}`} value={d}>
                     {d}
                   </option>
                 ))}
+              </Select>
+            </Field>
+            <Field label="Taluka">
+              <Select
+                value={selectedTaluka?.taluka || ""}
+                disabled={!talukaOptions.length}
+                onChange={(e) =>
+                  jumpPlace(activeState, selectedDistrict.district || "", e.target.value)
+                }
+              >
+                {!talukaOptions.length ? (
+                  <option value="">No taluka data</option>
+                ) : (
+                  talukaOptions.map((row) => (
+                    <option key={`${row.district}-${row.taluka}`} value={row.taluka || ""}>
+                      {row.taluka}
+                    </option>
+                  ))
+                )}
               </Select>
             </Field>
             <Field label="Latitude">
@@ -521,9 +692,20 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
                   next.set("lat", String(lat));
                   next.set("lon", String(lon));
                   next.set("radius", String(radiusKm));
-                  if (activeState) next.set("state", activeState);
-                  if (district || selectedDistrict.district) {
-                    next.set("district", district || selectedDistrict.district || "");
+                  const near = nearestTaluka(data.talukas || [], lat, lon);
+                  const host = near
+                    ? findDistrictInState(data.districts, near.state, near.district)
+                    : null;
+                  if (near?.taluka && host) {
+                    next.set("state", host.state || near.state || activeState);
+                    next.set("district", host.district || near.district || "");
+                    next.set("taluka", near.taluka);
+                  } else {
+                    if (activeState) next.set("state", activeState);
+                    if (district || selectedDistrict.district) {
+                      next.set("district", district || selectedDistrict.district || "");
+                    }
+                    next.delete("taluka");
                   }
                   setSearchParams(next);
                 }}
@@ -538,7 +720,11 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
               onLayers={(patch) => setLayers((l) => ({ ...l, ...patch }))}
             />
             <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-sm rounded-xl border border-line/80 bg-card/95 px-3 py-2 text-xs text-navy shadow-[0_1px_0_rgba(20,36,26,0.05)] backdrop-blur">
-              <div className="font-medium">{center.label}</div>
+              <div className="font-medium">
+                {selectedTaluka?.taluka
+                  ? `${selectedTaluka.taluka}, ${selectedDistrict.district}`
+                  : center.label}
+              </div>
               <div className="tabular text-muted">
                 {fmt(center.lat, 4)}° N · {fmt(center.lon, 4)}° E
               </div>
@@ -605,7 +791,13 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
                     return (
                       <tr
                         key={`${t.state}-${t.district}-${t.taluka}`}
-                        className="border-b border-line/50"
+                        className={cn(
+                          "cursor-pointer border-b border-line/50 hover:bg-mist/60",
+                          selectedTaluka?.taluka === t.taluka &&
+                            selectedTaluka?.district === t.district &&
+                            "bg-mist/80"
+                        )}
+                        onClick={() => jumpPlace(t.state || "", t.district || "", t.taluka)}
                       >
                         <td className="px-3 py-2">
                           <div className="font-medium text-navy">{t.taluka}</div>
@@ -639,6 +831,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
       {section === "feedstock" ? (
       <Fold title={`Feedstock · ${center.label}`} defaultOpen>
         <p className="text-xs text-muted">
+          {selectedTaluka?.taluka ? `${selectedTaluka.taluka}, ` : ""}
           {selectedDistrict.district}, {selectedDistrict.state} · {radiusKm} km · {catchment.summary}
         </p>
         <div className="space-y-5">
@@ -735,7 +928,9 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
         <div className="grid gap-4">
           <Fold title="Demand" defaultOpen>
             <p className="text-xs text-muted">
-              {selectedDistrict.district}, {selectedDistrict.state} · {radiusKm} km · {catchment.districtsHit.length} districts touched
+              {selectedTaluka?.taluka ? `${selectedTaluka.taluka}, ` : ""}
+              {selectedDistrict.district}, {selectedDistrict.state} · {radiusKm} km · {catchment.districtsHit.length} districts touched.
+              Gas demand, pipeline, and GA figures are recorded for the host district.
             </p>
             {isPellet ? (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -946,7 +1141,18 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
                 {catchment.talukas.map((taluka) => {
                   const top = dominantCrop(taluka);
                   return (
-                    <tr key={`${taluka.state}-${taluka.district}-${taluka.taluka}`} className="border-b border-line/50">
+                    <tr
+                      key={`${taluka.state}-${taluka.district}-${taluka.taluka}`}
+                      className={cn(
+                        "cursor-pointer border-b border-line/50 hover:bg-mist/60",
+                        selectedTaluka?.taluka === taluka.taluka &&
+                          selectedTaluka?.district === taluka.district &&
+                          "bg-mist/80"
+                      )}
+                      onClick={() =>
+                        jumpPlace(taluka.state || "", taluka.district || "", taluka.taluka)
+                      }
+                    >
                       <td className="px-3 py-2">
                         <div className="font-medium text-navy">{taluka.taluka}</div>
                         <div className="text-[11px] text-muted">{taluka.district}</div>

@@ -56,7 +56,7 @@ export function ComparePinsPage() {
             <Card key={siteId(pin)}>
               <CardHeader
                 title={pin.label}
-                subtitle={`${pin.district}, ${pin.state} · ${pin.radiusKm} km`}
+                subtitle={`${pin.taluka ? `${pin.taluka}, ` : ""}${pin.district}, ${pin.state} · ${pin.radiusKm} km`}
                 action={
                   <Button
                     variant="secondary"

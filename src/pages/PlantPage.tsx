@@ -154,7 +154,7 @@ export function PlantPage() {
           <Card>
             <CardHeader
               title="Selected location"
-              subtitle="Changing the Location PIN, radius, or district refreshes this page"
+              subtitle="Changing the Location PIN, radius, or taluka refreshes this page"
               action={
                 <Link to={locationHref(site)}>
                   <Button variant="secondary">Change location</Button>
