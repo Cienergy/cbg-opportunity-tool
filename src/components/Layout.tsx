@@ -10,7 +10,6 @@ import {
   Sprout,
   X,
 } from "lucide-react";
-import { DprExportButton } from "./DprExportButton";
 import { useData } from "../lib/DataContext";
 import { locationHref, siteId, useSite } from "../lib/SiteContext";
 import { moduleForPath, PLATFORM_MODULES } from "../lib/modules";
@@ -230,7 +229,6 @@ export function Layout() {
                     Compare
                   </Link>
                 ) : null}
-                {site ? <DprExportButton compact /> : null}
               </div>
 
               <button

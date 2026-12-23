@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { DprExportButton } from "../components/DprExportButton";
 import { Button, Card, CardBody, CardHeader, PageIntro } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { buildLocationCatchment } from "../lib/locationCatchment";
@@ -83,7 +82,6 @@ export function ComparePinsPage() {
                 <Link to={locationHref(pin)} className="inline-block font-semibold text-leaf">
                   Open suitability
                 </Link>
-                <DprExportButton compact forSite={pin} />
               </CardBody>
             </Card>
           ))}

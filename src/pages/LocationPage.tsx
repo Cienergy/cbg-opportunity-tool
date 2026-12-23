@@ -22,6 +22,7 @@ import { siteId, useSite } from "../lib/SiteContext";
 import type { BasemapId } from "../lib/basemaps";
 import { bhuvanLulcForState } from "../lib/bhuvanLayers";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
+import { buildGasCatchment } from "../lib/gasCatchment";
 import { buildLocationCatchment, dominantCrop } from "../lib/locationCatchment";
 import { findDistrictInState, matchesState, type District, type Taluka } from "../lib/types";
 import type { MapMarker } from "../components/LocationMap";
@@ -227,6 +228,16 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
     });
   }, [data, selectedDistrict, center, radiusKm, params, mode, live]);
 
+  const gasCatchment = useMemo(() => {
+    if (!data || !selectedDistrict || !catchment) return null;
+    return buildGasCatchment(
+      selectedDistrict,
+      data.gas || [],
+      catchment.districtsHit,
+      params.nearbyGaLimit ?? 8
+    );
+  }, [data, selectedDistrict, catchment, params.nearbyGaLimit]);
+
   const currentSite = () => {
     if (!selectedDistrict) return null;
     const mapped = districtPoints.get(districtKey(selectedDistrict.state, selectedDistrict.district));
@@ -298,9 +309,6 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
       (pin) =>
         Math.abs(pin.lat - center.lat) < 0.0002 && Math.abs(pin.lon - center.lon) < 0.0002
     ) || null;
-  const competitorHint = isPellet
-    ? `${catchment.pellets.length} units · ${catchment.closed.length} closed`
-    : `${catchment.plants.length} plants in ${catchment.districtsHit.length} nearby districts`;
   const competitionPlants: MapMarker[] =
     layers.competition && !isPellet
       ? catchment.plants.flatMap((plant, index) => {
@@ -430,7 +438,9 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
               <Button variant="primary" onClick={applyCoords}>
                 Set PIN
               </Button>
-              <div className="text-[11px] text-muted">Or click the map</div>
+              <div className="text-[11px] text-muted">
+                {section === "demand" ? "Set coordinates for this point" : "Or click the map"}
+              </div>
             </div>
           </div>
           <Field label={`Radius · ${radiusKm} km`}>
@@ -453,6 +463,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
         </CardBody>
       </Card>
 
+      {section !== "demand" ? (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line/70 bg-card/80 px-3 py-2 text-sm">
         {(
           [
@@ -473,7 +484,9 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
         ))}
         <span className="text-xs text-muted">Taluka Napier and crop production mark cultivation fit on the map.</span>
       </div>
+      ) : null}
 
+      {section !== "demand" ? (
       <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.9fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.85fr)]">
         <Card className="min-w-0 overflow-hidden lg:h-[min(72dvh,740px)]">
           <div className="relative h-[min(68dvh,560px)] min-h-[420px] w-full lg:h-full">
@@ -540,14 +553,14 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
               }
             />
             <Stat
-              label={isPellet ? "Pellet units" : "CBG plants"}
-              value={String(catchment.competitors)}
-              hint={competitorHint}
+              label="Talukas"
+              value={String(catchment.talukas.length)}
+              hint={`Inside ${radiusKm} km`}
             />
             <Stat
-              label="Score"
-              value={catchment.score}
-              hint={catchment.band.toUpperCase()}
+              label="Field crop residue"
+              value={`${fmt(catchment.fieldCropKtpa, 0)} KTPA`}
+              hint="Rice, wheat, maize, cotton"
             />
           </div>
 
@@ -610,6 +623,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
         </div>
         ) : null}
       </div>
+      ) : null}
 
       {section === "feedstock" ? (
       <Fold title={`Feedstock · ${center.label}`} defaultOpen>
@@ -632,31 +646,17 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
               hint={`${catchment.talukas.length} talukas`}
             />
             <Stat
-              label="Crop production"
-              value={`${fmt(catchment.cropProductionKtpa, 0)} KTPA`}
-              hint="Cultivation volume around PIN"
-            />
-            <Stat
-              label={isPellet ? "Pellet competition" : "CBG competition"}
-              value={String(catchment.competitors)}
-              hint={competitorHint}
-            />
-            <Stat
-              label="Pipeline"
-              value={
-                catchment.pipelineKm != null ? `${fmt(catchment.pipelineKm, 0)} km` : "—"
+              label="Top crop"
+              value={catchment.topCrop?.label || "—"}
+              hint={
+                catchment.topCrop
+                  ? `${fmt(catchment.topCrop.ktpa, 0)} KTPA · ${fmt(catchment.topCrop.share * 100, 0)}%`
+                  : "No crop residue in radius"
               }
-              hint={selectedDistrict.pipelineName || selectedDistrict.pipelineType || "Host district"}
             />
-            <Stat
-              label={isPellet ? "Industrial biomass" : "Gas demand"}
-              value={
-                isPellet
-                  ? `${fmt(catchment.industrialKtpa, 0)} KTPA`
-                  : `${fmt(catchment.demandTpd, 1)} TPD`
-              }
-              hint={isPellet ? "Sawdust + bagasse + MSW + soy" : "Host district current demand"}
-            />
+            <Stat label="Field crop residue" value={`${fmt(catchment.fieldCropKtpa, 0)} KTPA`} hint="Rice, wheat, maize, cotton" />
+            <Stat label="Cane residue" value={`${fmt(catchment.caneKtpa, 0)} KTPA`} />
+            <Stat label="Districts touched" value={String(catchment.districtsHit.length)} />
           </div>
 
           <div>
@@ -697,12 +697,13 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
               <Stat label="Sawdust" value={`${fmt(catchment.sawdustKtpa, 1)} KTPA`} hint={`${catchment.sawmills.length} sawmills nearby`} />
               <Stat label="Bagasse" value={`${fmt(catchment.bagasseKtpa, 1)} KTPA`} hint={`${catchment.mills.length} sugar mills`} />
               <Stat label="MSW / OFMSW" value={`${fmt(catchment.mswKtpa, 1)} KTPA`} />
+              <Stat label="Soybean residue" value={`${fmt(catchment.soybeanKtpa, 1)} KTPA`} />
               <Stat label="Napier / energy crop" value={`${fmt(catchment.napierKtpa, 1)} KTPA`} />
             </div>
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {catchment.checks.map((c) => (
+            {catchment.checks.filter((c) => c.id === "biomass" || c.id === "field" || c.id === "cane" || c.id === "industrial").map((c) => (
               <div
                 key={c.id}
                 className={cn(
@@ -723,48 +724,162 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
       ) : null}
 
       {section === "demand" ? (
-        <Fold title="Demand" defaultOpen>
-          <p className="text-xs text-muted">
-            {selectedDistrict.district}, {selectedDistrict.state} · {radiusKm} km
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat
-              label={isPellet ? "Industrial biomass" : "Gas demand"}
-              value={isPellet ? `${fmt(catchment.industrialKtpa, 0)} KTPA` : `${fmt(catchment.demandTpd, 1)} TPD`}
-              hint={isPellet ? "Sawdust, bagasse, MSW, and soybean in touched districts" : "Host district current gas demand"}
-            />
-            <Stat label="Pipeline" value={catchment.pipelineKm != null ? `${fmt(catchment.pipelineKm, 0)} km` : "—"} hint={selectedDistrict.pipelineName || "Host district"} />
-            <Stat label="Talukas in radius" value={String(catchment.talukas.length)} />
-            <Stat label="Score" value={catchment.score} hint={catchment.band.toUpperCase()} />
-          </div>
-          <div className="overflow-auto rounded-xl border border-line/70">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-card text-xs text-muted">
-                <tr className="border-b border-line/70">
-                  <th className="px-3 py-2">District</th>
-                  <th className="px-3 py-2">{isPellet ? "Surplus" : "Gas demand"}</th>
-                  <th className="px-3 py-2">Pipeline</th>
-                </tr>
-              </thead>
-              <tbody>
-                {catchment.districtsHit.map((row) => (
-                  <tr key={`${row.state}-${row.district}`} className="border-b border-line/50">
-                    <td className="px-3 py-2">
-                      <div className="font-medium text-navy">{row.district}</div>
-                      <div className="text-[11px] text-muted">{row.state}</div>
-                    </td>
-                    <td className="px-3 py-2 tabular">
-                      {isPellet
-                        ? `${fmt(row.netSurplusKtpa, 0)} KTPA`
-                        : `${fmt(row.currentDemandTpd, 1)} TPD`}
-                    </td>
-                    <td className="px-3 py-2 text-xs">{row.pipelineName || row.pipelineType || "—"}</td>
+        <div className="grid gap-4">
+          <Fold title="Demand" defaultOpen>
+            <p className="text-xs text-muted">
+              {selectedDistrict.district}, {selectedDistrict.state} · {radiusKm} km · {catchment.districtsHit.length} districts touched
+            </p>
+            {isPellet ? (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Stat label="Industrial biomass" value={`${fmt(catchment.industrialKtpa, 0)} KTPA`} hint="Sawdust, bagasse, MSW, and soybean" />
+                <Stat label="Sawdust" value={`${fmt(catchment.sawdustKtpa, 1)} KTPA`} hint={`${catchment.sawmills.length} sawmills`} />
+                <Stat label="Bagasse" value={`${fmt(catchment.bagasseKtpa, 1)} KTPA`} hint={`${catchment.mills.length} sugar mills`} />
+                <Stat label="MSW / OFMSW" value={`${fmt(catchment.mswKtpa, 1)} KTPA`} />
+                <Stat label="Soybean residue" value={`${fmt(catchment.soybeanKtpa, 1)} KTPA`} />
+                <Stat
+                  label="Host district sawdust"
+                  value={selectedDistrict.sawdustKtpa != null ? `${fmt(selectedDistrict.sawdustKtpa, 1)} KTPA` : "—"}
+                />
+                <Stat
+                  label="Host district bagasse"
+                  value={selectedDistrict.bagasseKtpa != null ? `${fmt(selectedDistrict.bagasseKtpa, 1)} KTPA` : "—"}
+                />
+                <Stat
+                  label="Host district MSW"
+                  value={selectedDistrict.mswKtpa != null ? `${fmt(selectedDistrict.mswKtpa, 1)} KTPA` : "—"}
+                />
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Stat label="Host gas demand" value={`${fmt(selectedDistrict.currentDemandTpd, 1)} TPD`} hint="Current district demand" />
+                <Stat label="Host demand in 5 years" value={`${fmt(selectedDistrict.futureDemandTpd, 1)} TPD`} />
+                <Stat
+                  label="Demand in touched districts"
+                  value={`${fmt(catchment.districtsHit.reduce((sum, row) => sum + (row.currentDemandTpd || 0), 0), 1)} TPD`}
+                  hint={`${fmt(catchment.districtsHit.reduce((sum, row) => sum + (row.futureDemandTpd || 0), 0), 1)} TPD in 5 years`}
+                />
+                <Stat label="Net CBG potential" value={`${fmt(selectedDistrict.netTpdCbg, 1)} TPD`} hint="Host district" />
+                <Stat label="CNG stations" value={fmt(selectedDistrict.cngStations, 0)} hint={`${fmt(selectedDistrict.est5yCngStations, 0)} estimated in 5 years`} />
+                <Stat label="PNG households" value={fmt(selectedDistrict.pngHh, 0)} hint={`${fmt(selectedDistrict.est5yPngHh, 0)} estimated in 5 years`} />
+                <Stat label="Feedstock used" value={`${fmt(selectedDistrict.feedstockUsedTpd, 1)} TPD`} hint="Host district" />
+                <Stat
+                  label="Demand gate"
+                  value={selectedDistrict.flagDemand == null ? "—" : selectedDistrict.flagDemand ? "Pass" : "Below gate"}
+                  hint={`Need ≥ ${params.netCbgDemandTpd} TPD`}
+                />
+              </div>
+            )}
+          </Fold>
+
+          <Fold title="Pipeline and offtake route" defaultOpen>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Stat label="Pipeline" value={selectedDistrict.pipelineName || "—"} hint={selectedDistrict.pipelineType || "Host district"} />
+              <Stat label="Distance" value={catchment.pipelineKm != null ? `${fmt(catchment.pipelineKm, 0)} km` : "—"} hint={catchment.pipelineOk ? "Within reach" : "Outside the cascade distance"} />
+              <Stat label="Pipeline capacity" value={selectedDistrict.pipelineMmscmd != null ? `${fmt(selectedDistrict.pipelineMmscmd, 2)} MMSCMD` : "—"} />
+              <Stat label="Large city" value={selectedDistrict.flagLargeCity == null ? "—" : selectedDistrict.flagLargeCity ? "Yes" : "No"} />
+            </div>
+          </Fold>
+
+          {!isPellet && gasCatchment ? (
+            <Fold title="Gas demand by GA" defaultOpen>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <Stat label="Addressable now" value={`${fmt(gasCatchment.addressableNow, 1)} TPD`} hint="Home GA plus nearby GAs" />
+                <Stat label="Addressable in 5 years" value={`${fmt(gasCatchment.addressable5y, 1)} TPD`} />
+                <Stat label="Home GA demand" value={`${fmt(gasCatchment.homeDemandNow, 1)} TPD`} hint={`${gasCatchment.home.length} home GA`} />
+                <Stat label="Nearby GA demand" value={`${fmt(gasCatchment.nearbyDemandNow, 1)} TPD`} hint={`${gasCatchment.nearby.length} nearby GA`} />
+              </div>
+              <div className="overflow-auto rounded-xl border border-line/70">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-card text-xs text-muted">
+                    <tr className="border-b border-line/70">
+                      <th className="px-3 py-2">GA</th>
+                      <th className="px-3 py-2">Role</th>
+                      <th className="px-3 py-2">Now</th>
+                      <th className="px-3 py-2">5 years</th>
+                      <th className="px-3 py-2">CNG</th>
+                      <th className="px-3 py-2">PNG households</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...gasCatchment.home, ...gasCatchment.nearby].map((row) => (
+                      <tr key={`${row.role}-${row.ga.gaId || row.ga.area}`} className="border-b border-line/50">
+                        <td className="px-3 py-2">
+                          <div className="font-medium text-navy">{row.ga.area || row.ga.gaId}</div>
+                          <div className="text-[11px] text-muted">{row.ga.entity || row.matchedOn}</div>
+                        </td>
+                        <td className="px-3 py-2 text-xs">{row.role}</td>
+                        <td className="px-3 py-2 tabular">{fmt(row.ga.currentDemandTpd, 1)} TPD</td>
+                        <td className="px-3 py-2 tabular">{fmt(row.ga.futureDemandTpd, 1)} TPD</td>
+                        <td className="px-3 py-2 tabular">{fmt(row.ga.cngStations, 0)}</td>
+                        <td className="px-3 py-2 tabular">{fmt(row.ga.pngHh, 0)}</td>
+                      </tr>
+                    ))}
+                    {!gasCatchment.home.length && !gasCatchment.nearby.length ? (
+                      <tr>
+                        <td colSpan={6} className="px-3 py-8 text-center text-muted">No GA matched this district or the districts in radius.</td>
+                      </tr>
+                    ) : null}
+                  </tbody>
+                </table>
+              </div>
+            </Fold>
+          ) : null}
+
+          <Fold title="Districts in this radius" defaultOpen>
+            <div className="overflow-auto rounded-xl border border-line/70">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-card text-xs text-muted">
+                  <tr className="border-b border-line/70">
+                    <th className="px-3 py-2">District</th>
+                    {isPellet ? (
+                      <>
+                        <th className="px-3 py-2">Sawdust</th>
+                        <th className="px-3 py-2">Bagasse</th>
+                        <th className="px-3 py-2">MSW</th>
+                      </>
+                    ) : (
+                      <>
+                        <th className="px-3 py-2">Demand now</th>
+                        <th className="px-3 py-2">Demand 5 years</th>
+                        <th className="px-3 py-2">CNG</th>
+                        <th className="px-3 py-2">PNG households</th>
+                      </>
+                    )}
+                    <th className="px-3 py-2">Pipeline</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Fold>
+                </thead>
+                <tbody>
+                  {catchment.districtsHit.map((row) => (
+                    <tr key={`${row.state}-${row.district}`} className="border-b border-line/50">
+                      <td className="px-3 py-2">
+                        <div className="font-medium text-navy">{row.district}</div>
+                        <div className="text-[11px] text-muted">{row.state}</div>
+                      </td>
+                      {isPellet ? (
+                        <>
+                          <td className="px-3 py-2 tabular">{row.sawdustKtpa != null ? `${fmt(row.sawdustKtpa, 1)} KTPA` : "—"}</td>
+                          <td className="px-3 py-2 tabular">{row.bagasseKtpa != null ? `${fmt(row.bagasseKtpa, 1)} KTPA` : "—"}</td>
+                          <td className="px-3 py-2 tabular">{row.mswKtpa != null ? `${fmt(row.mswKtpa, 1)} KTPA` : "—"}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="px-3 py-2 tabular">{fmt(row.currentDemandTpd, 1)} TPD</td>
+                          <td className="px-3 py-2 tabular">{fmt(row.futureDemandTpd, 1)} TPD</td>
+                          <td className="px-3 py-2 tabular">{fmt(row.cngStations, 0)}</td>
+                          <td className="px-3 py-2 tabular">{fmt(row.pngHh, 0)}</td>
+                        </>
+                      )}
+                      <td className="px-3 py-2 text-xs">
+                        {row.pipelineName || row.pipelineType || "—"}
+                        {row.pipelineDistanceKm != null ? ` · ${fmt(row.pipelineDistanceKm, 0)} km` : ""}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Fold>
+        </div>
       ) : null}
 
       {section === "cultivation" ? (
@@ -782,6 +897,12 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
                 : "Live feed unavailable — using catchment crop and residue data"}
         </p>
         <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat label="Crop production" value={`${fmt(catchment.cropProductionKtpa, 0)} KTPA`} hint={`${catchment.talukas.length} talukas in radius`} />
+            <Stat label="Napier / energy crop" value={`${fmt(catchment.napierKtpa, 1)} KTPA`} />
+            <Stat label="Top crop" value={catchment.topCrop?.label || "—"} hint={catchment.topCrop ? `${fmt(catchment.topCrop.ktpa, 0)} KTPA residue` : "No crop residue"} />
+            <Stat label="Cultivation score" value={catchment.score} hint={catchment.band.toUpperCase()} />
+          </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <div className="text-xs text-muted">NDVI mean</div>
@@ -836,6 +957,36 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
               ))}
             </div>
           )}
+          <div className="max-h-80 overflow-auto rounded-xl border border-line/70">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 bg-card text-xs text-muted">
+                <tr className="border-b border-line/70">
+                  <th className="px-3 py-2">Taluka</th>
+                  <th className="px-3 py-2">Km</th>
+                  <th className="px-3 py-2">Crop production</th>
+                  <th className="px-3 py-2">Napier</th>
+                  <th className="px-3 py-2">Top residue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {catchment.talukas.map((taluka) => {
+                  const top = dominantCrop(taluka);
+                  return (
+                    <tr key={`${taluka.state}-${taluka.district}-${taluka.taluka}`} className="border-b border-line/50">
+                      <td className="px-3 py-2">
+                        <div className="font-medium text-navy">{taluka.taluka}</div>
+                        <div className="text-[11px] text-muted">{taluka.district}</div>
+                      </td>
+                      <td className="px-3 py-2 tabular">{fmt(taluka.distanceKm, 1)}</td>
+                      <td className="px-3 py-2 tabular">{fmt((taluka.cropProductionT || 0) / 1000, 1)} KTPA</td>
+                      <td className="px-3 py-2 tabular">{fmt((taluka.napierT || 0) / 1000, 1)} KTPA</td>
+                      <td className="px-3 py-2 text-xs">{top.label}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       </Fold>
       ) : null}
@@ -860,7 +1011,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
               </thead>
               <tbody>
                 {isPellet
-                  ? catchment.pellets.slice(0, 40).map((p, i) => (
+                  ? catchment.pellets.map((p, i) => (
                       <tr key={`${p.company}-${i}`} className="border-b border-line/50">
                         <td className="px-3 py-2">
                           <div className="font-medium text-navy">{p.company || "Unit"}</div>
@@ -873,7 +1024,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
                         <td className="px-3 py-2 tabular">{fmt(p.capacityTpd, 0)}</td>
                       </tr>
                     ))
-                  : catchment.plants.slice(0, 40).map((p, i) => (
+                  : catchment.plants.map((p, i) => (
                       <tr key={`${p.projectId || p.plantName}-${i}`} className="border-b border-line/50">
                         <td className="px-3 py-2">
                           <div className="font-medium text-navy">{p.plantName || p.entityName || "Plant"}</div>
@@ -896,7 +1047,62 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
           </div>
         </Fold>
 
-        <Fold title="Mills and offtake nearby">
+        {isPellet ? (
+          <Fold title="Closed pellet units" defaultOpen>
+            <div className="max-h-72 overflow-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-card text-xs text-muted">
+                  <tr className="border-b border-line/70">
+                    <th className="px-3 py-2">Unit</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Km</th>
+                    <th className="px-3 py-2">Place</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {catchment.closed.map((unit, index) => (
+                    <tr key={`${unit.name}-${index}`} className="border-b border-line/50">
+                      <td className="px-3 py-2 font-medium text-navy">{unit.name || "Closed unit"}</td>
+                      <td className="px-3 py-2 text-xs">{unit.status || "Closed"}</td>
+                      <td className="px-3 py-2 tabular">{fmt(unit.distanceKm, 1)}</td>
+                      <td className="px-3 py-2 text-xs">{unit.taluka || unit.place || unit.district || "—"}</td>
+                    </tr>
+                  ))}
+                  {!catchment.closed.length ? (
+                    <tr>
+                      <td colSpan={4} className="px-3 py-8 text-center text-muted">No closed pellet units in this radius.</td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </Fold>
+        ) : null}
+
+        <Fold title="Competition check" defaultOpen>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {catchment.checks.filter((check) => check.id === "competition").map((check) => (
+              <div
+                key={check.id}
+                className={cn(
+                  "flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-sm",
+                  check.pass ? "border-invest/30 bg-invest-bg/40" : "border-line bg-canvas"
+                )}
+              >
+                <div>
+                  <div className="font-medium text-navy">{check.label}</div>
+                  <div className="text-[11px] text-muted">Need {check.cutoff}</div>
+                </div>
+                <div className="tabular text-xs font-semibold">{check.value}</div>
+              </div>
+            ))}
+          </div>
+        </Fold>
+      </div>
+      ) : null}
+
+      {section === "feedstock" ? (
+        <Fold title="Mills supplying this catchment" defaultOpen>
           <p className="text-xs text-muted">
             {catchment.mills.length} sugar mills · {catchment.sawmills.length} sawmills in touched districts
           </p>
@@ -911,7 +1117,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
                 </tr>
               </thead>
               <tbody>
-                {catchment.mills.slice(0, 20).map((m, i) => (
+                {catchment.mills.map((m, i) => (
                   <tr key={`mill-${m.factoryCode || i}`} className="border-b border-line/50">
                     <td className="max-w-[10rem] truncate px-3 py-2 font-medium text-navy" title={m.factory || m.shortName || ""}>
                       {m.factory || m.shortName}
@@ -925,7 +1131,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
                     </td>
                   </tr>
                 ))}
-                {catchment.sawmills.slice(0, 20).map((s, i) => (
+                {catchment.sawmills.map((s, i) => (
                   <tr key={`saw-${s.sr || i}`} className="border-b border-line/50">
                     <td className="max-w-[10rem] truncate px-3 py-2 font-medium text-navy" title={s.name || ""}>
                       {s.name || "Sawmill"}
@@ -950,14 +1156,8 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
             </table>
           </div>
         </Fold>
-      </div>
       ) : null}
 
-      {section === "feedstock" ? (
-        <Fold title="Talukas, mills, and checks">
-          <p className="text-sm text-muted">{catchment.summary}</p>
-        </Fold>
-      ) : null}
     </div>
   );
 }

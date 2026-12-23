@@ -1,6 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { DprExportButton } from "../components/DprExportButton";
 import { locationHref, siteId, useSite } from "../lib/SiteContext";
 import { cn } from "../lib/utils";
 
@@ -45,7 +44,6 @@ export function HomePage() {
                 Compare
               </Link>
             ) : null}
-            <DprExportButton compact />
           </div>
         ) : (
           <p className="mt-3 text-xs text-muted">No location is pinned yet.</p>
