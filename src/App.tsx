@@ -24,6 +24,10 @@ const FinancePage = lazy(() => import("./pages/FinancePage").then((m) => ({ defa
 const InventoryPage = lazy(() =>
   import("./pages/InventoryPage").then((m) => ({ default: m.InventoryPage }))
 );
+const EarthworksPage = lazy(() =>
+  import("./pages/EarthworksPage").then((m) => ({ default: m.EarthworksPage }))
+);
+const CarbonPage = lazy(() => import("./pages/CarbonPage").then((m) => ({ default: m.CarbonPage })));
 
 function RouteFallback() {
   return (
@@ -54,6 +58,8 @@ export default function App() {
                 <Route path="plant" element={<Navigate to="/technology" replace />} />
                 <Route path="finance" element={<FinancePage />} />
                 <Route path="inventory" element={<InventoryPage />} />
+                <Route path="earthworks" element={<EarthworksPage />} />
+                <Route path="carbon" element={<CarbonPage />} />
                 <Route path="thresholds" element={<Navigate to="/inventory" replace />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>

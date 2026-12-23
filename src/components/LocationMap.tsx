@@ -12,6 +12,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { styleForBasemap, type BasemapId } from "../lib/basemaps";
 import { pointsBounds, renderSurplusHeat } from "../lib/biomassHeat";
 import type { ClosedPlant, PelletUnit, Taluka } from "../lib/types";
+
+export type MapMarker = { lat: number; lon: number; label: string; weight?: number };
 import { MapFallback, canUseWebGL } from "./MapFallback";
 
 setWorkerUrl(maplibreWorkerUrl);
@@ -22,8 +24,11 @@ type Props = {
   center: Center;
   radiusKm: number;
   talukas: (Taluka & { distanceKm?: number })[];
+  napierTalukas?: (Taluka & { distanceKm?: number })[];
   pellets: (PelletUnit & { distanceKm?: number })[];
   closed: (ClosedPlant & { distanceKm?: number })[];
+  plants?: MapMarker[];
+  demand?: MapMarker[];
   showBhuvan?: boolean;
   bhuvanLayer?: string;
   basemap?: BasemapId;
@@ -65,8 +70,11 @@ export function LocationMap({
   center,
   radiusKm,
   talukas,
+  napierTalukas = [],
   pellets,
   closed,
+  plants = [],
+  demand = [],
   showBhuvan = false,
   bhuvanLayer = "basemap:MH_LULC",
   basemap = "streets",
@@ -220,6 +228,9 @@ export function LocationMap({
           }
           void heatSrc;
         }
+      } else {
+        if (map.getLayer("surplus-heat-layer")) map.removeLayer("surplus-heat-layer");
+        if (map.getSource("surplus-heat-img")) map.removeSource("surplus-heat-img");
       }
 
       // Bubble anchors (taluka surplus)
@@ -265,6 +276,42 @@ export function LocationMap({
         });
       }
 
+      const napierFeatures = {
+        type: "FeatureCollection" as const,
+        features: napierTalukas
+          .filter((t) => t.lat != null && t.lon != null)
+          .map((t) => {
+            const napier = t.napierT || 0;
+            const crop = t.cropProductionT || 0;
+            return {
+              type: "Feature" as const,
+              properties: {
+                weight: napier > 0 ? napier : crop,
+                name: t.taluka,
+              },
+              geometry: { type: "Point" as const, coordinates: [t.lon!, t.lat!] },
+            };
+          })
+          .filter((f) => (f.properties.weight || 0) > 0),
+      };
+      const napierSrc = map.getSource("napier") as GeoJSONSource | undefined;
+      if (napierSrc) napierSrc.setData(napierFeatures);
+      else {
+        map.addSource("napier", { type: "geojson", data: napierFeatures });
+        map.addLayer({
+          id: "napier-bubbles",
+          type: "circle",
+          source: "napier",
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["get", "weight"], 0, 5, 200000, 14, 800000, 20],
+            "circle-color": "#0f766e",
+            "circle-opacity": 0.32,
+            "circle-stroke-width": 1.25,
+            "circle-stroke-color": "#115e59",
+          },
+        });
+      }
+
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
 
@@ -289,6 +336,21 @@ export function LocationMap({
         el.title = c.name || "Closed plant";
         markersRef.current.push(new Marker({ element: el }).setLngLat([c.lon, c.lat]).addTo(map));
       }
+      for (const p of plants.slice(0, 80)) {
+        const el = document.createElement("div");
+        el.className = "h-3.5 w-3.5 rotate-45 border border-white bg-amber-600 shadow";
+        el.title = p.label;
+        markersRef.current.push(new Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map));
+      }
+      for (const d of demand.slice(0, 40)) {
+        const el = document.createElement("div");
+        const size = Math.max(10, Math.min(22, 8 + (d.weight || 0) / 4));
+        el.style.width = `${size}px`;
+        el.style.height = `${size}px`;
+        el.className = "rounded-full border-2 border-white bg-sky-600/80 shadow";
+        el.title = d.label;
+        markersRef.current.push(new Marker({ element: el }).setLngLat([d.lon, d.lat]).addTo(map));
+      }
 
       map.easeTo({
         center: [center.lon, center.lat],
@@ -298,7 +360,7 @@ export function LocationMap({
 
     if (map.isStyleLoaded()) sync();
     else map.once("load", sync);
-  }, [center.lat, center.lon, radiusKm, talukas, pellets, closed, showBhuvan, bhuvanLayer]);
+  }, [center.lat, center.lon, radiusKm, talukas, napierTalukas, pellets, closed, plants, demand, showBhuvan, bhuvanLayer]);
 
   if (unsupported) return <MapFallback height="100%" />;
 

@@ -8,7 +8,7 @@ export type BasemapId = "streets" | "satellite";
 export function streetStyle(): StyleSpecification {
   return {
     version: 8,
-    name: "Canopy Streets",
+    name: "Streets",
     sources: {
       esriStreets: {
         type: "raster",
@@ -35,7 +35,7 @@ export function streetStyle(): StyleSpecification {
 export function satelliteStyle(): StyleSpecification {
   return {
     version: 8,
-    name: "Canopy Satellite",
+    name: "Satellite",
     sources: {
       esri: {
         type: "raster",

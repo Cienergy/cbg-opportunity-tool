@@ -27,7 +27,7 @@ export class ErrorBoundary extends Component<Props, State> {
         </div>
         <p className="mt-2 max-w-lg text-muted">
           {this.state.error.message || "Something failed while rendering."} Use the navigation panel
-          to open another page — the rest of Canopy should still work.
+          to open another page — the rest of the platform should still work.
         </p>
         <Button
           variant="secondary"

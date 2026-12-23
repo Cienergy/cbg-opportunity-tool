@@ -130,7 +130,7 @@ export function PlantPage() {
       <PageIntro
         eyebrow={mode === "pellet" ? "Pellets & briquettes" : "Compressed biogas"}
         title="Technology Selection"
-        body="Feedstock, machines, motors, and tanks follow the location selected on Location, District, or Scan."
+        body="Choose the feed mix for the selected location. Open the detail section for tanks, machines, and land."
         action={
           <Link to="/finance">
             <Button variant="secondary">Open finance</Button>
@@ -191,7 +191,7 @@ export function PlantPage() {
             <Card>
               <CardHeader
                 title="1. Summary"
-                subtitle="Counts and full capex for this location. The sections below break each line down."
+                subtitle="Counts and full capex for this location. Open the detail section for the breakup."
               />
               <CardBody className="overflow-x-auto p-0">
                 <table className="w-full text-left text-sm">
@@ -291,6 +291,11 @@ export function PlantPage() {
             </p>
           )}
 
+          <details className="rounded-2xl border border-line/70 bg-card/90">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">
+              Process, tanks, machines, land, and electrical detail
+            </summary>
+            <div className="space-y-4 px-4 pb-4">
           <Card>
             <CardHeader title="2. Feedstock balance" subtitle="Use is the selected mix. Intake below is after the output cap." />
             <CardBody className="overflow-x-auto p-0">
@@ -499,6 +504,8 @@ export function PlantPage() {
               </ul>
             </CardBody>
           </Card>
+            </div>
+          </details>
         </>
       )}
     </div>

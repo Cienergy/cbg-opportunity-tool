@@ -113,7 +113,7 @@ export function FinancePage() {
       <PageIntro
         eyebrow={mode === "pellet" ? "Pellets & briquettes" : "Compressed biogas"}
         title="Finance"
-        body="The feedstock bill, capex, and payback follow the same selected location and mix as Technology Selection."
+        body="Subsidy, capex, and payback follow the selected location and the Technology Selection mix."
         action={
           <Link to="/technology">
             <Button variant="secondary">Edit technology mix</Button>
@@ -203,6 +203,11 @@ export function FinancePage() {
             />
           </div>
 
+          <details className="rounded-2xl border border-line/70 bg-card/90">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">
+              Capex lines and feedstock bill
+            </summary>
+            <div className="space-y-4 px-4 pb-4">
           <Card>
             <CardHeader
               title={design.product === "cbg" ? "Plant capex" : "Plant and machinery"}
@@ -260,6 +265,8 @@ export function FinancePage() {
               </table>
             </CardBody>
           </Card>
+            </div>
+          </details>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>

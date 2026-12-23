@@ -6,13 +6,15 @@ import { matchesState } from "../lib/types";
 
 const shortcuts = [
   { type: "go" as const, label: "Home", to: "/" },
+  { type: "go" as const, label: "Feedstock & Location Intelligence", to: "/district" },
   { type: "go" as const, label: "Scan", to: "/scan" },
   { type: "go" as const, label: "Location", to: "/location" },
-  { type: "go" as const, label: "District", to: "/district" },
   { type: "go" as const, label: "Compare", to: "/compare" },
-  { type: "go" as const, label: "Technology Selection", to: "/technology" },
-  { type: "go" as const, label: "Finance", to: "/finance" },
+  { type: "go" as const, label: "Plant Technology Selection", to: "/technology" },
+  { type: "go" as const, label: "Financial Modelling", to: "/finance" },
+  { type: "go" as const, label: "Earthworks Estimation", to: "/earthworks" },
   { type: "go" as const, label: "Inventory & Setting", to: "/inventory" },
+  { type: "go" as const, label: "Carbon Tracing & Accounting", to: "/carbon" },
 ];
 
 export function CommandPalette() {

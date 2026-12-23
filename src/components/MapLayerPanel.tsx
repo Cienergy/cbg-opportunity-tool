@@ -4,12 +4,11 @@ import { EARTH_OBS_SOURCES } from "../lib/earthObs";
 import { cn } from "../lib/utils";
 
 type LayerFlags = {
-  talukas: boolean;
-  competitors: boolean;
-  closed: boolean;
+  feedstock: boolean;
+  competition: boolean;
+  gasDemand: boolean;
+  napier: boolean;
   bhuvan: boolean;
-  showCompetitors: boolean;
-  showClosed: boolean;
 };
 
 type Props = {
@@ -85,31 +84,35 @@ export function MapLayerPanel({
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={layers.talukas}
-                  onChange={(e) => onLayers({ talukas: e.target.checked })}
+                  checked={layers.feedstock}
+                  onChange={(e) => onLayers({ feedstock: e.target.checked })}
                 />
-                Taluka surplus
+                Feedstock
               </label>
-              {layers.showCompetitors && (
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={layers.competitors}
-                    onChange={(e) => onLayers({ competitors: e.target.checked })}
-                  />
-                  Competitors
-                </label>
-              )}
-              {layers.showClosed && (
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={layers.closed}
-                    onChange={(e) => onLayers({ closed: e.target.checked })}
-                  />
-                  Closed units
-                </label>
-              )}
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={layers.competition}
+                  onChange={(e) => onLayers({ competition: e.target.checked })}
+                />
+                Competition
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={layers.gasDemand}
+                  onChange={(e) => onLayers({ gasDemand: e.target.checked })}
+                />
+                Gas Demand
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={layers.napier}
+                  onChange={(e) => onLayers({ napier: e.target.checked })}
+                />
+                Napier/Cultivation
+              </label>
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"

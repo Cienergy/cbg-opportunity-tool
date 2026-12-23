@@ -25,7 +25,8 @@ import { buildCbgDpr } from "../lib/cbgDpr";
 import { downloadDocx } from "../lib/docxExport";
 import { buildLocationCatchment, dominantCrop } from "../lib/locationCatchment";
 import { useInventory } from "../lib/plantInventory";
-import { findDistrictInState, matchesState } from "../lib/types";
+import { findDistrictInState, matchesState, type District, type Taluka } from "../lib/types";
+import type { MapMarker } from "../components/LocationMap";
 import { cn, fmt } from "../lib/utils";
 
 export function LocationPage() {
@@ -42,11 +43,12 @@ export function LocationPage() {
   const [lonDraft, setLonDraft] = useState("");
   const [pinDraft, setPinDraft] = useState(() => searchParams.get("pin") || "");
   const [basemap, setBasemap] = useState<BasemapId>("streets");
-  const [layersOpen, setLayersOpen] = useState(true);
+  const [layersOpen, setLayersOpen] = useState(false);
   const [layers, setLayers] = useState({
-    talukas: true,
-    competitors: true,
-    closed: true,
+    feedstock: true,
+    competition: true,
+    gasDemand: true,
+    napier: false,
     bhuvan: false,
   });
   const [agro, setAgro] = useState<AgroBundle | null>(null);
@@ -149,6 +151,8 @@ export function LocationPage() {
     }),
     [agro]
   );
+
+  const districtPoints = useMemo(() => districtPointMap(data?.districts || [], data?.talukas || []), [data]);
 
   const catchment = useMemo(() => {
     if (!data || !selectedDistrict) return null;
@@ -254,6 +258,36 @@ export function LocationPage() {
   const competitorHint = isPellet
     ? `${catchment.pellets.length} units · ${catchment.closed.length} closed`
     : `${catchment.plants.length} plants in ${catchment.districtsHit.length} nearby districts`;
+  const competitionPlants: MapMarker[] =
+    layers.competition && !isPellet
+      ? catchment.plants.flatMap((plant, index) => {
+          const point = districtPoints.get(districtKey(plant.state, plant.district));
+          if (!point) return [];
+          const angle = (index % 8) * (Math.PI / 4);
+          const step = 0.035 + (index % 3) * 0.012;
+          return [
+            {
+              lat: point.lat + Math.sin(angle) * step,
+              lon: point.lon + Math.cos(angle) * step,
+              label: `${plant.plantName || "CBG plant"} · ${plant.viaDistrict}`,
+            },
+          ];
+        })
+      : [];
+  const demandMarkers: MapMarker[] = layers.gasDemand
+    ? catchment.districtsHit.flatMap((row) => {
+        const point = districtPoints.get(districtKey(row.state, row.district));
+        if (!point || !(row.currentDemandTpd > 0)) return [];
+        return [
+          {
+            lat: point.lat,
+            lon: point.lon,
+            weight: row.currentDemandTpd,
+            label: `${row.district} · ${row.currentDemandTpd.toFixed(1)} TPD gas demand`,
+          },
+        ];
+      })
+    : [];
 
   return (
     <div className="space-y-4">
@@ -420,6 +454,27 @@ export function LocationPage() {
         </CardBody>
       </Card>
 
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line/70 bg-card/80 px-3 py-2 text-sm">
+        {(
+          [
+            ["feedstock", "Feedstock"],
+            ["competition", "Competition"],
+            ["gasDemand", "Gas Demand"],
+            ["napier", "Napier/Cultivation"],
+          ] as const
+        ).map(([key, label]) => (
+          <label key={key} className="flex items-center gap-2 font-medium text-navy">
+            <input
+              type="checkbox"
+              checked={layers[key]}
+              onChange={(e) => setLayers((prev) => ({ ...prev, [key]: e.target.checked }))}
+            />
+            {label}
+          </label>
+        ))}
+        <span className="text-xs text-muted">Taluka Napier and crop production mark cultivation fit on the map.</span>
+      </div>
+
       <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.9fr)] xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.85fr)]">
         <Card className="min-w-0 overflow-hidden lg:h-[min(72dvh,740px)]">
           <div className="relative h-[min(68dvh,560px)] min-h-[420px] w-full lg:h-full">
@@ -427,9 +482,12 @@ export function LocationPage() {
               <LocationMap
                 center={center}
                 radiusKm={radiusKm}
-                talukas={layers.talukas ? catchment.talukas : []}
-                pellets={isPellet && layers.competitors ? catchment.pellets : []}
-                closed={isPellet && layers.closed ? catchment.closed : []}
+                talukas={layers.feedstock ? catchment.talukas : []}
+                napierTalukas={layers.napier ? catchment.talukas : []}
+                pellets={isPellet && layers.competition ? catchment.pellets : []}
+                closed={isPellet && layers.competition ? catchment.closed : []}
+                plants={competitionPlants}
+                demand={demandMarkers}
                 showBhuvan={layers.bhuvan}
                 bhuvanLayer={bhuvanLulcForState(selectedDistrict.state)}
                 basemap={basemap}
@@ -453,11 +511,7 @@ export function LocationPage() {
               onBasemap={setBasemap}
               open={layersOpen}
               onOpenChange={setLayersOpen}
-              layers={{
-                ...layers,
-                showCompetitors: isPellet,
-                showClosed: isPellet,
-              }}
+              layers={layers}
               onLayers={(patch) => setLayers((l) => ({ ...l, ...patch }))}
             />
             <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-sm rounded-xl border border-line/80 bg-card/95 px-3 py-2 text-xs text-navy shadow-[0_1px_0_rgba(20,36,26,0.05)] backdrop-blur">
@@ -854,4 +908,30 @@ export function LocationPage() {
       </div>
     </div>
   );
+}
+
+function districtKey(state: string | null | undefined, district: string | null | undefined) {
+  return `${(state || "").trim().toLowerCase()}|${(district || "").trim().toLowerCase().replace(/\s+/g, "")}`;
+}
+
+function districtPointMap(districts: District[], talukas: Taluka[]) {
+  const buckets = new Map<string, { lat: number; lon: number; n: number }>();
+  for (const taluka of talukas) {
+    if (taluka.lat == null || taluka.lon == null || !taluka.district) continue;
+    const key = districtKey(taluka.state, taluka.district);
+    const prev = buckets.get(key) || { lat: 0, lon: 0, n: 0 };
+    buckets.set(key, { lat: prev.lat + taluka.lat, lon: prev.lon + taluka.lon, n: prev.n + 1 });
+  }
+  const points = new Map<string, { lat: number; lon: number }>();
+  for (const district of districts) {
+    if (!district.district) continue;
+    const key = districtKey(district.state, district.district);
+    if (district.lat != null && district.lon != null) {
+      points.set(key, { lat: district.lat, lon: district.lon });
+      continue;
+    }
+    const bucket = buckets.get(key);
+    if (bucket?.n) points.set(key, { lat: bucket.lat / bucket.n, lon: bucket.lon / bucket.n });
+  }
+  return points;
 }

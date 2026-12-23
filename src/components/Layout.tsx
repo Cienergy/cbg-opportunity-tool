@@ -1,32 +1,11 @@
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
-import {
-  Command,
-  MapPinned,
-  Building2,
-  CircleDot,
-  Scale,
-  SlidersHorizontal,
-  Home,
-  Factory,
-  IndianRupee,
-} from "lucide-react";
+import { Command } from "lucide-react";
 import { useData } from "../lib/DataContext";
 import { locationHref, useSite } from "../lib/SiteContext";
+import { moduleForPath, PLATFORM_MODULES } from "../lib/modules";
 import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { FreshnessBadge } from "./ui";
 import { cn } from "../lib/utils";
-
-const links = [
-  { to: "/", label: "Home", icon: Home, end: true },
-  { to: "/scan", label: "Scan", icon: MapPinned },
-  { to: "/location", label: "Location", icon: CircleDot },
-  { to: "/district", label: "District", icon: Building2 },
-  { to: "/compare", label: "Compare", icon: Scale },
-  { to: "/technology", label: "Technology Selection", icon: Factory },
-  { to: "/finance", label: "Finance", icon: IndianRupee },
-  { to: "/inventory", label: "Inventory & Setting", icon: SlidersHorizontal },
-];
 
 function prefetchRoute(to: string) {
   if (to === "/scan") void import("../pages/ScannerPage");
@@ -36,13 +15,16 @@ function prefetchRoute(to: string) {
   else if (to === "/technology") void import("../pages/PlantPage");
   else if (to === "/finance") void import("../pages/FinancePage");
   else if (to === "/inventory") void import("../pages/InventoryPage");
+  else if (to === "/earthworks") void import("../pages/EarthworksPage");
+  else if (to === "/carbon") void import("../pages/CarbonPage");
+  else if (to === "/ga") void import("../pages/GaPage");
 }
 
 export function Layout() {
-  const { meta, generatedAt, mode, setMode, compareIds, ensureDataset } = useData();
+  const { mode, setMode, ensureDataset } = useData();
   const { site } = useSite();
   const { pathname } = useLocation();
-  const isHome = pathname === "/" || pathname === "";
+  const active = moduleForPath(pathname);
 
   const warmTool = (to: string) => {
     if (to !== "/") ensureDataset();
@@ -53,199 +35,126 @@ export function Layout() {
     <div className="canopy-grain relative min-h-screen text-ink">
       <div className="canopy-contours pointer-events-none fixed inset-0 opacity-80" aria-hidden />
 
-      <div className="relative mx-auto flex min-h-screen w-full max-w-[1760px]">
-        <aside className="no-print sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col border-r border-line/60 bg-card/55 px-4 py-5 backdrop-blur-md lg:flex xl:w-[248px]">
-          <Link to="/" className="group mb-8 block px-1">
-            <img
-              src={`${import.meta.env.BASE_URL}cienergy-logo.png`}
-              alt="Cienergy"
-              className="h-auto w-full max-w-[196px] transition group-hover:scale-[1.02]"
-            />
-            <div className="mt-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted">
-              Canopy Desk
-            </div>
-          </Link>
+      <div className="relative flex min-h-screen w-full flex-col">
+        <header className="no-print sticky top-0 z-40 border-b border-line/60 bg-card/90 backdrop-blur-md">
+          <div className="flex items-center gap-3 px-4 py-2.5">
+            <Link to="/" className="flex min-w-0 items-center gap-2">
+              <img
+                src={`${import.meta.env.BASE_URL}cienergy-mark.png`}
+                alt="Cienergy"
+                className="h-8 w-auto"
+              />
+              <span className="truncate text-sm font-semibold text-navy">Bioenergy Intelligence Platform</span>
+            </Link>
 
-          <nav className="flex flex-1 flex-col gap-1">
-            {links.map((l) => {
-              const Icon = l.icon;
+            {site ? (
+              <Link
+                to={locationHref(site)}
+                className="hidden max-w-[240px] truncate rounded-lg border border-line/80 bg-white/70 px-2 py-1 text-xs font-medium text-navy md:inline-block"
+                title={`${site.label}, ${site.district}, ${site.state} · ${site.radiusKm} km`}
+              >
+                {site.label} · {site.radiusKm} km
+              </Link>
+            ) : null}
+
+            <div className="ml-auto flex items-center gap-2">
+              <div className="flex rounded-lg border border-line/80 bg-white/70 p-0.5">
+                <button
+                  type="button"
+                  className={cn(
+                    "rounded-md px-2.5 py-1 text-xs font-semibold",
+                    mode === "cbg" ? "bg-navy text-white" : "text-muted"
+                  )}
+                  onClick={() => setMode("cbg")}
+                >
+                  CBG
+                </button>
+                <button
+                  type="button"
+                  className={cn(
+                    "rounded-md px-2.5 py-1 text-xs font-semibold",
+                    mode === "pellet" ? "bg-navy text-white" : "text-muted"
+                  )}
+                  onClick={() => setMode("pellet")}
+                >
+                  Pellets
+                </button>
+              </div>
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 rounded-lg border border-line/80 bg-white/70 px-2 py-1.5 text-xs text-muted hover:text-navy"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true })
+                  )
+                }
+              >
+                <Command className="h-3.5 w-3.5" />
+                K
+              </button>
+            </div>
+          </div>
+
+          <nav className="flex gap-1 overflow-x-auto border-t border-line/50 px-3 py-1.5">
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                cn(
+                  "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs text-muted",
+                  isActive && "bg-mist font-semibold text-navy"
+                )
+              }
+            >
+              Home
+            </NavLink>
+            {PLATFORM_MODULES.map((mod) => {
+              const selected = active?.id === mod.id;
               return (
                 <NavLink
-                  key={l.to}
-                  to={l.to}
-                  end={l.end}
-                  onMouseEnter={() => warmTool(l.to)}
-                  onFocus={() => warmTool(l.to)}
-                  className={({ isActive }) =>
+                  key={mod.id}
+                  to={mod.to}
+                  onMouseEnter={() => warmTool(mod.to)}
+                  onFocus={() => warmTool(mod.to)}
+                  className={() =>
                     cn(
-                      "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-muted transition duration-200 hover:bg-mist/70 hover:text-navy",
-                      isActive && "bg-mist font-semibold text-navy"
+                      "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs text-muted",
+                      selected && "bg-mist font-semibold text-navy"
                     )
                   }
                 >
-                  <Icon className="h-4 w-4 opacity-80" />
-                  <span>{l.label}</span>
-                  {l.to === "/compare" && compareIds.length > 0 ? (
-                    <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-leaf px-1.5 text-[10px] font-semibold text-white">
-                      {compareIds.length}
-                    </span>
-                  ) : null}
+                  {mod.id === "carbon" ? "Carbon" : mod.title}
                 </NavLink>
               );
             })}
           </nav>
 
-          <div className="mt-auto space-y-3 border-t border-line/70 pt-4">
-            <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-              Business
-            </div>
-            <div className="grid grid-cols-2 gap-1 rounded-xl border border-line/80 bg-white/50 p-1">
-              <button
-                type="button"
-                className={cn(
-                  "rounded-lg px-2 py-2 text-xs font-semibold transition",
-                  mode === "cbg" ? "bg-navy text-white" : "text-muted hover:text-navy"
-                )}
-                onClick={() => setMode("cbg")}
-              >
-                CBG
-              </button>
-              <button
-                type="button"
-                className={cn(
-                  "rounded-lg px-2 py-2 text-xs font-semibold transition",
-                  mode === "pellet" ? "bg-navy text-white" : "text-muted hover:text-navy"
-                )}
-                onClick={() => setMode("pellet")}
-              >
-                Pellets
-              </button>
-            </div>
-            <div className="px-1 text-[11px] leading-snug text-muted">
-              {mode === "pellet"
-                ? "Competition = pellet units · industrial residue offtake"
-                : "Competition = CBG plants · gas demand + pipeline"}
-            </div>
-            {meta ? (
-              <div className="px-1 text-[11px] text-muted">
-                {meta.districtCount} districts · {meta.talukaCount ?? 0} talukas
-              </div>
-            ) : null}
-          </div>
-        </aside>
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="no-print sticky top-0 z-40 border-b border-line/60 bg-card/70 backdrop-blur-md">
-            <div className="flex items-center gap-3 px-4 py-3">
-              <Link to="/" className="flex items-center lg:hidden">
-                <img
-                  src={`${import.meta.env.BASE_URL}cienergy-logo.png`}
-                  alt="Cienergy"
-                  className="h-9 w-auto"
-                />
-              </Link>
-
-              <div className="hidden min-w-0 text-sm text-muted lg:block">
-                {isHome ? (
-                  <span>Scan · Location · District</span>
-                ) : (
-                  <>
-                    Layer 1 site selection ·{" "}
-                    <span className="font-semibold text-navy">
-                      {mode === "pellet" ? "Pellets & briquettes" : "Compressed biogas"}
-                    </span>
-                  </>
-                )}
-              </div>
-
-              {site ? (
-                <Link
-                  to={locationHref(site)}
-                  className="hidden max-w-[280px] truncate rounded-xl border border-line/80 bg-white/60 px-2.5 py-1 text-xs font-medium text-navy lg:inline-block"
-                  title={`${site.label}, ${site.district}, ${site.state} · ${site.radiusKm} km`}
-                >
-                  {site.label} · {site.radiusKm} km
-                </Link>
-              ) : (
-                <Link to="/location" className="hidden text-xs text-muted lg:inline">
-                  No location selected
-                </Link>
-              )}
-
-              <div className="ml-auto flex items-center gap-2">
-                <div className="flex rounded-xl border border-line/80 bg-white/50 p-0.5 lg:hidden">
-                  <button
-                    type="button"
-                    className={cn(
-                      "rounded-lg px-2.5 py-1 text-xs font-semibold",
-                      mode === "cbg" ? "bg-navy text-white" : "text-muted"
-                    )}
-                    onClick={() => setMode("cbg")}
-                  >
-                    CBG
-                  </button>
-                  <button
-                    type="button"
-                    className={cn(
-                      "rounded-lg px-2.5 py-1 text-xs font-semibold",
-                      mode === "pellet" ? "bg-navy text-white" : "text-muted"
-                    )}
-                    onClick={() => setMode("pellet")}
-                  >
-                    Pellets
-                  </button>
-                </div>
-                <FreshnessBadge generatedAt={generatedAt} />
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 rounded-xl border border-line/80 bg-white/50 px-2.5 py-1.5 text-xs text-muted transition hover:border-leaf/40 hover:text-navy"
-                  onClick={() =>
-                    window.dispatchEvent(
-                      new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true })
+          {active && active.sections.length > 1 ? (
+            <div className="flex gap-1 overflow-x-auto border-t border-line/40 px-3 py-1.5">
+              {active.sections.map((section) => (
+                <NavLink
+                  key={section.to}
+                  to={section.to}
+                  onMouseEnter={() => warmTool(section.to)}
+                  className={({ isActive }) =>
+                    cn(
+                      "whitespace-nowrap rounded-lg px-2.5 py-1 text-xs text-muted",
+                      isActive && "bg-navy font-semibold text-white"
                     )
                   }
                 >
-                  <Command className="h-3.5 w-3.5" />
-                  K
-                </button>
-              </div>
+                  {section.label}
+                </NavLink>
+              ))}
             </div>
+          ) : null}
+        </header>
 
-            <div className="border-t border-line/50 px-3 py-1.5 lg:hidden">
-              <div className="flex gap-1 overflow-x-auto">
-                {links.map((l) => (
-                  <NavLink
-                    key={l.to}
-                    to={l.to}
-                    end={l.end}
-                    className={({ isActive }) =>
-                      cn(
-                        "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs text-muted",
-                        isActive && "bg-mist font-semibold text-navy"
-                      )
-                    }
-                  >
-                    {l.label}
-                    {l.to === "/compare" && compareIds.length > 0 ? ` · ${compareIds.length}` : ""}
-                  </NavLink>
-                ))}
-              </div>
-            </div>
-          </header>
-
-          <main
-            className={cn(
-              "animate-fade min-w-0 flex-1",
-              isHome
-                ? "px-0 py-0"
-                : "px-4 py-5 md:px-6 md:py-6 lg:px-8 lg:py-7 xl:px-10 xl:py-8"
-            )}
-          >
-            <ErrorBoundary label="This page hit a problem" resetKey={pathname}>
-              <Outlet />
-            </ErrorBoundary>
-          </main>
-        </div>
+        <main className="animate-fade min-w-0 flex-1 px-4 py-5 md:px-6 lg:px-8">
+          <ErrorBoundary label="This page hit a problem" resetKey={pathname}>
+            <Outlet />
+          </ErrorBoundary>
+        </main>
       </div>
 
       <CommandPalette />
