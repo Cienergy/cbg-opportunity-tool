@@ -17,7 +17,7 @@ export function HomePage() {
             Bioenergy Intelligence Platform
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-            Choose a module, then open its sections. Technology, finance, and earthworks follow the selected location.
+            {PLATFORM_MODULES.map((mod) => mod.title).join(", ")}.
           </p>
         </div>
         <span className="text-xs text-muted">
