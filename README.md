@@ -1,4 +1,4 @@
-# Canopy Desk
+# Bioenergy Intelligence Platform
 
 Layer-1 site selection for CBG and pellets/briquettes. Districts are scored with **C–A–P–S**:
 

@@ -60,6 +60,12 @@ export type InventoryConfig = {
   fomStorageDays: number;
   roadPct: number;
   greenPct: number;
+  earthClearingInrM2: number;
+  earthCutFillDepthM: number;
+  earthworkInrM3: number;
+  earthRoadInrM2: number;
+  earthDisposalInrM3: number;
+  earthFoundationDepthM: number;
   pelletPrices: Partial<Record<FeedId, number>>;
   /** Plant design yield, tonnes of CBG per tonne of wet feed. */
   plantYields: Partial<Record<FeedId, number>>;
@@ -140,6 +146,12 @@ export const DEFAULT_INVENTORY: InventoryConfig = {
   fomStorageDays: 7,
   roadPct: 0.2,
   greenPct: 0.15,
+  earthClearingInrM2: 45,
+  earthCutFillDepthM: 0.3,
+  earthworkInrM3: 280,
+  earthRoadInrM2: 650,
+  earthDisposalInrM3: 180,
+  earthFoundationDepthM: 1.5,
   pelletPrices: { sawdust: 4500, bagasse: 5149, cotton: 3450, napier: 1800, cane: 3100 },
   plantYields: Object.fromEntries(FEEDS.filter((feed) => feed.cbg).map((feed) => [feed.id, feed.plantCbgTPerT])),
   machines: DEFAULT_MACHINES,

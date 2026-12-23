@@ -58,6 +58,15 @@ const LAND_FIELDS: { key: keyof InventoryConfig; label: string; step?: string }[
   { key: "greenPct", label: "Green belt and setback (fraction)", step: "0.01" },
 ];
 
+const EARTHWORK_FIELDS: { key: keyof InventoryConfig; label: string; step?: string }[] = [
+  { key: "earthClearingInrM2", label: "Clearing and grubbing (INR/m²)" },
+  { key: "earthCutFillDepthM", label: "Average cut-fill depth (m)", step: "0.05" },
+  { key: "earthworkInrM3", label: "Earthwork (INR/m³)" },
+  { key: "earthRoadInrM2", label: "Road formation (INR/m²)" },
+  { key: "earthDisposalInrM3", label: "Surplus soil disposal (INR/m³)" },
+  { key: "earthFoundationDepthM", label: "Foundation excavation depth (m)", step: "0.1" },
+];
+
 const PELLET_PRICE_FIELDS: { id: FeedId; label: string }[] = [
   { id: "sawdust", label: "Sawdust price (INR/t)" },
   { id: "bagasse", label: "Bagasse landed price (INR/t)" },
@@ -209,6 +218,22 @@ export function InventoryPage() {
         <CardHeader title="Land settings" subtitle="Technology Selection uses these to break the plot into yards, vessels, roads, and green belt." />
         <CardBody className="grid gap-3 md:grid-cols-3">
           {LAND_FIELDS.map((f) => (
+            <Field key={f.key} label={f.label}>
+              <Input
+                type="number"
+                step={f.step || "1"}
+                value={Number(inventory[f.key] as number)}
+                onChange={(e) => setNum(f.key, Number(e.target.value))}
+              />
+            </Field>
+          ))}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="Earthworks rates" subtitle="Earthworks Estimation uses these planning rates with the sized plot and vessel list." />
+        <CardBody className="grid gap-3 md:grid-cols-3">
+          {EARTHWORK_FIELDS.map((f) => (
             <Field key={f.key} label={f.label}>
               <Input
                 type="number"

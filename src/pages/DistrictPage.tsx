@@ -643,7 +643,7 @@ export function DistrictPage() {
 
         <div className="print-only rounded-xl border border-line p-4">
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <Download className="h-4 w-4" /> Canopy Desk site memo
+            <Download className="h-4 w-4" /> Site memo
           </div>
           <p className="mt-2 text-sm text-muted">
             {selected.district}, {selected.state} · {feasibility.band.toUpperCase()} ({feasibility.score}) · Mode{" "}
