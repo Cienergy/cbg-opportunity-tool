@@ -233,7 +233,6 @@ export function buildCbgDpr(opts: {
   const annualFeedKt = base ? base.design.annualFeedT / 1000 : 0;
   const cover = annualFeedKt > 0 ? catchment.totalSurplusKtpa / annualFeedKt : 0;
   const place = `${site.label} · ${district.district}, ${district.state}`;
-  const generated = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
 
   const districtName = district.district || "the host district";
   const stateName = district.state || "the host state";
@@ -247,27 +246,37 @@ export function buildCbgDpr(opts: {
   const unit = design && plain ? unitEconomics(plain, design) : null;
   const margin = plain && plain.revenueLakh > 0 ? plain.ebitdaLakh / plain.revenueLakh : null;
 
-  const blocks: DocBlock[] = [
-    { kind: "title", text: "Compressed Biogas (CBG) Plant Feasibility Report" },
-    {
-      kind: "p",
-      text: `Location: ${place}. Coordinates ${fmt(site.lat, 4)}° N, ${fmt(site.lon, 4)}° E. Catchment radius ${site.radiusKm} km. Prepared for Cienergy. ${generated} IST.`,
-    },
-  ];
+  const blocks: DocBlock[] = [{ kind: "title", text: "Compressed Biogas (CBG) Plant Feasibility Report" }];
 
   blocks.push({ kind: "h1", text: "Executive Summary" });
   if (design && plain && supported && unit) {
     blocks.push({
-      kind: "p",
-      text: `The proposed Compressed Biogas (CBG) manufacturing facility is designed with an estimated capacity of ${fmt(design.outputTpd, 1)} TPD and is located at ${place}.`,
+      kind: "rich",
+      runs: [
+        { text: "The proposed Compressed Biogas (CBG) manufacturing facility is designed with an estimated capacity of " },
+        { text: `${fmt(design.outputTpd, 1)} TPD`, bold: true },
+        { text: " and is located at " },
+        { text: place, bold: true },
+        { text: "." },
+      ],
     });
     blocks.push({
-      kind: "p",
-      text: `The plant is designed to process locally available feedstock (${feedNames}). Catchment surplus within ${site.radiusKm} km is ${fmt(catchment.totalSurplusKtpa, 0)} KTPA across ${catchment.talukas.length} talukas, about ${fmt(cover, 1)} times the annual feed of ${fmt(annualFeedKt, 1)} KTPA required for this case. This multi-feedstock basis is intended to provide operational flexibility and a hedge against seasonal supply.`,
+      kind: "rich",
+      runs: [
+        { text: "The plant is designed to process locally available " },
+        { text: "feedstock", bold: true },
+        { text: ` (${feedNames}). Catchment surplus within ${site.radiusKm} km is ` },
+        { text: `${fmt(catchment.totalSurplusKtpa, 0)} KTPA`, bold: true },
+        { text: ` across ${catchment.talukas.length} talukas, about ${fmt(cover, 1)} times the annual feed of ${fmt(annualFeedKt, 1)} KTPA required for this case. This multi-feedstock basis is intended to provide operational flexibility and a hedge against seasonal supply.` },
+      ],
     });
     blocks.push({
-      kind: "p",
-      text: `The project is situated in ${gaLine}.`,
+      kind: "rich",
+      runs: [
+        { text: "The project is situated in " },
+        { text: gaLine, bold: true },
+        { text: "." },
+      ],
     });
     blocks.push({
       kind: "p",
@@ -291,6 +300,7 @@ export function buildCbgDpr(opts: {
     });
     blocks.push({
       kind: "table",
+      look: "finance",
       headers: ["Sr", "Particulars", "UoM", "Unit Rate (INR)", "Norm (Unit/Kg CBG)", "INR/Kg CBG", "INR Cr./Year"],
       rows: [
         ["1", "Revenue", "", "", "", fmt(unit.revenueKg, 1), fmtCr(plain.revenueLakh)],
@@ -308,6 +318,7 @@ export function buildCbgDpr(opts: {
     });
     blocks.push({
       kind: "table",
+      look: "finance",
       headers: ["Sr", "Particulars", "UoM", "Without incentives", "With central and state subsidy"],
       rows: [
         ["5", "Project Return without incentives", "", "", ""],
@@ -320,8 +331,16 @@ export function buildCbgDpr(opts: {
       ],
     });
     blocks.push({
-      kind: "p",
-      text: "Capex is stated without GST and without IDC. Simple payback is capex divided by EBITDA. The screening IRR uses ten equal EBITDA receipts and leaves out tax, debt, and IDC. Carbon-credit revenue is not considered currently in the assessment.",
+      kind: "note",
+      text: "1. Capex is stated without GST and without IDC.",
+    });
+    blocks.push({
+      kind: "note",
+      text: "2. Simple payback is capex divided by EBITDA. The screening IRR uses ten equal EBITDA receipts and leaves out tax, debt, and IDC.",
+    });
+    blocks.push({
+      kind: "note",
+      text: "3. Carbon-credit revenue is not considered currently in the assessment.",
     });
   } else {
     blocks.push({
@@ -330,16 +349,16 @@ export function buildCbgDpr(opts: {
     });
   }
 
+  blocks.push({ kind: "pagebreak" });
   blocks.push({ kind: "h1", text: "Contents" });
   blocks.push({
-    kind: "p",
-    text: "Appendix-II — Format for DPR of CBG Plant",
+    kind: "toc",
+    items: DPR_INDEX.map((row) => ({
+      text: `${row.no} ${row.text}`,
+      indent: row.no !== "A.",
+    })),
   });
-  blocks.push({
-    kind: "table",
-    headers: ["S. No.", "Description"],
-    rows: DPR_INDEX.map((row) => [row.no, row.text]),
-  });
+  blocks.push({ kind: "pagebreak" });
 
   blocks.push({ kind: "h1", text: "1. Executive Summary" });
   blocks.push({
@@ -351,10 +370,15 @@ export function buildCbgDpr(opts: {
 
   blocks.push({ kind: "h1", text: "2. Introduction" });
   blocks.push({
-    kind: "p",
-    text: `Project Brief: This proposal outlines the development of a commercial grade Compressed Biogas (CBG) manufacturing facility at ${place}, with reference to the City Gas Distribution network and the agro-residue catchment within ${site.radiusKm} km of the selected point.`,
+    kind: "rich",
+    runs: [
+      { text: "Project Brief: ", bold: true },
+      {
+        text: `This proposal outlines the development of a commercial grade Compressed Biogas (CBG) manufacturing facility at ${place}, with reference to the City Gas Distribution network and the agro-residue catchment within ${site.radiusKm} km of the selected point.`,
+      },
+    ],
   });
-  blocks.push({ kind: "p", text: "Highlights of the project are as follows:" });
+  blocks.push({ kind: "rich", runs: [{ text: "Highlights of the project are as follows:", bold: true }] });
   blocks.push({
     kind: "table",
     headers: ["Parameter", "Details"],
@@ -741,6 +765,7 @@ export function buildCbgDpr(opts: {
     });
     blocks.push({
       kind: "table",
+      look: "finance",
       headers: ["Sr", "Particulars", "UoM", "Unit Rate (INR)", "Norm (Unit/Kg CBG)", "INR/Kg CBG", "INR Cr./Year"],
       rows: [
         ["1", "Revenue", "", "", "", fmt(unit.revenueKg, 1), fmtCr(plain.revenueLakh)],
@@ -759,6 +784,7 @@ export function buildCbgDpr(opts: {
     });
     blocks.push({
       kind: "table",
+      look: "finance",
       headers: ["Return", "Without incentives", "With central and state subsidy"],
       rows: [
         ["Total CAPEX", cr(plain.capexLakh), cr(supported.netCapexLakh)],

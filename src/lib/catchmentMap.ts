@@ -16,7 +16,7 @@ type MapPoint = {
 
 const MAP_W = 1100;
 const MAP_H = 760;
-const FOOTER_H = 108;
+const FOOTER_H = 0;
 const TILE = 256;
 const TILE_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile";
@@ -167,14 +167,12 @@ export async function renderCatchmentMap(opts: {
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  let plantsDrawn = 0;
   for (const plant of opts.plants) {
     if (plant.lat == null || plant.lon == null) continue;
     const screen = project(plant.lat, plant.lon);
     if (screen.x < -8 || screen.y < -8 || screen.x > MAP_W + 8 || screen.y > MAP_H + 8) continue;
     ctx.fillStyle = "#7c2d12";
     ctx.fillRect(screen.x - 4, screen.y - 4, 8, 8);
-    plantsDrawn += 1;
   }
 
   const ranked = [...opts.talukas]
@@ -218,28 +216,6 @@ export async function renderCatchmentMap(opts: {
   ctx.fillStyle = "#14241a";
   ctx.font = "600 13px Manrope, sans-serif";
   ctx.fillText(`${scaleKm} km`, 24, MAP_H - 44);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, MAP_H, MAP_W, FOOTER_H);
-  ctx.fillStyle = "#14241a";
-  ctx.font = "700 18px Manrope, sans-serif";
-  ctx.fillText(`Catchment map · ${opts.radiusKm} km radius`, 24, MAP_H + 28);
-  ctx.font = "500 14px Manrope, sans-serif";
-  ctx.fillStyle = "#3d4f45";
-  ctx.fillText(
-    plantsDrawn > 0
-      ? "Red pin: selected site. Green ring and fill: catchment. Green points: taluka surplus. Brown squares: CBG plants with coordinates."
-      : "Red pin: selected site. Green ring and fill: catchment. Green points: talukas inside the radius, labelled for the largest surplus.",
-    24,
-    MAP_H + 54
-  );
-  ctx.fillText(
-    drawn > 0
-      ? "Basemap: Esri World Street Map · OpenStreetMap contributors."
-      : "Basemap tiles did not load. The catchment circle and points are still drawn to scale.",
-    24,
-    MAP_H + 78
-  );
 
   const blob = await canvasBlob(canvas);
   return {
