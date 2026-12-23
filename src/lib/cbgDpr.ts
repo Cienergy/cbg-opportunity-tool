@@ -1,4 +1,5 @@
 import { catchmentFeedPool } from "./districtFeed";
+import type { CatchmentMapImage } from "./catchmentMap";
 import type { DocBlock } from "./docxExport";
 import { FEED_BY_ID } from "./feedCatalog";
 import { buildGasCatchment } from "./gasCatchment";
@@ -167,8 +168,20 @@ export function buildCbgDpr(opts: {
   pin?: string;
   inv: InventoryConfig;
   live?: DprLive | null;
+  map?: CatchmentMapImage | null;
 }): { filename: string; blocks: DocBlock[] } {
-  const { data, params, site, district, inv } = opts;
+  const { data, params, site, district, inv, map } = opts;
+  const mapBlock = (alt: string): DocBlock | null =>
+    map
+      ? {
+          kind: "image",
+          key: "catchment-map",
+          bytes: map.bytes,
+          width: map.width,
+          height: map.height,
+          alt,
+        }
+      : null;
   const catchment = buildLocationCatchment({
     center: { lat: site.lat, lon: site.lon },
     radiusKm: site.radiusKm,
@@ -287,6 +300,19 @@ export function buildCbgDpr(opts: {
       ["Location score", `${catchment.score} · ${catchment.band}`],
     ],
   });
+  blocks.push({ kind: "h2", text: "Catchment map" });
+  blocks.push({
+    kind: "p",
+    text: `The map shows ${place} and the ${site.radiusKm} km catchment used for feedstock, talukas, and nearby infrastructure. The green ring is the catchment radius. Green points are talukas inside that radius, labelled for the largest surplus.`,
+  });
+  const introMap = mapBlock(`Catchment map for ${place}, ${site.radiusKm} km radius`);
+  if (introMap) blocks.push(introMap);
+  else {
+    blocks.push({
+      kind: "p",
+      text: "The catchment map could not be drawn for this export. The coordinates and radius above still define the area.",
+    });
+  }
 
   blocks.push({ kind: "h1", text: "3. Details regarding plant CBG production capacity" });
   if (design) {
@@ -458,6 +484,12 @@ export function buildCbgDpr(opts: {
   });
 
   blocks.push({ kind: "h1", text: "8. Plant layout, land area requirement and existing infrastructure facilities" });
+  blocks.push({
+    kind: "p",
+    text: `The existing area around the site is the ${site.radiusKm} km catchment shown on the map. A plot plan of the plant itself is not drawn on this desk.`,
+  });
+  const areaMap = mapBlock(`Area map with ${site.radiusKm} km catchment around ${place}`);
+  if (areaMap) blocks.push(areaMap);
   if (design) {
     blocks.push({
       kind: "p",

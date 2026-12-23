@@ -20,6 +20,7 @@ import { useSite } from "../lib/SiteContext";
 import type { BasemapId } from "../lib/basemaps";
 import { bhuvanLulcForState } from "../lib/bhuvanLayers";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
+import { renderCatchmentMap } from "../lib/catchmentMap";
 import { buildCbgDpr } from "../lib/cbgDpr";
 import { downloadDocx } from "../lib/docxExport";
 import { buildLocationCatchment, dominantCrop } from "../lib/locationCatchment";
@@ -51,6 +52,7 @@ export function LocationPage() {
   const [agro, setAgro] = useState<AgroBundle | null>(null);
   const [agroLoading, setAgroLoading] = useState(false);
   const [activeFactor, setActiveFactor] = useState("cultivation");
+  const [exporting, setExporting] = useState(false);
 
   const state = searchParams.get("state") || "";
   const district = searchParams.get("district") || "";
@@ -269,35 +271,66 @@ export function LocationPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="primary"
+              disabled={exporting}
               onClick={() => {
-                if (!data || !selectedDistrict) return;
-                const exported = buildCbgDpr({
-                  data,
-                  params,
-                  site: {
-                    state: selectedDistrict.state || activeState,
-                    district: selectedDistrict.district || district,
-                    lat: center.lat,
-                    lon: center.lon,
-                    radiusKm,
-                    label: center.label,
-                    pin: pinDraft.trim() || undefined,
-                    source: "location",
-                  },
-                  district: selectedDistrict,
-                  pin: pinDraft.trim() || undefined,
-                  inv: inventory,
-                  live: {
-                    ndviMean: live.ndviMean,
-                    soilMoisture: live.soilMoisture,
-                    tempC: live.tempC,
-                    weather: agro?.weather?.description || null,
-                  },
-                });
-                void downloadDocx(exported.filename, exported.blocks);
+                if (!data || !selectedDistrict || exporting) return;
+                setExporting(true);
+                void (async () => {
+                  try {
+                    let map = null;
+                    try {
+                      map = await renderCatchmentMap({
+                        lat: center.lat,
+                        lon: center.lon,
+                        radiusKm,
+                        label: center.label,
+                        talukas: catchment.talukas.map((taluka) => ({
+                          lat: taluka.lat,
+                          lon: taluka.lon,
+                          label: taluka.taluka || taluka.district || "Taluka",
+                          surplusKtpa: (taluka.totalSurplusT || 0) / 1000,
+                        })),
+                        plants: catchment.plants.map((plant) => ({
+                          lat: plant.lat ?? null,
+                          lon: plant.lon ?? null,
+                          label: plant.plantName || plant.entityName || "CBG plant",
+                        })),
+                      });
+                    } catch {
+                      map = null;
+                    }
+                    const exported = buildCbgDpr({
+                      data,
+                      params,
+                      site: {
+                        state: selectedDistrict.state || activeState,
+                        district: selectedDistrict.district || district,
+                        lat: center.lat,
+                        lon: center.lon,
+                        radiusKm,
+                        label: center.label,
+                        pin: pinDraft.trim() || undefined,
+                        source: "location",
+                      },
+                      district: selectedDistrict,
+                      pin: pinDraft.trim() || undefined,
+                      inv: inventory,
+                      live: {
+                        ndviMean: live.ndviMean,
+                        soilMoisture: live.soilMoisture,
+                        tempC: live.tempC,
+                        weather: agro?.weather?.description || null,
+                      },
+                      map,
+                    });
+                    await downloadDocx(exported.filename, exported.blocks);
+                  } finally {
+                    setExporting(false);
+                  }
+                })();
               }}
             >
-              Export CBG DPR
+              {exporting ? "Preparing DPR…" : "Export CBG DPR"}
             </Button>
             <CapsBadge band={catchment.band} score={catchment.score} />
           </div>

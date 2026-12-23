@@ -5,7 +5,15 @@ export type DocBlock =
   | { kind: "h1"; text: string }
   | { kind: "h2"; text: string }
   | { kind: "p"; text: string }
-  | { kind: "table"; headers: string[]; rows: string[][] };
+  | { kind: "table"; headers: string[]; rows: string[][] }
+  | {
+      kind: "image";
+      key: string;
+      bytes: Uint8Array;
+      width: number;
+      height: number;
+      alt: string;
+    };
 
 const LOGO_WIDTH_EMU = 4_937_760;
 const LOGO_HEIGHT_EMU = Math.round((LOGO_WIDTH_EMU * 304) / 999);
@@ -23,26 +31,35 @@ function paragraph(text: string, style?: string) {
   return `<w:p>${styleXml}<w:r><w:t xml:space="preserve">${xml(text)}</w:t></w:r></w:p>`;
 }
 
-function logoParagraph() {
+const MAP_WIDTH_EMU = 5_760_720;
+
+function drawingParagraph(opts: {
+  relId: string;
+  docId: number;
+  name: string;
+  alt: string;
+  widthEmu: number;
+  heightEmu: number;
+}) {
   return `<w:p><w:r><w:drawing>
     <wp:inline distT="0" distB="0" distL="0" distR="0">
-      <wp:extent cx="${LOGO_WIDTH_EMU}" cy="${LOGO_HEIGHT_EMU}"/>
-      <wp:docPr id="1" name="Cienergy" descr="Cienergy logo"/>
+      <wp:extent cx="${opts.widthEmu}" cy="${opts.heightEmu}"/>
+      <wp:docPr id="${opts.docId}" name="${xml(opts.name)}" descr="${xml(opts.alt)}"/>
       <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
         <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
           <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
             <pic:nvPicPr>
-              <pic:cNvPr id="1" name="cienergy-logo.png"/>
+              <pic:cNvPr id="${opts.docId}" name="${xml(opts.name)}"/>
               <pic:cNvPicPr/>
             </pic:nvPicPr>
             <pic:blipFill>
-              <a:blip r:embed="rId2"/>
+              <a:blip r:embed="${opts.relId}"/>
               <a:stretch><a:fillRect/></a:stretch>
             </pic:blipFill>
             <pic:spPr>
               <a:xfrm>
                 <a:off x="0" y="0"/>
-                <a:ext cx="${LOGO_WIDTH_EMU}" cy="${LOGO_HEIGHT_EMU}"/>
+                <a:ext cx="${opts.widthEmu}" cy="${opts.heightEmu}"/>
               </a:xfrm>
               <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
             </pic:spPr>
@@ -51,6 +68,42 @@ function logoParagraph() {
       </a:graphic>
     </wp:inline>
   </w:drawing></w:r></w:p>`;
+}
+
+type EmbeddedImage = {
+  key: string;
+  relId: string;
+  file: string;
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+};
+
+function collectImages(blocks: DocBlock[], logo?: Uint8Array) {
+  const images: EmbeddedImage[] = [];
+  if (logo && logo.length > 0) {
+    images.push({
+      key: "logo",
+      relId: "rId2",
+      file: "cienergy-logo.png",
+      bytes: logo,
+      width: 999,
+      height: 304,
+    });
+  }
+  for (const block of blocks) {
+    if (block.kind !== "image" || images.some((image) => image.key === block.key)) continue;
+    const index = images.length + 2;
+    images.push({
+      key: block.key,
+      relId: `rId${index}`,
+      file: `${block.key.replace(/[^\w.-]+/g, "_")}.png`,
+      bytes: block.bytes,
+      width: block.width,
+      height: block.height,
+    });
+  }
+  return images;
 }
 
 function cell(text: string, header: boolean) {
@@ -72,20 +125,46 @@ function table(headers: string[], rows: string[][]) {
   </w:tblBorders></w:tblPr>${head}${body}</w:tbl>`;
 }
 
-function documentXml(blocks: DocBlock[], withLogo: boolean) {
+function documentXml(blocks: DocBlock[], images: EmbeddedImage[]) {
+  let docId = 1;
   const body = blocks
     .map((block) => {
       if (block.kind === "title") return paragraph(block.text, "Title");
       if (block.kind === "h1") return paragraph(block.text, "Heading1");
       if (block.kind === "h2") return paragraph(block.text, "Heading2");
       if (block.kind === "p") return paragraph(block.text);
+      if (block.kind === "image") {
+        const image = images.find((item) => item.key === block.key);
+        if (!image) return "";
+        docId += 1;
+        const widthEmu = MAP_WIDTH_EMU;
+        const heightEmu = Math.round((widthEmu * block.height) / Math.max(block.width, 1));
+        return drawingParagraph({
+          relId: image.relId,
+          docId,
+          name: image.file,
+          alt: block.alt,
+          widthEmu,
+          heightEmu,
+        });
+      }
       return table(block.headers, block.rows);
     })
     .join("");
-  const logo = withLogo ? logoParagraph() : "";
+  const logo = images.find((image) => image.key === "logo");
+  const logoXml = logo
+    ? drawingParagraph({
+        relId: logo.relId,
+        docId: 1,
+        name: "Cienergy",
+        alt: "Cienergy logo",
+        widthEmu: LOGO_WIDTH_EMU,
+        heightEmu: LOGO_HEIGHT_EMU,
+      })
+    : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-  <w:body>${logo}${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body>
+  <w:body>${logoXml}${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body>
 </w:document>`;
 }
 
@@ -97,8 +176,8 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:sz w:val="21"/></w:rPr></w:style>
 </w:styles>`;
 
-function contentTypes(withLogo: boolean) {
-  const png = withLogo ? `<Default Extension="png" ContentType="image/png"/>` : "";
+function contentTypes(withImages: boolean) {
+  const png = withImages ? `<Default Extension="png" ContentType="image/png"/>` : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -114,14 +193,17 @@ const RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>`;
 
-function docRels(withLogo: boolean) {
-  const image = withLogo
-    ? `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/cienergy-logo.png"/>`
-    : "";
+function docRels(images: EmbeddedImage[]) {
+  const imageRels = images
+    .map(
+      (image) =>
+        `<Relationship Id="${image.relId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${image.file}"/>`
+    )
+    .join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-  ${image}
+  ${imageRels}
 </Relationships>`;
 }
 
@@ -196,15 +278,15 @@ function zipStore(files: { name: string; data: Uint8Array }[]) {
 
 export function buildDocx(blocks: DocBlock[], logo?: Uint8Array) {
   const encoder = new TextEncoder();
-  const withLogo = Boolean(logo && logo.length > 0);
+  const images = collectImages(blocks, logo);
   const files: { name: string; data: Uint8Array }[] = [
-    { name: "[Content_Types].xml", data: encoder.encode(contentTypes(withLogo)) },
+    { name: "[Content_Types].xml", data: encoder.encode(contentTypes(images.length > 0)) },
     { name: "_rels/.rels", data: encoder.encode(RELS) },
-    { name: "word/document.xml", data: encoder.encode(documentXml(blocks, withLogo)) },
+    { name: "word/document.xml", data: encoder.encode(documentXml(blocks, images)) },
     { name: "word/styles.xml", data: encoder.encode(STYLES) },
-    { name: "word/_rels/document.xml.rels", data: encoder.encode(docRels(withLogo)) },
+    { name: "word/_rels/document.xml.rels", data: encoder.encode(docRels(images)) },
   ];
-  if (withLogo && logo) files.push({ name: "word/media/cienergy-logo.png", data: logo });
+  for (const image of images) files.push({ name: `word/media/${image.file}`, data: image.bytes });
   return zipStore(files);
 }
 
