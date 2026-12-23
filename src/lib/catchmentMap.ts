@@ -76,6 +76,26 @@ function circlePoints(lat: number, lon: number, radiusKm: number, steps = 72) {
   return points;
 }
 
+function drawRedPin(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(-11, -16, -13, -28, 0, -34);
+  ctx.bezierCurveTo(13, -28, 11, -16, 0, 0);
+  ctx.closePath();
+  ctx.fillStyle = "#dc2626";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#ffffff";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -22, 5, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.restore();
+}
+
 function canvasBlob(canvas: HTMLCanvasElement) {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Map image was empty"))), "image/png");
@@ -86,7 +106,6 @@ export async function renderCatchmentMap(opts: {
   lat: number;
   lon: number;
   radiusKm: number;
-  label: string;
   talukas: MapPoint[];
   plants: MapPoint[];
 }): Promise<CatchmentMapImage> {
@@ -186,20 +205,7 @@ export async function renderCatchmentMap(opts: {
   });
 
   const site = project(opts.lat, opts.lon);
-  ctx.beginPath();
-  ctx.arc(site.x, site.y, 8, 0, Math.PI * 2);
-  ctx.fillStyle = "#0f3d4c";
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "#ffffff";
-  ctx.stroke();
-  ctx.font = "700 14px Manrope, sans-serif";
-  const siteLabel = opts.label;
-  const siteWidth = ctx.measureText(siteLabel).width;
-  ctx.fillStyle = "rgba(15, 61, 76, 0.92)";
-  ctx.fillRect(site.x + 12, site.y - 12, siteWidth + 12, 24);
-  ctx.fillStyle = "#ffffff";
-  ctx.fillText(siteLabel, site.x + 18, site.y);
+  drawRedPin(ctx, site.x, site.y);
 
   const scaleKm = opts.radiusKm >= 80 ? 50 : opts.radiusKm >= 30 ? 20 : 10;
   const scalePx = (scaleKm * 1000) / metersPerPixel(opts.lat, zoom);
@@ -222,8 +228,8 @@ export async function renderCatchmentMap(opts: {
   ctx.fillStyle = "#3d4f45";
   ctx.fillText(
     plantsDrawn > 0
-      ? "Navy point: selected site. Green ring and fill: catchment. Green points: taluka surplus. Brown squares: CBG plants with coordinates."
-      : "Navy point: selected site. Green ring and fill: catchment. Green points: talukas inside the radius, labelled for the largest surplus.",
+      ? "Red pin: selected site. Green ring and fill: catchment. Green points: taluka surplus. Brown squares: CBG plants with coordinates."
+      : "Red pin: selected site. Green ring and fill: catchment. Green points: talukas inside the radius, labelled for the largest surplus.",
     24,
     MAP_H + 54
   );

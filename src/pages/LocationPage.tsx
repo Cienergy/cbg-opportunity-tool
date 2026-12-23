@@ -110,7 +110,7 @@ export function LocationPage() {
       return {
         lat: Number(pinLat),
         lon: Number(pinLon),
-        label: pinDraft.trim() ? `PIN ${pinDraft.trim()}` : "Dropped PIN",
+        label: pinDraft.trim() ? `PIN ${pinDraft.trim()}` : selectedDistrict?.district || "Selected point",
       };
     }
     if (selectedDistrict?.lat != null && selectedDistrict?.lon != null) {
@@ -283,7 +283,6 @@ export function LocationPage() {
                         lat: center.lat,
                         lon: center.lon,
                         radiusKm,
-                        label: center.label,
                         talukas: catchment.talukas.map((taluka) => ({
                           lat: taluka.lat,
                           lon: taluka.lon,
