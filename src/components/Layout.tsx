@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import {
   Command,
@@ -7,7 +8,9 @@ import {
   LandPlot,
   Leaf,
   MapPinned,
+  Menu,
   Sprout,
+  X,
 } from "lucide-react";
 import { useData } from "../lib/DataContext";
 import { locationHref, useSite } from "../lib/SiteContext";
@@ -43,6 +46,7 @@ export function Layout() {
   const { site } = useSite();
   const { pathname } = useLocation();
   const active = moduleForPath(pathname);
+  const [navOpen, setNavOpen] = useState(false);
 
   const warmTool = (to: string) => {
     if (to !== "/") ensureDataset();
@@ -54,30 +58,58 @@ export function Layout() {
       <div className="canopy-contours pointer-events-none fixed inset-0 opacity-80" aria-hidden />
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-[1760px]">
-        <aside className="no-print sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col border-r border-line/60 bg-card/70 px-3 py-5 backdrop-blur-md lg:flex xl:w-[268px]">
-          <Link to="/" className="mb-6 flex items-center gap-3 px-2">
-            <img
-              src={`${import.meta.env.BASE_URL}cienergy-mark.png`}
-              alt="Cienergy"
-              className="h-9 w-auto"
-            />
-            <div className="min-w-0">
-              <div className="font-display text-[15px] font-semibold leading-tight tracking-tight text-navy">
-                Bioenergy Intelligence Platform
-              </div>
-              <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
-                Cienergy
-              </div>
-            </div>
-          </Link>
+        {navOpen ? (
+          <button
+            type="button"
+            className="fixed inset-0 z-40 bg-navy/30 md:hidden"
+            aria-label="Close navigation"
+            onClick={() => setNavOpen(false)}
+          />
+        ) : null}
 
-          <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
+        <aside
+          className={cn(
+            "no-print z-50 h-screen w-[248px] shrink-0 flex-col border-r border-line bg-[#f4faf6] px-3 py-5",
+            navOpen ? "fixed inset-y-0 left-0 flex shadow-xl" : "hidden",
+            "md:sticky md:top-0 md:flex md:shadow-none xl:w-[268px]"
+          )}
+        >
+          <div className="mb-6 flex items-start gap-2 px-2">
+            <Link to="/" className="flex min-w-0 flex-1 items-center gap-3" onClick={() => setNavOpen(false)}>
+              <img
+                src={`${import.meta.env.BASE_URL}cienergy-mark.png`}
+                alt="Cienergy"
+                className="h-9 w-auto"
+              />
+              <div className="min-w-0">
+                <div className="font-display text-[15px] font-semibold leading-tight tracking-tight text-navy">
+                  Bioenergy Intelligence Platform
+                </div>
+                <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
+                  Cienergy
+                </div>
+              </div>
+            </Link>
+            <button
+              type="button"
+              className="rounded-lg p-1 text-muted hover:text-navy md:hidden"
+              aria-label="Close navigation"
+              onClick={() => setNavOpen(false)}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <nav
+            className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1"
+            onClick={() => setNavOpen(false)}
+          >
             <NavLink
               to="/"
               end
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-muted transition hover:bg-mist/70 hover:text-navy",
+                  "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-navy/80 transition hover:bg-mist/80 hover:text-navy",
                   isActive && "bg-mist font-semibold text-navy"
                 )
               }
@@ -97,7 +129,7 @@ export function Layout() {
                     onFocus={() => warmTool(mod.to)}
                     className={() =>
                       cn(
-                        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted transition hover:bg-mist/70 hover:text-navy",
+                        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-navy/80 transition hover:bg-mist/80 hover:text-navy",
                         selected && "bg-mist font-semibold text-navy"
                       )
                     }
@@ -139,7 +171,7 @@ export function Layout() {
             <div className="px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
               Business
             </div>
-            <div className="grid grid-cols-2 gap-1 rounded-xl border border-line/80 bg-white/50 p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-line/80 bg-white/70 p-1">
               <button
                 type="button"
                 className={cn(
@@ -172,27 +204,38 @@ export function Layout() {
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="no-print sticky top-0 z-40 border-b border-line/60 bg-card/85 backdrop-blur-md">
             <div className="flex items-center gap-3 px-4 py-2.5">
-              <Link to="/" className="flex min-w-0 items-center gap-2 lg:hidden">
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line/80 bg-white/80 px-2.5 py-1.5 text-xs font-semibold text-navy md:hidden"
+                aria-expanded={navOpen}
+                aria-label="Open navigation"
+                onClick={() => setNavOpen(true)}
+              >
+                <Menu className="h-4 w-4" />
+                Menu
+              </button>
+
+              <Link to="/" className="flex min-w-0 items-center gap-2 md:hidden">
                 <img
                   src={`${import.meta.env.BASE_URL}cienergy-mark.png`}
                   alt="Cienergy"
                   className="h-8 w-auto"
                 />
-                <span className="truncate text-sm font-semibold text-navy">Bioenergy Intelligence Platform</span>
+                <span className="hidden truncate text-sm font-semibold text-navy min-[420px]:inline">Bioenergy Intelligence Platform</span>
               </Link>
 
-              <div className="hidden min-w-0 text-sm text-muted lg:block">
+              <div className="hidden min-w-0 text-sm text-muted md:block">
                 {active ? (
                   <span className="font-semibold text-navy">{active.title}</span>
                 ) : (
-                  <span>Choose a module to screen a site, size the plant, and read the case.</span>
+                  <span className="font-semibold text-navy">Home</span>
                 )}
               </div>
 
               {site ? (
                 <Link
                   to={locationHref(site)}
-                  className="hidden max-w-[240px] truncate rounded-lg border border-line/80 bg-white/70 px-2 py-1 text-xs font-medium text-navy md:inline-block"
+                  className="hidden max-w-[240px] truncate rounded-lg border border-line/80 bg-white/70 px-2 py-1 text-xs font-medium text-navy sm:inline-block"
                   title={`${site.label}, ${site.district}, ${site.state} · ${site.radiusKm} km`}
                 >
                   {site.label} · {site.radiusKm} km
@@ -200,7 +243,7 @@ export function Layout() {
               ) : null}
 
               <div className="ml-auto flex items-center gap-2">
-                <div className="flex rounded-lg border border-line/80 bg-white/70 p-0.5 lg:hidden">
+                <div className="flex rounded-lg border border-line/80 bg-white/70 p-0.5 md:hidden">
                   <button
                     type="button"
                     className={cn(
@@ -236,36 +279,6 @@ export function Layout() {
                 </button>
               </div>
             </div>
-
-            <nav className="flex gap-1 overflow-x-auto border-t border-line/50 px-3 py-1.5 lg:hidden">
-              <NavLink
-                to="/"
-                end
-                className={({ isActive }) =>
-                  cn(
-                    "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs text-muted",
-                    isActive && "bg-mist font-semibold text-navy"
-                  )
-                }
-              >
-                Home
-              </NavLink>
-              {PLATFORM_MODULES.map((mod) => (
-                <NavLink
-                  key={mod.id}
-                  to={mod.to}
-                  onMouseEnter={() => warmTool(mod.to)}
-                  className={() =>
-                    cn(
-                      "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs text-muted",
-                      active?.id === mod.id && "bg-mist font-semibold text-navy"
-                    )
-                  }
-                >
-                  {mod.navLabel}
-                </NavLink>
-              ))}
-            </nav>
 
             {active && active.sections.length > 1 ? (
               <div className="flex gap-1 overflow-x-auto border-t border-line/40 px-3 py-1.5">
