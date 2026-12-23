@@ -203,7 +203,7 @@ export function Layout() {
                       <button
                         type="button"
                         className="truncate font-medium"
-                        title={`${pin.label}, ${pin.district}, ${pin.state} · ${pin.radiusKm} km`}
+                        title={`${pin.label}${pin.taluka ? `, ${pin.taluka}` : ""}, ${pin.district}, ${pin.state} · ${pin.radiusKm} km`}
                         onClick={() => {
                           activateSite(id);
                           if (pathname.startsWith("/suitability")) {

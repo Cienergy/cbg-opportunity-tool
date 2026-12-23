@@ -136,6 +136,7 @@ export function ScannerPage() {
     const result = pinSite({
       state: host?.state || taluka.state || "",
       district: host?.district || taluka.district || "",
+      taluka: taluka.taluka || undefined,
       lat: taluka.lat,
       lon: taluka.lon,
       radiusKm: filters.radiusKm,
@@ -155,7 +156,7 @@ export function ScannerPage() {
     const lat = Number(latDraft);
     const lon = Number(lonDraft);
     const base = selected
-      ? `/suitability/feedstock?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&radius=${filters.radiusKm}`
+      ? `/suitability/feedstock?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&taluka=${encodeURIComponent(selected.taluka.taluka || "")}&radius=${filters.radiusKm}`
       : `/suitability/feedstock?state=${encodeURIComponent(filters.state || "")}&radius=${filters.radiusKm}`;
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return base;
     const pin = pinDraft.trim() ? `&pin=${encodeURIComponent(pinDraft.trim())}` : "";
@@ -470,7 +471,7 @@ export function ScannerPage() {
               <Link
                 to={
                   selected.taluka.lat != null && selected.taluka.lon != null
-                    ? `/suitability/feedstock?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&lat=${selected.taluka.lat}&lon=${selected.taluka.lon}&radius=${filters.radiusKm}`
+                    ? `/suitability/feedstock?state=${encodeURIComponent(selected.taluka.state || "")}&district=${encodeURIComponent(selected.taluka.district || "")}&taluka=${encodeURIComponent(selected.taluka.taluka || "")}&lat=${selected.taluka.lat}&lon=${selected.taluka.lon}&radius=${filters.radiusKm}`
                     : "/suitability/feedstock"
                 }
               >

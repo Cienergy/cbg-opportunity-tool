@@ -79,7 +79,7 @@ export function CommandPalette() {
       .map((t) => ({
         type: "taluka" as const,
         label: `${t.taluka}, ${t.district}`,
-        to: `/suitability/feedstock?state=${encodeURIComponent(t.state || "")}&district=${encodeURIComponent(t.district || "")}${t.lat != null && t.lon != null ? `&lat=${t.lat}&lon=${t.lon}` : ""}`,
+        to: `/suitability/feedstock?state=${encodeURIComponent(t.state || "")}&district=${encodeURIComponent(t.district || "")}&taluka=${encodeURIComponent(t.taluka || "")}${t.lat != null && t.lon != null ? `&lat=${t.lat}&lon=${t.lon}` : ""}`,
       }));
     return [...navHits, ...districts, ...gas, ...talukas];
   }, [data, q]);

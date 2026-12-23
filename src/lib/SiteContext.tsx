@@ -11,6 +11,7 @@ import {
 export type SelectedSite = {
   state: string;
   district: string;
+  taluka?: string;
   lat: number;
   lon: number;
   radiusKm: number;
@@ -94,6 +95,7 @@ export function locationHref(site: SelectedSite, section = "feedstock") {
     lon: String(site.lon),
     radius: String(site.radiusKm),
   });
+  if (site.taluka) params.set("taluka", site.taluka);
   if (site.pin) params.set("pin", site.pin);
   return `/suitability/${section}?${params.toString()}`;
 }
