@@ -51,6 +51,12 @@ export function HomePage() {
 
         <div className="relative mx-auto w-full max-w-7xl">
           <div className="max-w-3xl">
+            <img
+              src={`${import.meta.env.BASE_URL}cienergy-logo.png`}
+              alt="Cienergy"
+              className="animate-rise mb-6 h-auto w-[min(100%,280px)]"
+            />
+
             <div className="animate-rise mb-5 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-leaf">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-leaf" />
               Layer 1 site selection

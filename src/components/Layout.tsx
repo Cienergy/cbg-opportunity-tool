@@ -1,7 +1,6 @@
 import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
 import {
   Command,
-  Leaf,
   MapPinned,
   Building2,
   CircleDot,
@@ -57,18 +56,13 @@ export function Layout() {
       <div className="relative mx-auto flex min-h-screen w-full max-w-[1760px]">
         <aside className="no-print sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col border-r border-line/60 bg-card/55 px-4 py-5 backdrop-blur-md lg:flex xl:w-[248px]">
           <Link to="/" className="group mb-8 block px-1">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-navy text-leaf-soft transition group-hover:scale-[1.03]">
-                <Leaf className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="font-display text-xl font-semibold leading-none tracking-tight text-navy">
-                  Canopy
-                </div>
-                <div className="mt-1 text-[11px] font-medium uppercase tracking-[0.16em] text-muted">
-                  Desk
-                </div>
-              </div>
+            <img
+              src={`${import.meta.env.BASE_URL}cienergy-logo.png`}
+              alt="Cienergy"
+              className="h-auto w-full max-w-[196px] transition group-hover:scale-[1.02]"
+            />
+            <div className="mt-2 text-[11px] font-medium uppercase tracking-[0.16em] text-muted">
+              Canopy Desk
             </div>
           </Link>
 
@@ -143,11 +137,12 @@ export function Layout() {
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="no-print sticky top-0 z-40 border-b border-line/60 bg-card/70 backdrop-blur-md">
             <div className="flex items-center gap-3 px-4 py-3">
-              <Link to="/" className="flex items-center gap-2 lg:hidden">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-navy text-leaf-soft">
-                  <Leaf className="h-4 w-4" />
-                </div>
-                <span className="font-display text-lg font-semibold text-navy">Canopy</span>
+              <Link to="/" className="flex items-center lg:hidden">
+                <img
+                  src={`${import.meta.env.BASE_URL}cienergy-logo.png`}
+                  alt="Cienergy"
+                  className="h-9 w-auto"
+                />
               </Link>
 
               <div className="hidden min-w-0 text-sm text-muted lg:block">
