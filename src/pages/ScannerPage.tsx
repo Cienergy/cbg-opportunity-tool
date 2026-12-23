@@ -24,12 +24,12 @@ import {
   type ScanFilters,
 } from "../lib/scanLocations";
 import { findDistrictInState } from "../lib/types";
-import { useSite } from "../lib/SiteContext";
+import { siteId, useSite } from "../lib/SiteContext";
 import { fmt, cn } from "../lib/utils";
 
 export function ScannerPage() {
   const { data, params, mode, loading, error } = useData();
-  const { site, pinSite, setRadius } = useSite();
+  const { site, pins, pinSite, unpinSite, setRadius } = useSite();
   const [searchParams] = useSearchParams();
   const [pinNote, setPinNote] = useState("");
   const [filters, setFilters] = useState<ScanFilters>({
@@ -115,7 +115,21 @@ export function ScannerPage() {
     setFilters((current) => (current.radiusKm === site.radiusKm ? current : { ...current, radiusKm: site.radiusKm }));
   }, [site?.radiusKm]);
 
+  const selectedPin =
+    selected?.taluka.lat != null && selected.taluka.lon != null
+      ? pins.find(
+          (pin) =>
+            Math.abs(pin.lat - selected.taluka.lat!) < 0.0002 &&
+            Math.abs(pin.lon - selected.taluka.lon!) < 0.0002
+        ) || null
+      : null;
+
   const pinSelected = () => {
+    if (selectedPin) {
+      unpinSite(siteId(selectedPin));
+      setPinNote("Location unpinned.");
+      return;
+    }
     const taluka = selected?.taluka;
     if (!taluka || taluka.lat == null || taluka.lon == null) return;
     const host = data ? findDistrictInState(data.districts, taluka.state, taluka.district) : null;
@@ -450,8 +464,8 @@ export function ScannerPage() {
             </Fold>
 
             <div className="flex flex-wrap gap-2">
-              <Button variant="primary" onClick={pinSelected}>
-                Pin location
+              <Button variant="primary" aria-pressed={Boolean(selectedPin)} onClick={pinSelected}>
+                {selectedPin ? "UNPIN" : "PIN"}
               </Button>
               <Link
                 to={

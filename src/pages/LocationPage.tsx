@@ -37,7 +37,7 @@ const SECTION_TITLE: Record<SuitabilitySection, string> = {
 
 export function LocationPage({ section = "feedstock" }: { section?: SuitabilitySection }) {
   const { data, params, mode, loading, error } = useData();
-  const { site, pins, pinSite, activateSite, setRadius } = useSite();
+  const { site, pins, pinSite, unpinSite, activateSite, setRadius } = useSite();
   const [pinNote, setPinNote] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const [radiusKm, setRadiusKm] = useState(() => {
@@ -344,15 +344,21 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              variant="secondary"
+              variant={viewedPin ? "secondary" : "primary"}
+              aria-pressed={Boolean(viewedPin)}
               onClick={() => {
+                if (viewedPin) {
+                  unpinSite(siteId(viewedPin));
+                  setPinNote("Location unpinned.");
+                  return;
+                }
                 const next = currentSite();
                 if (!next) return;
                 const result = pinSite(next);
                 setPinNote(result.ok ? "Location pinned." : result.reason);
               }}
             >
-              {viewedPin ? "Pinned" : "Pin location"}
+              {viewedPin ? "UNPIN" : "PIN"}
             </Button>
             {viewedPin ? (
               <DprExportButton
