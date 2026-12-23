@@ -8,8 +8,11 @@ import {
   Scale,
   SlidersHorizontal,
   Home,
+  Factory,
+  IndianRupee,
 } from "lucide-react";
 import { useData } from "../lib/DataContext";
+import { locationHref, useSite } from "../lib/SiteContext";
 import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { FreshnessBadge } from "./ui";
@@ -21,7 +24,9 @@ const links = [
   { to: "/location", label: "Location", icon: CircleDot },
   { to: "/district", label: "District", icon: Building2 },
   { to: "/compare", label: "Compare", icon: Scale },
-  { to: "/thresholds", label: "Settings", icon: SlidersHorizontal },
+  { to: "/technology", label: "Technology Selection", icon: Factory },
+  { to: "/finance", label: "Finance", icon: IndianRupee },
+  { to: "/inventory", label: "Inventory & Setting", icon: SlidersHorizontal },
 ];
 
 function prefetchRoute(to: string) {
@@ -29,11 +34,14 @@ function prefetchRoute(to: string) {
   else if (to === "/location") void import("../pages/LocationPage");
   else if (to === "/district") void import("../pages/DistrictPage");
   else if (to === "/compare") void import("../pages/ComparePage");
-  else if (to === "/thresholds") void import("../pages/ThresholdsPage");
+  else if (to === "/technology") void import("../pages/PlantPage");
+  else if (to === "/finance") void import("../pages/FinancePage");
+  else if (to === "/inventory") void import("../pages/InventoryPage");
 }
 
 export function Layout() {
   const { meta, generatedAt, mode, setMode, compareIds, ensureDataset } = useData();
+  const { site } = useSite();
   const { pathname } = useLocation();
   const isHome = pathname === "/" || pathname === "";
 
@@ -142,7 +150,7 @@ export function Layout() {
                 <span className="font-display text-lg font-semibold text-navy">Canopy</span>
               </Link>
 
-              <div className="hidden text-sm text-muted lg:block">
+              <div className="hidden min-w-0 text-sm text-muted lg:block">
                 {isHome ? (
                   <span>Scan · Location · District</span>
                 ) : (
@@ -154,6 +162,20 @@ export function Layout() {
                   </>
                 )}
               </div>
+
+              {site ? (
+                <Link
+                  to={locationHref(site)}
+                  className="hidden max-w-[280px] truncate rounded-xl border border-line/80 bg-white/60 px-2.5 py-1 text-xs font-medium text-navy lg:inline-block"
+                  title={`${site.label}, ${site.district}, ${site.state} · ${site.radiusKm} km`}
+                >
+                  {site.label} · {site.radiusKm} km
+                </Link>
+              ) : (
+                <Link to="/location" className="hidden text-xs text-muted lg:inline">
+                  No location selected
+                </Link>
+              )}
 
               <div className="ml-auto flex items-center gap-2">
                 <div className="flex rounded-xl border border-line/80 bg-white/50 p-0.5 lg:hidden">

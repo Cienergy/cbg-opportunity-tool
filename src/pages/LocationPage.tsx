@@ -16,6 +16,7 @@ import {
   Stat,
 } from "../components/ui";
 import { useData } from "../lib/DataContext";
+import { useSite } from "../lib/SiteContext";
 import type { BasemapId } from "../lib/basemaps";
 import { bhuvanLulcForState } from "../lib/bhuvanLayers";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
@@ -25,6 +26,7 @@ import { cn, fmt } from "../lib/utils";
 
 export function LocationPage() {
   const { data, params, mode, loading, error } = useData();
+  const { site, setSite } = useSite();
   const [searchParams, setSearchParams] = useSearchParams();
   const [radiusKm, setRadiusKm] = useState(() => {
     const r = Number(searchParams.get("radius") || "");
@@ -51,6 +53,20 @@ export function LocationPage() {
   const pinLat = searchParams.get("lat");
   const pinLon = searchParams.get("lon");
   const pinLabel = searchParams.get("pin") || "";
+
+  // Reopen the shared site when Location is opened without its own URL selection.
+  useEffect(() => {
+    if (state || district || pinLat || pinLon || pinLabel || searchParams.get("radius")) return;
+    if (!site) return;
+    const next = new URLSearchParams();
+    next.set("state", site.state);
+    next.set("district", site.district);
+    next.set("lat", String(site.lat));
+    next.set("lon", String(site.lon));
+    next.set("radius", String(site.radiusKm));
+    if (site.pin) next.set("pin", site.pin);
+    setSearchParams(next, { replace: true });
+  }, [state, district, pinLat, pinLon, pinLabel, searchParams, site, setSearchParams]);
 
   useEffect(() => {
     const r = Number(searchParams.get("radius") || "");
@@ -146,6 +162,39 @@ export function LocationPage() {
       live,
     });
   }, [data, selectedDistrict, center, radiusKm, params, mode, live]);
+
+  // Publish the active Location centre so Technology Selection and Finance use this catchment.
+  useEffect(() => {
+    if (!selectedDistrict) return;
+    const explicit = Boolean(
+      state || district || pinLat || pinLon || pinLabel || searchParams.get("radius")
+    );
+    if (!explicit) return;
+    if (!Number.isFinite(center.lat) || !Number.isFinite(center.lon)) return;
+    setSite({
+      state: selectedDistrict.state || state,
+      district: selectedDistrict.district || district,
+      lat: center.lat,
+      lon: center.lon,
+      radiusKm,
+      label: pinLabel ? `PIN ${pinLabel}` : selectedDistrict.district || center.label,
+      pin: pinLabel || undefined,
+      source: "location",
+    });
+  }, [
+    selectedDistrict,
+    state,
+    district,
+    pinLat,
+    pinLon,
+    pinLabel,
+    searchParams,
+    center.lat,
+    center.lon,
+    center.label,
+    radiusKm,
+    setSite,
+  ]);
 
   const applyCoords = () => {
     const lat = Number(latDraft);

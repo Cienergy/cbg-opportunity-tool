@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Download, MapPinned, Printer } from "lucide-react";
 import { IndiaMap } from "../components/IndiaMap";
@@ -27,6 +27,7 @@ import {
 import { buildGasCatchment } from "../lib/gasCatchment";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
 import { findDistrictInState, matchesState, type District } from "../lib/types";
+import { useSite } from "../lib/SiteContext";
 import { cn } from "../lib/utils";
 
 const DistrictCharts = lazy(() =>
@@ -35,7 +36,9 @@ const DistrictCharts = lazy(() =>
 
 export function DistrictPage() {
   const { data, params, mode, loading, error, toggleCompare, compareIds } = useData();
+  const { site, setSite } = useSite();
   const [searchParams, setSearchParams] = useSearchParams();
+  const openedWithDistrict = useRef(Boolean(searchParams.get("state") && searchParams.get("district")));
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState("");
   const [activePillar, setActivePillar] = useState<string>("cultivation");
@@ -76,8 +79,12 @@ export function DistrictPage() {
         )[0]?.d || null
       );
     }
+    if (site?.state && site.district) {
+      const fromSite = findDistrictInState(data.districts, site.state, site.district);
+      if (fromSite) return fromSite;
+    }
     return rankDistricts(data.districts, params, data.plants, mode)[0]?.d || data.districts[0] || null;
-  }, [data, params, searchParams, mode]);
+  }, [data, params, searchParams, mode, site]);
 
   // Keep URL + sidebar filter on the canonical district (fixes Scan → District spelling drift)
   useEffect(() => {
@@ -98,10 +105,36 @@ export function DistrictPage() {
     }
   }, [selected, searchParams, setSearchParams, stateFilter]);
 
+  const publishDistrict = (d: District) => {
+    if (d.lat == null || d.lon == null || !d.state || !d.district) return;
+    const sameDistrict =
+      site &&
+      matchesState(site.state, d.state) &&
+      site.district.toLowerCase() === d.district.toLowerCase();
+    setSite({
+      state: d.state,
+      district: d.district,
+      lat: sameDistrict ? site.lat : d.lat,
+      lon: sameDistrict ? site.lon : d.lon,
+      radiusKm: site?.radiusKm || (mode === "pellet" ? 175 : 50),
+      label: sameDistrict ? site.label : d.district,
+      pin: sameDistrict ? site.pin : undefined,
+      source: sameDistrict ? site.source : "district",
+    });
+  };
+
+  useEffect(() => {
+    if (!openedWithDistrict.current || !selected) return;
+    publishDistrict(selected);
+    // Publish only a district that arrived in the URL. Auto-ranked fallback stays local.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.state, selected?.district, selected?.lat, selected?.lon]);
+
   const selectDistrict = (d: District) => {
     setSearchParams({ state: d.state || "", district: d.district || "" });
     setQuery("");
     setStateFilter(d.state || "");
+    publishDistrict(d);
   };
 
   const nearby = useMemo(() => {

@@ -19,8 +19,8 @@ export function ThresholdsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageIntro
-        eyebrow="Controls"
-        title="Settings"
+        eyebrow="Screening"
+        title="Screening gates"
         body={
           <>
             Screening gates for{" "}
