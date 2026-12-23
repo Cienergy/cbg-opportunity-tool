@@ -422,7 +422,7 @@ export function DistrictPage() {
               agroLoading
                 ? "Loading Agromonitoring…"
                 : agro?.sample
-                  ? "Sample signals (API key unbound on this host)"
+                  ? "Sample cultivation signals"
                   : agro?.ok
                     ? "Agromonitoring NDVI · soil · weather"
                     : "Live feed unavailable — using district residue data"

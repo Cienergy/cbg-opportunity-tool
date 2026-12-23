@@ -1094,7 +1094,7 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
           {agroLoading
             ? "Loading Agromonitoring…"
             : agro?.sample
-              ? "Sample live signals (API key unbound on this host)"
+              ? "Sample cultivation signals"
               : agro?.ok
                 ? "Agromonitoring NDVI · soil · weather at this PIN"
                 : "Live feed unavailable — using catchment crop and residue data"}
