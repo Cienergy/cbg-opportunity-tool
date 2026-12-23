@@ -3,6 +3,12 @@
  * Supports: weather, soil (needs polyid), ndvi history (needs polyid), create polygon.
  */
 const BASE = "https://api.agromonitoring.com/agro/1.0";
+const WINDOW_MS = 10 * 60 * 1000;
+const LIMIT = 40;
+const CACHE_MS = 30 * 60 * 1000;
+const hits = new Map();
+const polygons = new Map();
+const bundles = new Map();
 
 function json(res, status, body) {
   res.statusCode = status;
@@ -11,20 +17,33 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    req.on("data", (c) => chunks.push(c));
-    req.on("end", () => {
-      try {
-        const raw = Buffer.concat(chunks).toString("utf8");
-        resolve(raw ? JSON.parse(raw) : {});
-      } catch (e) {
-        reject(e);
-      }
-    });
-    req.on("error", reject);
-  });
+function calledFromApp(req) {
+  return String(req.headers["sec-fetch-site"] || "") === "same-origin";
+}
+
+function clientKey(req) {
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return forwarded || req.socket?.remoteAddress || "unknown";
+}
+
+function allow(key) {
+  const now = Date.now();
+  const recent = (hits.get(key) || []).filter((t) => now - t < WINDOW_MS);
+  if (recent.length >= LIMIT) {
+    hits.set(key, recent);
+    return false;
+  }
+  recent.push(now);
+  hits.set(key, recent);
+  return true;
+}
+
+function inIndia(lat, lon) {
+  return lat >= 6 && lat <= 38 && lon >= 67 && lon <= 98;
+}
+
+function pointKey(lat, lon) {
+  return `${lat.toFixed(3)},${lon.toFixed(3)}`;
 }
 
 function squarePolygon(lat, lon, halfKm = 2) {
@@ -44,7 +63,47 @@ function squarePolygon(lat, lon, halfKm = 2) {
   };
 }
 
+async function polygonId(key, lat, lon) {
+  const name = `canopy-${lat.toFixed(3)}-${lon.toFixed(3)}`;
+  const cached = polygons.get(name);
+  if (cached) return cached;
+  const listed = await fetch(`${BASE}/polygons?appid=${key}`);
+  if (listed.ok) {
+    const rows = await listed.json();
+    const match = Array.isArray(rows) ? rows.find((row) => row?.name === name && row?.id) : null;
+    if (match?.id) {
+      polygons.set(name, match.id);
+      return match.id;
+    }
+  }
+  const polyRes = await fetch(`${BASE}/polygons?appid=${key}&duplicated=true`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, geo_json: squarePolygon(lat, lon, 2) }),
+  });
+  const poly = await polyRes.json();
+  if (poly?.id) polygons.set(name, poly.id);
+  return poly?.id || null;
+}
+
 async function handler(req, res) {
+  if (!calledFromApp(req)) {
+    return json(res, 403, { ok: false, error: "This lookup is only available from the app." });
+  }
+  if (!allow(clientKey(req))) {
+    return json(res, 429, { ok: false, error: "Too many cultivation lookups. Try again in a few minutes." });
+  }
+
+  const url = new URL(req.url || "", "http://local");
+  const action = url.searchParams.get("action") || "bundle";
+  const lat = Number(url.searchParams.get("lat"));
+  const lon = Number(url.searchParams.get("lon"));
+  if (action === "weather" || action === "bundle") {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || !inIndia(lat, lon)) {
+      return json(res, 400, { ok: false, error: "lat/lon required inside India" });
+    }
+  }
+
   const key = process.env.AGROMONITORING_API_KEY;
   if (!key) {
     return json(res, 200, {
@@ -68,17 +127,6 @@ async function handler(req, res) {
   }
 
   try {
-    const url = new URL(req.url || "", "http://local");
-    const action = url.searchParams.get("action") || "bundle";
-    const lat = Number(url.searchParams.get("lat"));
-    const lon = Number(url.searchParams.get("lon"));
-
-    if (action === "weather" || action === "bundle") {
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-        return json(res, 400, { ok: false, error: "lat/lon required" });
-      }
-    }
-
     if (action === "weather") {
       const r = await fetch(`${BASE}/weather?lat=${lat}&lon=${lon}&appid=${key}`);
       const data = await r.json();
@@ -90,28 +138,20 @@ async function handler(req, res) {
           humidity: data.main?.humidity ?? null,
           windMs: data.wind?.speed ?? null,
           description: data.weather?.[0]?.description ?? null,
-          raw: data,
         },
       });
     }
 
     if (action === "bundle") {
-      // Weather by point
+      const cacheKey = pointKey(lat, lon);
+      const cached = bundles.get(cacheKey);
+      if (cached && Date.now() - cached.at < CACHE_MS) {
+        return json(res, 200, cached.body);
+      }
+
       const weatherRes = await fetch(`${BASE}/weather?lat=${lat}&lon=${lon}&appid=${key}`);
       const weatherRaw = await weatherRes.json();
-
-      // Create / reuse a tiny AOI polygon for NDVI + soil
-      const polyBody = {
-        name: `canopy-${lat.toFixed(3)}-${lon.toFixed(3)}`,
-        geo_json: squarePolygon(lat, lon, 2),
-      };
-      const polyRes = await fetch(`${BASE}/polygons?appid=${key}&duplicated=true`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(polyBody),
-      });
-      const poly = await polyRes.json();
-      const polyid = poly?.id;
+      const polyid = await polygonId(key, lat, lon);
 
       let soil = null;
       let ndvi = [];
@@ -143,7 +183,7 @@ async function handler(req, res) {
         }
       }
 
-      return json(res, 200, {
+      const body = {
         ok: true,
         sample: false,
         polyid: polyid || null,
@@ -157,12 +197,9 @@ async function handler(req, res) {
           : null,
         soil,
         ndvi,
-      });
-    }
-
-    if (req.method === "POST") {
-      const body = await readBody(req);
-      return json(res, 400, { ok: false, error: "unsupported POST", body });
+      };
+      bundles.set(cacheKey, { at: Date.now(), body });
+      return json(res, 200, body);
     }
 
     return json(res, 400, { ok: false, error: `unknown action ${action}` });
@@ -173,7 +210,6 @@ async function handler(req, res) {
 
 export default handler;
 
-// Node/Express-compatible
 export async function agroHandler(req, res) {
   return handler(req, res);
 }
