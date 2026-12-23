@@ -107,32 +107,6 @@
   .stagger-3 {
     animation-delay: 0.16s;
   }
-
-  /* Soft field silhouette in the upper right of the home hero */
-  .canopy-home-field {
-    background-image:
-      radial-gradient(520px 280px at 78% 42%, rgba(124, 184, 146, 0.22), transparent 68%),
-      radial-gradient(360px 220px at 96% 8%, rgba(183, 212, 194, 0.12), transparent 70%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 420' fill='none'%3E%3Cpath d='M70 168c62-54 128-78 214-74 72 4 118 36 176 30 54-6 98-38 146-22' stroke='%23d7ebe0' stroke-opacity='0.34' stroke-width='1.2'/%3E%3Cpath d='M36 228c74-48 156-68 246-54 84 14 132 52 206 44 62-6 108-36 156-18' stroke='%23b7d4c2' stroke-opacity='0.26' stroke-width='1.15'/%3E%3Cpath d='M88 292c58-28 132-40 208-32 82 8 136 34 204 28 50-4 94-22 138-10' stroke='%239dccb0' stroke-opacity='0.2' stroke-width='1.05'/%3E%3Ccircle cx='468' cy='126' r='3.4' fill='%23d7ebe0' fill-opacity='0.7'/%3E%3Ccircle cx='338' cy='112' r='2.4' fill='%23b7d4c2' fill-opacity='0.5'/%3E%3Ccircle cx='402' cy='176' r='2' fill='%239dccb0' fill-opacity='0.45'/%3E%3C/svg%3E");
-    background-position: left center, left center, left 42%;
-    background-repeat: no-repeat;
-    background-size: cover, cover, 120% auto;
-    mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 40%, transparent 64%);
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 40%, transparent 64%);
-  }
-
-  @media (max-width: 1399px) {
-    .canopy-home-field {
-      mask-image:
-        linear-gradient(90deg, transparent 0%, #000 46%, #000 100%),
-        linear-gradient(180deg, #000 0%, #000 58%, transparent 86%);
-      mask-composite: intersect;
-      -webkit-mask-image:
-        linear-gradient(90deg, transparent 0%, #000 46%, #000 100%),
-        linear-gradient(180deg, #000 0%, #000 58%, transparent 86%);
-      -webkit-mask-composite: source-in;
-    }
-  }
 }
 
 @media print {
