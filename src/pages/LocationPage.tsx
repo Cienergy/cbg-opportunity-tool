@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { LocationMap } from "../components/LocationMap";
 import { MapLayerPanel } from "../components/MapLayerPanel";
@@ -9,34 +9,42 @@ import {
   CardBody,
   CardHeader,
   Field,
+  Fold,
   Input,
   LevelPill,
   PageIntro,
   Select,
   Stat,
 } from "../components/ui";
+import { DprExportButton } from "../components/DprExportButton";
 import { useData } from "../lib/DataContext";
-import { useSite } from "../lib/SiteContext";
+import { siteId, useSite } from "../lib/SiteContext";
 import type { BasemapId } from "../lib/basemaps";
 import { bhuvanLulcForState } from "../lib/bhuvanLayers";
 import { fetchAgroBundle, latestNdvi, type AgroBundle } from "../lib/liveData";
-import { renderCatchmentMap } from "../lib/catchmentMap";
-import { buildCbgDpr } from "../lib/cbgDpr";
-import { downloadDocx } from "../lib/docxExport";
 import { buildLocationCatchment, dominantCrop } from "../lib/locationCatchment";
-import { useInventory } from "../lib/plantInventory";
 import { findDistrictInState, matchesState, type District, type Taluka } from "../lib/types";
 import type { MapMarker } from "../components/LocationMap";
 import { cn, fmt } from "../lib/utils";
 
-export function LocationPage() {
+export type SuitabilitySection = "feedstock" | "demand" | "competition" | "cultivation";
+
+const SECTION_TITLE: Record<SuitabilitySection, string> = {
+  feedstock: "Feedstock",
+  demand: "Demand",
+  competition: "Competition",
+  cultivation: "Cultivation",
+};
+
+export function LocationPage({ section = "feedstock" }: { section?: SuitabilitySection }) {
   const { data, params, mode, loading, error } = useData();
-  const { site, setSite } = useSite();
-  const { inventory } = useInventory();
+  const { site, pins, pinSite, activateSite, setRadius } = useSite();
+  const [pinNote, setPinNote] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const [radiusKm, setRadiusKm] = useState(() => {
     const r = Number(searchParams.get("radius") || "");
     if (Number.isFinite(r) && r > 0) return r;
+    if (site?.radiusKm) return site.radiusKm;
     return mode === "pellet" ? 175 : 50;
   });
   const [latDraft, setLatDraft] = useState("");
@@ -54,18 +62,33 @@ export function LocationPage() {
   const [agro, setAgro] = useState<AgroBundle | null>(null);
   const [agroLoading, setAgroLoading] = useState(false);
   const [activeFactor, setActiveFactor] = useState("cultivation");
-  const [exporting, setExporting] = useState(false);
 
   const state = searchParams.get("state") || "";
   const district = searchParams.get("district") || "";
   const pinLat = searchParams.get("lat");
   const pinLon = searchParams.get("lon");
   const pinLabel = searchParams.get("pin") || "";
+  const activeKey = siteId(site);
+  const pinnedHere = Boolean(
+    site &&
+      pinLat &&
+      pinLon &&
+      Math.abs(site.lat - Number(pinLat)) < 0.0002 &&
+      Math.abs(site.lon - Number(pinLon)) < 0.0002
+  );
 
-  // Reopen the shared site when Location is opened without its own URL selection.
+  const loadedPin = useRef<string | null>(null);
+  // Open the active pin on a blank suitability visit, and follow a header switch.
+  // A point the user is already reading stays put until they pin it or switch pins.
   useEffect(() => {
-    if (state || district || pinLat || pinLon || pinLabel || searchParams.get("radius")) return;
     if (!site) return;
+    const switched = loadedPin.current !== null && loadedPin.current !== activeKey;
+    const blank = !searchParams.get("lat") && !searchParams.get("state");
+    if (!switched && !(blank && loadedPin.current === null)) {
+      loadedPin.current = activeKey;
+      return;
+    }
+    loadedPin.current = activeKey;
     const next = new URLSearchParams();
     next.set("state", site.state);
     next.set("district", site.district);
@@ -73,8 +96,35 @@ export function LocationPage() {
     next.set("lon", String(site.lon));
     next.set("radius", String(site.radiusKm));
     if (site.pin) next.set("pin", site.pin);
+    setRadiusKm(site.radiusKm);
     setSearchParams(next, { replace: true });
-  }, [state, district, pinLat, pinLon, pinLabel, searchParams, site, setSearchParams]);
+  }, [activeKey, site, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (!pinLat || !pinLon) return;
+    const match = pins.find(
+      (pin) =>
+        Math.abs(pin.lat - Number(pinLat)) < 0.0002 && Math.abs(pin.lon - Number(pinLon)) < 0.0002
+    );
+    if (match && siteId(match) !== activeKey) activateSite(siteId(match));
+  }, [pinLat, pinLon, pins, activeKey, activateSite]);
+
+  const followedRadius = useRef<number | null>(null);
+  useEffect(() => {
+    if (!site || !pinnedHere) {
+      followedRadius.current = site?.radiusKm ?? null;
+      return;
+    }
+    if (followedRadius.current == null || followedRadius.current === site.radiusKm) {
+      followedRadius.current = site.radiusKm;
+      return;
+    }
+    followedRadius.current = site.radiusKm;
+    setRadiusKm(site.radiusKm);
+    const next = new URLSearchParams(searchParams);
+    next.set("radius", String(site.radiusKm));
+    setSearchParams(next, { replace: true });
+  }, [site, pinnedHere, searchParams, setSearchParams]);
 
   useEffect(() => {
     const r = Number(searchParams.get("radius") || "");
@@ -82,8 +132,8 @@ export function LocationPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    if (pinLat) setLatDraft(pinLat);
-    if (pinLon) setLonDraft(pinLon);
+    if (pinLat && Number.isFinite(Number(pinLat))) setLatDraft(Number(pinLat).toFixed(5));
+    if (pinLon && Number.isFinite(Number(pinLon))) setLonDraft(Number(pinLon).toFixed(5));
     if (pinLabel) setPinDraft(pinLabel);
   }, [pinLat, pinLon, pinLabel]);
 
@@ -103,8 +153,8 @@ export function LocationPage() {
   useEffect(() => {
     if (pinLat && pinLon) return;
     if (!selectedDistrict?.lat || !selectedDistrict?.lon) return;
-    setLatDraft(String(selectedDistrict.lat));
-    setLonDraft(String(selectedDistrict.lon));
+    setLatDraft(selectedDistrict.lat.toFixed(5));
+    setLonDraft(selectedDistrict.lon.toFixed(5));
   }, [pinLat, pinLon, selectedDistrict?.lat, selectedDistrict?.lon, selectedDistrict?.district]);
 
   const center = useMemo(() => {
@@ -122,7 +172,11 @@ export function LocationPage() {
         label: `${selectedDistrict.district}`,
       };
     }
-    return { lat: 22.3, lon: 72.9, label: "Centre" };
+    return {
+      lat: 22.3,
+      lon: 72.9,
+      label: selectedDistrict?.district || "Selected point",
+    };
   }, [pinLat, pinLon, selectedDistrict, pinDraft]);
 
   useEffect(() => {
@@ -173,38 +227,22 @@ export function LocationPage() {
     });
   }, [data, selectedDistrict, center, radiusKm, params, mode, live]);
 
-  // Publish the active Location centre so Technology Selection and Finance use this catchment.
-  useEffect(() => {
-    if (!selectedDistrict) return;
-    const explicit = Boolean(
-      state || district || pinLat || pinLon || pinLabel || searchParams.get("radius")
-    );
-    if (!explicit) return;
-    if (!Number.isFinite(center.lat) || !Number.isFinite(center.lon)) return;
-    setSite({
+  const currentSite = () => {
+    if (!selectedDistrict) return null;
+    const mapped = districtPoints.get(districtKey(selectedDistrict.state, selectedDistrict.district));
+    const lat = pinLat ? center.lat : selectedDistrict.lat ?? mapped?.lat ?? center.lat;
+    const lon = pinLon ? center.lon : selectedDistrict.lon ?? mapped?.lon ?? center.lon;
+    return {
       state: selectedDistrict.state || state,
       district: selectedDistrict.district || district,
-      lat: center.lat,
-      lon: center.lon,
+      lat,
+      lon,
       radiusKm,
-      label: pinLabel ? `PIN ${pinLabel}` : selectedDistrict.district || center.label,
+      label: pinLabel || selectedDistrict.district || center.label || "Location",
       pin: pinLabel || undefined,
-      source: "location",
-    });
-  }, [
-    selectedDistrict,
-    state,
-    district,
-    pinLat,
-    pinLon,
-    pinLabel,
-    searchParams,
-    center.lat,
-    center.lon,
-    center.label,
-    radiusKm,
-    setSite,
-  ]);
+      source: "location" as const,
+    };
+  };
 
   const applyCoords = () => {
     const lat = Number(latDraft);
@@ -255,6 +293,11 @@ export function LocationPage() {
   const isPellet = mode === "pellet";
   const modeLabel = isPellet ? "Pellets" : "CBG";
   const activeCaps = catchment.caps.factors.find((f) => f.id === activeFactor) || catchment.caps.factors[0];
+  const viewedPin =
+    pins.find(
+      (pin) =>
+        Math.abs(pin.lat - center.lat) < 0.0002 && Math.abs(pin.lon - center.lon) < 0.0002
+    ) || null;
   const competitorHint = isPellet
     ? `${catchment.pellets.length} units · ${catchment.closed.length} closed`
     : `${catchment.plants.length} plants in ${catchment.districtsHit.length} nearby districts`;
@@ -292,83 +335,38 @@ export function LocationPage() {
   return (
     <div className="space-y-4">
       <PageIntro
-        eyebrow="Analyse a point"
-        title="Location"
-        body={
-          <>
-            Drop a PIN or enter coordinates, set the radius, and read crop surplus, other biomass,
-            competitors, and cultivation suitability around that point for{" "}
-            <span className="font-semibold text-navy">{modeLabel}</span>.
-          </>
-        }
+        eyebrow="Location Suitability"
+        title={SECTION_TITLE[section]}
+        body={`Read ${SECTION_TITLE[section].toLowerCase()} around this point for ${modeLabel}. Pin up to three locations, then switch them from the top bar.`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              variant="primary"
-              disabled={exporting}
+              variant="secondary"
               onClick={() => {
-                if (!data || !selectedDistrict || exporting) return;
-                setExporting(true);
-                void (async () => {
-                  try {
-                    let map = null;
-                    try {
-                      map = await renderCatchmentMap({
-                        lat: center.lat,
-                        lon: center.lon,
-                        radiusKm,
-                        talukas: catchment.talukas.map((taluka) => ({
-                          lat: taluka.lat,
-                          lon: taluka.lon,
-                          label: taluka.taluka || taluka.district || "Taluka",
-                          surplusKtpa: (taluka.totalSurplusT || 0) / 1000,
-                        })),
-                        plants: catchment.plants.map((plant) => ({
-                          lat: plant.lat ?? null,
-                          lon: plant.lon ?? null,
-                          label: plant.plantName || plant.entityName || "CBG plant",
-                        })),
-                      });
-                    } catch {
-                      map = null;
-                    }
-                    const exported = buildCbgDpr({
-                      data,
-                      params,
-                      site: {
-                        state: selectedDistrict.state || activeState,
-                        district: selectedDistrict.district || district,
-                        lat: center.lat,
-                        lon: center.lon,
-                        radiusKm,
-                        label: center.label,
-                        pin: pinDraft.trim() || undefined,
-                        source: "location",
-                      },
-                      district: selectedDistrict,
-                      pin: pinDraft.trim() || undefined,
-                      inv: inventory,
-                      live: {
-                        ndviMean: live.ndviMean,
-                        soilMoisture: live.soilMoisture,
-                        tempC: live.tempC,
-                        weather: agro?.weather?.description || null,
-                      },
-                      map,
-                    });
-                    await downloadDocx(exported.filename, exported.blocks);
-                  } finally {
-                    setExporting(false);
-                  }
-                })();
+                const next = currentSite();
+                if (!next) return;
+                const result = pinSite(next);
+                setPinNote(result.ok ? "Location pinned." : result.reason);
               }}
             >
-              {exporting ? "Preparing DPR…" : "Export CBG DPR"}
+              {viewedPin ? "Pinned" : "Pin location"}
             </Button>
+            {viewedPin ? (
+              <DprExportButton
+                forSite={viewedPin}
+                live={{
+                  ndviMean: live.ndviMean,
+                  soilMoisture: live.soilMoisture,
+                  tempC: live.tempC,
+                  weather: agro?.weather?.description || null,
+                }}
+              />
+            ) : null}
             <CapsBadge band={catchment.band} score={catchment.score} />
           </div>
         }
       />
+      {pinNote ? <p className="text-xs text-muted">{pinNote}</p> : null}
 
       <Card>
         <CardBody className="space-y-3">
@@ -444,6 +442,7 @@ export function LocationPage() {
               onChange={(e) => {
                 const v = Number(e.target.value);
                 setRadiusKm(v);
+                if (pinnedHere) setRadius(v);
                 const next = new URLSearchParams(searchParams);
                 next.set("radius", String(v));
                 setSearchParams(next, { replace: true });
@@ -527,6 +526,7 @@ export function LocationPage() {
           </div>
         </Card>
 
+        {section === "feedstock" ? (
         <div className="flex min-h-0 min-w-0 flex-col gap-2 lg:h-[min(72dvh,740px)]">
           <div className="grid w-full shrink-0 grid-cols-2 gap-2 xl:grid-cols-4">
             <Stat label="Surplus" value={`${fmt(catchment.totalSurplusKtpa, 0)} KTPA`} />
@@ -558,12 +558,9 @@ export function LocationPage() {
               action={
                 <div className="flex flex-wrap gap-2">
                   <Link
-                    to={`/district?state=${encodeURIComponent(selectedDistrict.state || "")}&district=${encodeURIComponent(selectedDistrict.district || "")}`}
+                    to={`/scan?state=${encodeURIComponent(selectedDistrict.state || "")}&district=${encodeURIComponent(selectedDistrict.district || "")}`}
                   >
-                    <Button variant="secondary">District</Button>
-                  </Link>
-                  <Link to="/scan">
-                    <Button variant="ghost">Scan</Button>
+                    <Button variant="secondary">Optimizer</Button>
                   </Link>
                 </div>
               }
@@ -611,15 +608,18 @@ export function LocationPage() {
             </div>
           </Card>
         </div>
+        ) : null}
       </div>
 
-      <Card>
-        <CardHeader
-          title={`Catchment · ${center.label}`}
-          subtitle={`${selectedDistrict.district}, ${selectedDistrict.state} · ${radiusKm} km · ${catchment.summary}`}
-          action={<CapsBadge band={catchment.band} score={catchment.score} />}
-        />
-        <CardBody className="space-y-5">
+      {section === "feedstock" ? (
+      <Fold title={`Feedstock · ${center.label}`} defaultOpen>
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-xs text-muted">
+            {selectedDistrict.district}, {selectedDistrict.state} · {radiusKm} km · {catchment.summary}
+          </p>
+          <CapsBadge band={catchment.band} score={catchment.score} />
+        </div>
+        <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <Stat
               label="Coordinates"
@@ -718,23 +718,70 @@ export function LocationPage() {
               </div>
             ))}
           </div>
-        </CardBody>
-      </Card>
+        </div>
+      </Fold>
+      ) : null}
 
-      <Card>
-        <CardHeader
-          title="Cultivation suitability"
-          subtitle={
-            agroLoading
-              ? "Loading Agromonitoring…"
-              : agro?.sample
-                ? "Sample live signals (API key unbound on this host)"
-                : agro?.ok
-                  ? "Agromonitoring NDVI · soil · weather at this PIN"
-                  : "Live feed unavailable — using catchment crop and residue data"
-          }
-        />
-        <CardBody className="space-y-4">
+      {section === "demand" ? (
+        <Fold title="Demand" defaultOpen>
+          <p className="text-xs text-muted">
+            {selectedDistrict.district}, {selectedDistrict.state} · {radiusKm} km
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat
+              label={isPellet ? "Industrial biomass" : "Gas demand"}
+              value={isPellet ? `${fmt(catchment.industrialKtpa, 0)} KTPA` : `${fmt(catchment.demandTpd, 1)} TPD`}
+              hint={isPellet ? "Sawdust, bagasse, MSW, and soybean in touched districts" : "Host district current gas demand"}
+            />
+            <Stat label="Pipeline" value={catchment.pipelineKm != null ? `${fmt(catchment.pipelineKm, 0)} km` : "—"} hint={selectedDistrict.pipelineName || "Host district"} />
+            <Stat label="Talukas in radius" value={String(catchment.talukas.length)} />
+            <Stat label="Score" value={catchment.score} hint={catchment.band.toUpperCase()} />
+          </div>
+          <div className="overflow-auto rounded-xl border border-line/70">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-card text-xs text-muted">
+                <tr className="border-b border-line/70">
+                  <th className="px-3 py-2">District</th>
+                  <th className="px-3 py-2">{isPellet ? "Surplus" : "Gas demand"}</th>
+                  <th className="px-3 py-2">Pipeline</th>
+                </tr>
+              </thead>
+              <tbody>
+                {catchment.districtsHit.map((row) => (
+                  <tr key={`${row.state}-${row.district}`} className="border-b border-line/50">
+                    <td className="px-3 py-2">
+                      <div className="font-medium text-navy">{row.district}</div>
+                      <div className="text-[11px] text-muted">{row.state}</div>
+                    </td>
+                    <td className="px-3 py-2 tabular">
+                      {isPellet
+                        ? `${fmt(row.netSurplusKtpa, 0)} KTPA`
+                        : `${fmt(row.currentDemandTpd, 1)} TPD`}
+                    </td>
+                    <td className="px-3 py-2 text-xs">{row.pipelineName || row.pipelineType || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Fold>
+      ) : null}
+
+      {section === "cultivation" ? (
+      <Fold
+        title="Cultivation suitability"
+        defaultOpen
+      >
+        <p className="text-xs text-muted">
+          {agroLoading
+            ? "Loading Agromonitoring…"
+            : agro?.sample
+              ? "Sample live signals (API key unbound on this host)"
+              : agro?.ok
+                ? "Agromonitoring NDVI · soil · weather at this PIN"
+                : "Live feed unavailable — using catchment crop and residue data"}
+        </p>
+        <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <div className="text-xs text-muted">NDVI mean</div>
@@ -789,19 +836,18 @@ export function LocationPage() {
               ))}
             </div>
           )}
-        </CardBody>
-      </Card>
+        </div>
+      </Fold>
+      ) : null}
 
+      {section === "competition" ? (
       <div className="grid gap-4">
-        <Card>
-          <CardHeader
-            title={isPellet ? "Pellet / briquette competitors" : "CBG plant competitors"}
-            subtitle={
-              isPellet
-                ? `${catchment.pellets.length} inside ${radiusKm} km · ${catchment.closed.length} closed`
-                : `${catchment.plants.length} plants in districts touched by this radius (plants are not geocoded)`
-            }
-          />
+        <Fold title={isPellet ? "Pellet / briquette competitors" : "CBG plant competitors"} defaultOpen>
+          <p className="text-xs text-muted">
+            {isPellet
+              ? `${catchment.pellets.length} inside ${radiusKm} km · ${catchment.closed.length} closed`
+              : `${catchment.plants.length} plants in districts touched by this radius (plants are not geocoded)`}
+          </p>
           <div className="max-h-72 overflow-auto">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-card text-xs text-muted">
@@ -848,13 +894,12 @@ export function LocationPage() {
               </tbody>
             </table>
           </div>
-        </Card>
+        </Fold>
 
-        <Card>
-          <CardHeader
-            title="Mills and offtake nearby"
-            subtitle={`${catchment.mills.length} sugar mills · ${catchment.sawmills.length} sawmills in touched districts`}
-          />
+        <Fold title="Mills and offtake nearby">
+          <p className="text-xs text-muted">
+            {catchment.mills.length} sugar mills · {catchment.sawmills.length} sawmills in touched districts
+          </p>
           <div className="max-h-72 overflow-auto">
             <table className="w-full min-w-[420px] text-left text-sm">
               <thead className="sticky top-0 bg-card text-xs text-muted">
@@ -904,8 +949,15 @@ export function LocationPage() {
               </tbody>
             </table>
           </div>
-        </Card>
+        </Fold>
       </div>
+      ) : null}
+
+      {section === "feedstock" ? (
+        <Fold title="Talukas, mills, and checks">
+          <p className="text-sm text-muted">{catchment.summary}</p>
+        </Fold>
+      ) : null}
     </div>
   );
 }

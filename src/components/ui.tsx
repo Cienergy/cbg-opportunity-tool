@@ -1,6 +1,23 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { cn } from "../lib/utils";
 
+export function Fold({
+  title,
+  children,
+  defaultOpen = false,
+}: {
+  title: string;
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
+  return (
+    <details className="rounded-2xl border border-line/70 bg-card/90" open={defaultOpen || undefined}>
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">{title}</summary>
+      <div className="space-y-4 px-4 pb-4">{children}</div>
+    </details>
+  );
+}
+
 export function Card({
   children,
   className,

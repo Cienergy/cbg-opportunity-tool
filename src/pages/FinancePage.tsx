@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, Card, CardBody, CardHeader, PageIntro, Stat } from "../components/ui";
+import { Button, Card, CardBody, CardHeader, Fold, PageIntro, Stat } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { defaultMix, designPlant } from "../lib/plantDesign";
 import { financePlant } from "../lib/plantFinance";
@@ -125,10 +125,10 @@ export function FinancePage() {
         <Card>
           <CardBody>
             <p className="text-sm text-muted">
-              Select a location first. Finance then uses that catchment and the Technology Selection mix.
+              Pin a location first. Finance then uses that catchment and the Technology Selection mix.
             </p>
-            <Link to="/location" className="mt-3 inline-block">
-              <Button variant="primary">Open Location</Button>
+              <Link to="/suitability/feedstock" className="mt-3 inline-block">
+              <Button variant="primary">Open Location Suitability</Button>
             </Link>
           </CardBody>
         </Card>
@@ -268,6 +268,7 @@ export function FinancePage() {
             </div>
           </details>
 
+          <Fold title="Capital and operating result">
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader
@@ -306,6 +307,7 @@ export function FinancePage() {
               </CardBody>
             </Card>
           </div>
+          </Fold>
 
           <p className="text-xs text-muted">
             {design.product === "cbg"

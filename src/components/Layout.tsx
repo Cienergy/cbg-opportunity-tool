@@ -1,4 +1,4 @@
-import { NavLink, Outlet, Link, useLocation } from "react-router-dom";
+import { NavLink, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Command,
   Factory,
@@ -8,9 +8,11 @@ import {
   Leaf,
   MapPinned,
   Sprout,
+  X,
 } from "lucide-react";
+import { DprExportButton } from "./DprExportButton";
 import { useData } from "../lib/DataContext";
-import { locationHref, useSite } from "../lib/SiteContext";
+import { locationHref, siteId, useSite } from "../lib/SiteContext";
 import { moduleForPath, PLATFORM_MODULES } from "../lib/modules";
 import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -27,9 +29,8 @@ const MODULE_ICONS = {
 
 function prefetchRoute(to: string) {
   if (to === "/scan") void import("../pages/ScannerPage");
-  else if (to === "/location") void import("../pages/LocationPage");
-  else if (to === "/district") void import("../pages/DistrictPage");
-  else if (to === "/compare") void import("../pages/ComparePage");
+  else if (to.startsWith("/suitability")) void import("../pages/LocationPage");
+  else if (to === "/compare") void import("../pages/ComparePinsPage");
   else if (to === "/technology") void import("../pages/PlantPage");
   else if (to === "/finance") void import("../pages/FinancePage");
   else if (to === "/inventory") void import("../pages/InventoryPage");
@@ -38,11 +39,20 @@ function prefetchRoute(to: string) {
   else if (to === "/ga") void import("../pages/GaPage");
 }
 
+function sectionHref(to: string, search: string) {
+  if (!to.startsWith("/suitability")) return to;
+  return search ? `${to}${search}` : to;
+}
+
 export function Layout() {
-  const { meta, mode, setMode, compareIds, ensureDataset } = useData();
-  const { site } = useSite();
-  const { pathname } = useLocation();
+  const { meta, mode, setMode, ensureDataset } = useData();
+  const { site, pins, activateSite, unpinSite } = useSite();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const active = moduleForPath(pathname);
+  const suitabilitySection = pathname.startsWith("/suitability/")
+    ? pathname.replace("/suitability/", "")
+    : "feedstock";
 
   const warmTool = (to: string) => {
     if (to !== "/") ensureDataset();
@@ -92,7 +102,7 @@ export function Layout() {
               return (
                 <div key={mod.id} className="pt-1">
                   <NavLink
-                    to={mod.to}
+                    to={mod.id === "feedstock" ? sectionHref(mod.to, search) : mod.to}
                     onMouseEnter={() => warmTool(mod.to)}
                     onFocus={() => warmTool(mod.to)}
                     className={() =>
@@ -115,17 +125,16 @@ export function Layout() {
                       {mod.sections.map((section) => (
                         <NavLink
                           key={section.to}
-                          to={section.to}
+                          to={sectionHref(section.to, search)}
                           onMouseEnter={() => warmTool(section.to)}
-                          className={({ isActive }) =>
+                          className={() =>
                             cn(
                               "rounded-lg px-2 py-1.5 text-xs text-muted hover:text-navy",
-                              isActive && "bg-white font-semibold text-navy"
+                              pathname === section.to && "bg-white font-semibold text-navy"
                             )
                           }
                         >
                           {section.label}
-                          {section.to === "/compare" && compareIds.length > 0 ? ` · ${compareIds.length}` : ""}
                         </NavLink>
                       ))}
                     </div>
@@ -171,7 +180,7 @@ export function Layout() {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="no-print sticky top-0 z-40 border-b border-line/60 bg-card/85 backdrop-blur-md">
-            <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 sm:px-4">
               <div className="min-w-0 text-sm text-muted">
                 {active ? (
                   <span className="font-semibold text-navy">{active.title}</span>
@@ -180,15 +189,49 @@ export function Layout() {
                 )}
               </div>
 
-              {site ? (
-                <Link
-                  to={locationHref(site)}
-                  className="hidden max-w-[240px] truncate rounded-lg border border-line/80 bg-white/70 px-2 py-1 text-xs font-medium text-navy sm:inline-block"
-                  title={`${site.label}, ${site.district}, ${site.state} · ${site.radiusKm} km`}
-                >
-                  {site.label} · {site.radiusKm} km
-                </Link>
-              ) : null}
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                {pins.map((pin) => {
+                  const id = siteId(pin);
+                  const on = site ? siteId(site) === id : false;
+                  return (
+                    <span
+                      key={id}
+                      className={cn(
+                        "inline-flex max-w-[220px] items-center gap-1 rounded-lg border px-2 py-1 text-xs",
+                        on ? "border-navy bg-navy text-white" : "border-line/80 bg-white/80 text-navy"
+                      )}
+                    >
+                      <button
+                        type="button"
+                        className="truncate font-medium"
+                        title={`${pin.label}, ${pin.district}, ${pin.state} · ${pin.radiusKm} km`}
+                        onClick={() => {
+                          activateSite(id);
+                          if (pathname.startsWith("/suitability")) {
+                            navigate(locationHref(pin, suitabilitySection));
+                          }
+                        }}
+                      >
+                        {pin.label} · {pin.radiusKm} km
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Unpin ${pin.label}`}
+                        className={cn("rounded p-0.5", on ? "hover:bg-white/15" : "hover:bg-mist")}
+                        onClick={() => unpinSite(id)}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  );
+                })}
+                {pins.length > 1 ? (
+                  <Link to="/compare" className="text-xs font-semibold text-leaf">
+                    Compare
+                  </Link>
+                ) : null}
+                {site ? <DprExportButton compact /> : null}
+              </div>
 
               <button
                 type="button"
@@ -209,12 +252,12 @@ export function Layout() {
                 {active.sections.map((section) => (
                   <NavLink
                     key={section.to}
-                    to={section.to}
+                    to={sectionHref(section.to, search)}
                     onMouseEnter={() => warmTool(section.to)}
-                    className={({ isActive }) =>
+                    className={() =>
                       cn(
                         "whitespace-nowrap rounded-lg px-2.5 py-1 text-xs text-muted",
-                        isActive && "bg-navy font-semibold text-white"
+                        pathname === section.to && "bg-navy font-semibold text-white"
                       )
                     }
                   >

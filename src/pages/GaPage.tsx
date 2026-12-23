@@ -12,6 +12,7 @@ import {
   Select,
   Stat,
   CapsBadge,
+  Fold,
 } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { assessGa, fmt, rankGas } from "../lib/feasibility";
@@ -209,8 +210,8 @@ export function GaPage() {
           </Card>
         )}
 
-        <Card>
-          <CardHeader title="Covered districts" subtitle={`${coveredDistricts.length} matched from GA area string`} />
+        <Fold title="Covered districts">
+          <p className="text-xs text-muted">{coveredDistricts.length} matched from GA area string</p>
           <div className="max-h-72 overflow-auto">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-white text-xs text-muted">
@@ -230,7 +231,7 @@ export function GaPage() {
                     <td className="px-3 py-2">
                       <Link
                         className="text-navy-2 hover:underline"
-                        to={`/district?state=${encodeURIComponent(d.state || "")}&district=${encodeURIComponent(d.district || "")}`}
+                        to={`/suitability/feedstock?state=${encodeURIComponent(d.state || "")}&district=${encodeURIComponent(d.district || "")}`}
                       >
                         Dossier
                       </Link>
@@ -240,7 +241,7 @@ export function GaPage() {
               </tbody>
             </table>
           </div>
-        </Card>
+        </Fold>
       </section>
     </div>
   );

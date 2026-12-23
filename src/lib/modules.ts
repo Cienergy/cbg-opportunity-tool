@@ -9,30 +9,31 @@ export type PlatformModule = {
   sections: { to: string; label: string }[];
 };
 
-/** Homepage modules follow the platform slide. Carbon tracing stays listed until that module is built. */
 export const PLATFORM_MODULES: PlatformModule[] = [
   {
     id: "feedstock",
-    title: "Feedstock & Location Intelligence",
-    navLabel: "Feedstock & Location",
-    body: "Taluka biomass, competition, cultivation fit, and district feedstock.",
-    outcome: "See which crops and residues are in surplus, and how that district compares.",
-    to: "/district",
+    title: "Location Suitability",
+    navLabel: "Location Suitability",
+    body: "Read feedstock, demand, competition, and cultivation for one location.",
+    outcome: "See whether a chosen point can support the plant.",
+    to: "/suitability/feedstock",
     sections: [
-      { to: "/district", label: "District feedstock" },
-      { to: "/compare", label: "Compare districts" },
+      { to: "/suitability/feedstock", label: "Feedstock" },
+      { to: "/suitability/demand", label: "Demand" },
+      { to: "/suitability/competition", label: "Competition" },
+      { to: "/suitability/cultivation", label: "Cultivation" },
+      { to: "/compare", label: "Compare" },
     ],
   },
   {
     id: "site",
     title: "Site Selection Optimizer",
-    navLabel: "Site Selection",
-    body: "Scan talukas, then analyse one PIN for feedstock, gas demand, and pipeline reach.",
-    outcome: "Rank talukas, then read one PIN for feedstock, competitors, gas demand, and pipeline reach.",
-    to: "/location",
+    navLabel: "Site Selection Optimizer",
+    body: "Choose a state and district, then rank talukas for the plant.",
+    outcome: "Find talukas that match the feedstock, demand, and competition need.",
+    to: "/scan",
     sections: [
       { to: "/scan", label: "Scan" },
-      { to: "/location", label: "Location" },
       { to: "/ga", label: "GA and pipeline" },
     ],
   },
@@ -62,8 +63,9 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     title: "Earthworks Estimation",
     navLabel: "Earthworks",
     body: "Clearing, levelling, tank excavation, road formation, and surplus soil for the sized plot.",
-    outcome: "Estimate clearing, levelling, excavation, roads, and surplus soil for the sized plot.",
+    outcome: "Earthworks will use the pinned location when this module is added.",
     to: "/earthworks",
+    pending: true,
     sections: [{ to: "/earthworks", label: "Earthworks" }],
   },
   {
@@ -71,7 +73,7 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     title: "Carbon Tracing & Accounting",
     navLabel: "Carbon",
     body: "Carbon tracing is listed on the platform and is not in this desk yet.",
-    outcome: "Carbon tracing will use the same selected location when this module is added.",
+    outcome: "Carbon tracing will use the same pinned location when this module is added.",
     to: "/carbon",
     pending: true,
     sections: [{ to: "/carbon", label: "Carbon" }],
@@ -79,5 +81,7 @@ export const PLATFORM_MODULES: PlatformModule[] = [
 ];
 
 export function moduleForPath(pathname: string) {
-  return PLATFORM_MODULES.find((mod) => mod.sections.some((section) => pathname === section.to || pathname.startsWith(`${section.to}/`)));
+  return PLATFORM_MODULES.find((mod) =>
+    mod.sections.some((section) => pathname === section.to || pathname.startsWith(`${section.to}/`))
+  );
 }

@@ -142,10 +142,10 @@ export function PlantPage() {
         <Card>
           <CardBody>
             <p className="text-sm text-muted">
-              Select a location first. Technology Selection then reads that catchment and updates with it.
+              Pin a location first. Technology Selection then reads that catchment and updates with it.
             </p>
-            <Link to="/location" className="mt-3 inline-block">
-              <Button variant="primary">Open Location</Button>
+            <Link to="/suitability/feedstock" className="mt-3 inline-block">
+              <Button variant="primary">Open Location Suitability</Button>
             </Link>
           </CardBody>
         </Card>

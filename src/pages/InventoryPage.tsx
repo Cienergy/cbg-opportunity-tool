@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Card, CardBody, CardHeader, Field, Input, PageIntro, Select } from "../components/ui";
+import { Button, Field, Fold, Input, PageIntro, Select } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import {
   newMachineId,
@@ -151,12 +151,9 @@ export function InventoryPage() {
         }
       />
 
-      <Card>
-        <CardHeader
-          title="Process and finance settings"
-          subtitle="These values size the plant, the land, and the cash figures."
-        />
-        <CardBody className="grid gap-3 md:grid-cols-3">
+      <Fold title="Process and finance settings" defaultOpen>
+        <p className="text-xs text-muted">These values size the plant, the land, and the cash figures.</p>
+        <div className="grid gap-3 md:grid-cols-3">
           {NUMBER_FIELDS.map((f) => (
             <Field key={f.key} label={f.label}>
               <Input
@@ -183,16 +180,13 @@ export function InventoryPage() {
               />
             </Field>
           ))}
-        </CardBody>
-      </Card>
+        </div>
+      </Fold>
 
       {mode === "cbg" ? (
-        <Card>
-          <CardHeader
-            title="CBG design yield"
-            subtitle="Tonnes of CBG per tonne of wet feed. Technology Selection uses this yield to size feed intake and the digesters."
-          />
-          <CardBody className="grid gap-3 md:grid-cols-3">
+        <Fold title="CBG design yield">
+          <p className="text-xs text-muted">Tonnes of CBG per tonne of wet feed. Technology Selection uses this yield to size feed intake and the digesters.</p>
+          <div className="grid gap-3 md:grid-cols-3">
             {FEEDS.filter((feed) => feed.cbg).map((feed) => (
               <Field key={feed.id} label={`${feed.label} (t CBG / t)`}>
                 <Input
@@ -210,13 +204,13 @@ export function InventoryPage() {
                 />
               </Field>
             ))}
-          </CardBody>
-        </Card>
+          </div>
+        </Fold>
       ) : null}
 
-      <Card>
-        <CardHeader title="Land settings" subtitle="Technology Selection uses these to break the plot into yards, vessels, roads, and green belt." />
-        <CardBody className="grid gap-3 md:grid-cols-3">
+      <Fold title="Land settings">
+        <p className="text-xs text-muted">Technology Selection uses these to break the plot into yards, vessels, roads, and green belt.</p>
+        <div className="grid gap-3 md:grid-cols-3">
           {LAND_FIELDS.map((f) => (
             <Field key={f.key} label={f.label}>
               <Input
@@ -227,12 +221,12 @@ export function InventoryPage() {
               />
             </Field>
           ))}
-        </CardBody>
-      </Card>
+        </div>
+      </Fold>
 
-      <Card>
-        <CardHeader title="Earthworks rates" subtitle="Earthworks Estimation uses these planning rates with the sized plot and vessel list." />
-        <CardBody className="grid gap-3 md:grid-cols-3">
+      <Fold title="Earthworks rates">
+        <p className="text-xs text-muted">Earthworks Estimation uses these planning rates with the sized plot and vessel list.</p>
+        <div className="grid gap-3 md:grid-cols-3">
           {EARTHWORK_FIELDS.map((f) => (
             <Field key={f.key} label={f.label}>
               <Input
@@ -243,20 +237,17 @@ export function InventoryPage() {
               />
             </Field>
           ))}
-        </CardBody>
-      </Card>
+        </div>
+      </Fold>
 
       {sections.map((section) => (
-        <Card key={section}>
-          <CardHeader
-            title={section}
-            subtitle={
-              mode === "pellet"
-                ? "Pellet and briquette machines in this section. Edit a row, or delete it from the plant design."
-                : "CBG machines in this section. Edit a row, or delete it from the plant design."
-            }
-          />
-          <CardBody className="overflow-x-auto p-0">
+        <Fold key={section} title={section}>
+          <p className="text-xs text-muted">
+            {mode === "pellet"
+              ? "Pellet and briquette machines in this section. Edit a row, or delete it from the plant design."
+              : "CBG machines in this section. Edit a row, or delete it from the plant design."}
+          </p>
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-[11px] uppercase tracking-wide text-muted">
                 <tr>
@@ -333,13 +324,13 @@ export function InventoryPage() {
                   ))}
               </tbody>
             </table>
-          </CardBody>
-        </Card>
+          </div>
+        </Fold>
       ))}
 
-      <Card>
-        <CardHeader title="Add machine" subtitle="Added machines are sized from feed rate, output rate, or a fixed count, and appear on Technology Selection." />
-        <CardBody className="grid gap-3 md:grid-cols-4">
+      <Fold title="Add machine">
+        <p className="text-xs text-muted">Added machines are sized from feed rate, output rate, or a fixed count, and appear on Technology Selection.</p>
+        <div className="grid gap-3 md:grid-cols-4">
           <Field label="Name">
             <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           </Field>
@@ -389,8 +380,8 @@ export function InventoryPage() {
               Add machine
             </Button>
           </div>
-        </CardBody>
-      </Card>
+        </div>
+      </Fold>
 
       <ThresholdsPage />
     </div>

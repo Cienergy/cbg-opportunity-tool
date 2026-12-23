@@ -36,7 +36,7 @@ const DistrictCharts = lazy(() =>
 
 export function DistrictPage() {
   const { data, params, mode, loading, error, toggleCompare, compareIds } = useData();
-  const { site, setSite } = useSite();
+  const { site, pinSite } = useSite();
   const [searchParams, setSearchParams] = useSearchParams();
   const openedWithDistrict = useRef(Boolean(searchParams.get("state") && searchParams.get("district")));
   const [query, setQuery] = useState("");
@@ -111,7 +111,7 @@ export function DistrictPage() {
       site &&
       matchesState(site.state, d.state) &&
       site.district.toLowerCase() === d.district.toLowerCase();
-    setSite({
+    pinSite({
       state: d.state,
       district: d.district,
       lat: sameDistrict ? site.lat : d.lat,
