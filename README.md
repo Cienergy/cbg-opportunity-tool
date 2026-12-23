@@ -12,7 +12,7 @@ MapLibre GL + OpenFreeMap basemaps (no Leaflet). Surplus heat/bubbles follow the
 
 ## Live APIs
 
-- `GET /api/agro?action=bundle&lat=&lon=` — Agromonitoring weather, soil, NDVI (`AGROMONITORING_API_KEY`)
+- `GET /api/agro?action=bundle&lat=&lon=` — sample weather, soil, and NDVI readings
 - `GET /api/bhuvan?action=catalog|tile-template|probe` — Bhuvan WMS helpers
 
 ## Scripts
