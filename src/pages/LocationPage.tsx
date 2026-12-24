@@ -57,18 +57,14 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
   const [pinDraft, setPinDraft] = useState(() => searchParams.get("pin") || "");
   const [basemap, setBasemap] = useState<BasemapId>("streets");
   const [layersOpen, setLayersOpen] = useState(false);
-  const [layers, setLayers] = useState({
+  const [bhuvan, setBhuvan] = useState(false);
+  const layers = {
     feedstock: true,
     competition: true,
     gasDemand: true,
     napier: section === "cultivation",
-    bhuvan: false,
-  });
-  useEffect(() => {
-    if (section === "cultivation") {
-      setLayers((prev) => (prev.napier ? prev : { ...prev, napier: true }));
-    }
-  }, [section]);
+    bhuvan,
+  };
   const [agro, setAgro] = useState<AgroBundle | null>(null);
   const [agroLoading, setAgroLoading] = useState(false);
 
@@ -645,29 +641,6 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
       </Card>
 
       {section !== "demand" ? (
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line/70 bg-card/80 px-3 py-2 text-sm">
-        {(
-          [
-            ["feedstock", "Feedstock"],
-            ["competition", "Competition"],
-            ["gasDemand", "Gas Demand"],
-            ["napier", "Napier/Cultivation"],
-          ] as const
-        ).map(([key, label]) => (
-          <label key={key} className="flex items-center gap-2 font-medium text-navy">
-            <input
-              type="checkbox"
-              checked={layers[key]}
-              onChange={(e) => setLayers((prev) => ({ ...prev, [key]: e.target.checked }))}
-            />
-            {label}
-          </label>
-        ))}
-        <span className="text-xs text-muted">Taluka Napier and crop production mark cultivation fit on the map.</span>
-      </div>
-      ) : null}
-
-      {section !== "demand" ? (
       <div
         className={cn(
           "grid min-w-0 items-stretch gap-4",
@@ -722,7 +695,9 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
               open={layersOpen}
               onOpenChange={setLayersOpen}
               layers={layers}
-              onLayers={(patch) => setLayers((l) => ({ ...l, ...patch }))}
+              onLayers={(patch) => {
+                if (patch.bhuvan != null) setBhuvan(patch.bhuvan);
+              }}
             />
             <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-sm rounded-xl border border-line/80 bg-card/95 px-3 py-2 text-xs text-navy shadow-[0_1px_0_rgba(20,36,26,0.05)] backdrop-blur">
               <div className="font-medium">
