@@ -72,10 +72,9 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     id: "carbon",
     title: "Carbon Tracing & Accounting",
     navLabel: "Carbon",
-    body: "Carbon tracing is listed on the platform and is not in this desk yet.",
-    outcome: "Carbon tracing will use the same pinned location when this module is added.",
+    body: "Carbon credits from the costing sheets, using the pinned location and the plant mix.",
+    outcome: "See baseline emissions, project emissions, and credits for that plant.",
     to: "/carbon",
-    pending: true,
     sections: [{ to: "/carbon", label: "Carbon" }],
   },
 ];
