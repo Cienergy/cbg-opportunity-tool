@@ -81,7 +81,7 @@ export function CarbonPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <PageIntro
-        eyebrow="Carbon Tracing & Accounting"
+        eyebrow="Carbon credits"
         title="Carbon credits"
         body={
           mode === "pellet"

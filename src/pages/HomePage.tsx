@@ -7,8 +7,10 @@ import locationFeedstock from "../assets/home/location-feedstock.webp";
 import scanPlots from "../assets/home/scan-plots.webp";
 import plantDigesters from "../assets/home/plant-digesters.webp";
 import pelletMill from "../assets/home/pellet-mill.webp";
-import financeBales from "../assets/home/finance-bales.webp";
+import financeCbg from "../assets/home/finance-cbg.webp";
 import financePellets from "../assets/home/finance-pellets.webp";
+import earthworksSite from "../assets/home/earthworks-site.webp";
+import carbonCredits from "../assets/home/carbon-credits.webp";
 
 function count(value: number | undefined) {
   return value == null ? "—" : value.toLocaleString("en-IN");
@@ -31,7 +33,9 @@ export function HomePage() {
     { to: "/suitability/feedstock", title: "Location Suitability", image: locationFeedstock },
     { to: "/scan", title: "Site Selection Optimizer", image: scanPlots },
     { to: "/technology", title: "Plant Technology", image: pellet ? pelletMill : plantDigesters },
-    { to: "/finance", title: "Financial Modelling", image: pellet ? financePellets : financeBales },
+    { to: "/finance", title: "Financial Modelling", image: pellet ? financePellets : financeCbg },
+    { to: "/earthworks", title: "Earthworks", image: earthworksSite },
+    { to: "/carbon", title: "Carbon credits", image: carbonCredits },
   ];
 
   return (

@@ -70,12 +70,12 @@ export const PLATFORM_MODULES: PlatformModule[] = [
   },
   {
     id: "carbon",
-    title: "Carbon Tracing & Accounting",
-    navLabel: "Carbon",
+    title: "Carbon credits",
+    navLabel: "Carbon credits",
     body: "Carbon credits from the costing sheets, using the pinned location and the plant mix.",
     outcome: "See baseline emissions, project emissions, and credits for that plant.",
     to: "/carbon",
-    sections: [{ to: "/carbon", label: "Carbon" }],
+    sections: [{ to: "/carbon", label: "Carbon credits" }],
   },
 ];
 

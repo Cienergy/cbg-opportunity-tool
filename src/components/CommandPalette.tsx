@@ -16,7 +16,7 @@ const shortcuts = [
   { type: "go" as const, label: "Financial Modelling", to: "/finance" },
   { type: "go" as const, label: "Inventory & Setting", to: "/inventory" },
   { type: "go" as const, label: "Earthworks Estimation", to: "/earthworks" },
-  { type: "go" as const, label: "Carbon Tracing & Accounting", to: "/carbon" },
+  { type: "go" as const, label: "Carbon credits", to: "/carbon" },
 ];
 
 export function CommandPalette() {
