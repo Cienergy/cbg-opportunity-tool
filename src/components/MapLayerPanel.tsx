@@ -84,38 +84,6 @@ export function MapLayerPanel({
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={layers.feedstock}
-                  onChange={(e) => onLayers({ feedstock: e.target.checked })}
-                />
-                Feedstock
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={layers.competition}
-                  onChange={(e) => onLayers({ competition: e.target.checked })}
-                />
-                Competition
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={layers.gasDemand}
-                  onChange={(e) => onLayers({ gasDemand: e.target.checked })}
-                />
-                Gas Demand
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={layers.napier}
-                  onChange={(e) => onLayers({ napier: e.target.checked })}
-                />
-                Napier/Cultivation
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
                   checked={layers.bhuvan}
                   onChange={(e) => onLayers({ bhuvan: e.target.checked })}
                 />
