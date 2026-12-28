@@ -49,7 +49,7 @@ export function gaCoversDistrict(area: string | null | undefined, district: stri
   return dTokens.some((t) => aTokens.has(t));
 }
 
-function sameStateGa(ga: GA, state: string | null | undefined) {
+export function sameStateGa(ga: GA, state: string | null | undefined) {
   if (!state) return false;
   // GA state can be "Kerala & Puducherry" etc.
   const raw = (ga.state || "").replace(/\r?\n/g, " ");
