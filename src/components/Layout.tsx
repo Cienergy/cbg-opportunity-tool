@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Command,
@@ -9,10 +9,14 @@ import {
   Leaf,
   LogOut,
   MapPinned,
+  ShieldCheck,
   Sprout,
+  UserRound,
+  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "../lib/AuthContext";
+import { displayName, initials } from "../lib/account";
 import { useData } from "../lib/DataContext";
 import { locationHref, siteId, useSite } from "../lib/SiteContext";
 import { moduleForPath, PLATFORM_MODULES } from "../lib/modules";
@@ -46,10 +50,96 @@ function sectionHref(to: string, search: string) {
   return search ? `${to}${search}` : to;
 }
 
+function AccountMenu() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (!user) return null;
+  const go = (to: string) => {
+    setOpen(false);
+    navigate(to);
+  };
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        aria-label="Account menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-2 rounded-full border border-line/80 bg-white/80 py-1 pl-1 pr-2.5 text-xs font-semibold text-navy transition hover:border-leaf/50"
+      >
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-navy text-[11px] font-semibold text-white">
+          {initials(user)}
+        </span>
+        <span className="hidden max-w-[9rem] truncate sm:inline">{displayName(user)}</span>
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          className="absolute right-0 top-11 z-50 w-64 overflow-hidden rounded-2xl border border-line/80 bg-card shadow-[0_20px_44px_rgba(18,32,24,0.18)]"
+        >
+          <div className="border-b border-line/70 px-4 py-3">
+            <div className="truncate text-sm font-semibold text-navy">{displayName(user)}</div>
+            <div className="truncate text-xs text-muted">{user.email}</div>
+            <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-mist px-2 py-0.5 text-[11px] font-semibold text-navy">
+              {user.role === "admin" ? <ShieldCheck className="h-3 w-3" /> : null}
+              {user.isOwner ? "Owner" : user.role === "admin" ? "Admin" : "Member"}
+            </div>
+          </div>
+          <div className="py-1">
+            <button type="button" role="menuitem" onClick={() => go("/account")} className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-navy hover:bg-mist/70">
+              <UserRound className="h-4 w-4" />
+              Account settings
+            </button>
+            {user.role === "admin" ? (
+              <button type="button" role="menuitem" onClick={() => go("/users")} className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-navy hover:bg-mist/70">
+                <Users className="h-4 w-4" />
+                Users & access
+              </button>
+            ) : null}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                navigate("/", { replace: true });
+                void logout();
+              }}
+              className="flex w-full items-center gap-2.5 border-t border-line/70 px-4 py-2 text-left text-sm text-navy hover:bg-mist/70"
+            >
+              <LogOut className="h-4 w-4" />
+              Sign out
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function Layout() {
   const { meta, mode, setMode, ensureDataset } = useData();
   const { site, pins, activateSite, unpinSite } = useSite();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const active = moduleForPath(pathname);
@@ -160,6 +250,21 @@ export function Layout() {
                 </div>
               );
             })}
+
+            {user?.role === "admin" ? (
+              <NavLink
+                to="/users"
+                className={({ isActive }) =>
+                  cn(
+                    "flex shrink-0 items-center gap-2 rounded-xl px-2 py-2 text-[13px] text-navy/80 transition hover:bg-mist/80 hover:text-navy sm:gap-2.5 sm:px-3 sm:text-sm md:mt-2 md:border-t md:border-line/60 md:pt-3",
+                    isActive && "bg-mist font-semibold text-navy"
+                  )
+                }
+              >
+                <Users className="h-4 w-4 shrink-0 opacity-80" />
+                <span className="leading-snug">Users & access</span>
+              </NavLink>
+            ) : null}
           </nav>
 
           <div className="mt-3 flex items-center gap-2 border-t border-line/70 pt-3 md:mt-4 md:block md:space-y-3 md:pt-4">
@@ -193,24 +298,6 @@ export function Layout() {
                 {meta.districtCount} districts · {meta.talukaCount ?? 0} talukas
               </div>
             ) : null}
-            {user ? (
-              <div className="ml-auto flex min-w-0 items-center gap-2 md:ml-0 md:border-t md:border-line/70 md:px-1 md:pt-3">
-                <span
-                  className="hidden min-w-0 flex-1 truncate text-[11px] font-medium text-navy md:block"
-                  title={user.email}
-                >
-                  {user.email}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void logout()}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line/80 bg-white/70 px-2 py-1.5 text-[11px] font-semibold text-muted transition hover:border-leaf/40 hover:text-navy"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Sign out
-                </button>
-              </div>
-            ) : null}
           </div>
         </aside>
 
@@ -218,11 +305,9 @@ export function Layout() {
           <header ref={headerRef} className="no-print sticky top-0 z-40 border-b border-line/60 bg-card/85 backdrop-blur-md">
             <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 sm:px-4">
               <div className="min-w-0 text-sm text-muted">
-                {active ? (
-                  <span className="font-semibold text-navy">{active.title}</span>
-                ) : (
-                  <span className="font-semibold text-navy">Home</span>
-                )}
+                <span className="font-semibold text-navy">
+                  {active?.title ?? (pathname === "/users" ? "Users & access" : pathname === "/account" ? "Account" : "Home")}
+                </span>
               </div>
 
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
@@ -280,6 +365,7 @@ export function Layout() {
                 <Command className="h-3.5 w-3.5" />
                 K
               </button>
+              <AccountMenu />
             </div>
 
             {active && active.sections.length > 1 ? (

@@ -1,11 +1,11 @@
-import { lazy, Suspense } from "react";
-import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { lazy, Suspense, type ReactNode } from "react";
+import { HashRouter, Navigate, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/AuthContext";
 import { DataProvider } from "./lib/DataContext";
-import { LoginPage } from "./pages/LoginPage";
+import { FirstPasswordPage, LoginPage } from "./pages/LoginPage";
 import { SiteProvider } from "./lib/SiteContext";
 import { Layout } from "./components/Layout";
-import { HomePage } from "./pages/HomePage";
+import { HomePage, PublicHomePage } from "./pages/HomePage";
 import type { SuitabilitySection } from "./pages/LocationPage";
 import "./index.css";
 
@@ -28,6 +28,8 @@ const EarthworksPage = lazy(() =>
   import("./pages/EarthworksPage").then((m) => ({ default: m.EarthworksPage }))
 );
 const CarbonPage = lazy(() => import("./pages/CarbonPage").then((m) => ({ default: m.CarbonPage })));
+const AccountPage = lazy(() => import("./pages/AccountPage").then((m) => ({ default: m.AccountPage })));
+const UsersPage = lazy(() => import("./pages/UsersPage").then((m) => ({ default: m.UsersPage })));
 
 function RouteFallback() {
   return (
@@ -44,6 +46,11 @@ function KeepSearch({ to }: { to: string }) {
 
 function SuitabilityRoute({ section }: { section: SuitabilitySection }) {
   return <LocationPage section={section} />;
+}
+
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  return user?.role === "admin" ? children : <Navigate to="/" replace />;
 }
 
 function Desk() {
@@ -73,6 +80,15 @@ function Desk() {
               <Route path="earthworks" element={<EarthworksPage />} />
               <Route path="carbon" element={<CarbonPage />} />
               <Route path="thresholds" element={<Navigate to="/inventory" replace />} />
+              <Route path="account" element={<AccountPage />} />
+              <Route
+                path="users"
+                element={
+                  <AdminOnly>
+                    <UsersPage />
+                  </AdminOnly>
+                }
+              />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
@@ -82,18 +98,51 @@ function Desk() {
   );
 }
 
-function AuthGate() {
+/** Only in-app paths, so the login page can't be used to send people elsewhere. */
+function safeNext(value: string | null) {
+  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/login") ? value : "/";
+}
+
+function LoginRoute() {
+  const { state } = useAuth();
+  const [params] = useSearchParams();
+  if (state.status === "signedIn") return <Navigate to={safeNext(params.get("next"))} replace />;
+  return <LoginPage configured={state.status === "signedOut" ? state.configured : true} />;
+}
+
+function SignedOut() {
+  const { pathname, search } = useLocation();
+  if (pathname === "/") return <PublicHomePage />;
+  return <Navigate to={`/login?next=${encodeURIComponent(`${pathname}${search}`)}`} replace />;
+}
+
+function AppRoutes() {
   const { state } = useAuth();
   if (state.status === "checking") return <RouteFallback />;
-  if (state.status === "signedOut") return <LoginPage configured={state.configured} />;
-  return <Desk />;
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginRoute />} />
+      <Route
+        path="*"
+        element={
+          state.status === "signedOut" ? (
+            <SignedOut />
+          ) : state.user.mustChangePassword ? (
+            <FirstPasswordPage />
+          ) : (
+            <Desk />
+          )
+        }
+      />
+    </Routes>
+  );
 }
 
 export default function App() {
   return (
     <HashRouter>
       <AuthProvider>
-        <AuthGate />
+        <AppRoutes />
       </AuthProvider>
     </HashRouter>
   );
