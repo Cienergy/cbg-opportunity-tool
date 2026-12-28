@@ -6,15 +6,17 @@
   "scripts": {
     "data": "node scripts/parse-excel.mjs",
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/migrate.mjs",
     "build:pages": "node scripts/pages-redirect.mjs",
     "preview": "vite preview",
     "lint": "oxlint"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "clsx": "^2.1.1",
     "lucide-react": "^1.94.0",
     "maplibre-gl": "^6.22.0",
+    "pg": "^8.23.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.4",

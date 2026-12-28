@@ -7,8 +7,22 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { postJson, readJson } from "./account";
 
-export type DeskUser = { email: string };
+export type DeskRole = "admin" | "member";
+
+export type DeskUser = {
+  id: number;
+  email: string;
+  name: string;
+  role: DeskRole;
+  status: "active" | "disabled";
+  mustChangePassword: boolean;
+  isOwner: boolean;
+  createdAt: string | null;
+  createdBy: string | null;
+  lastLoginAt: string | null;
+};
 
 type AuthState =
   | { status: "checking" }
@@ -20,19 +34,15 @@ type AuthCtx = {
   user: DeskUser | null;
   login: (email: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
+  changePassword: (current: string, next: string) => Promise<string | null>;
+  updateProfile: (name: string) => Promise<string | null>;
   /** Called when the server answers 401 to a signed-in request. */
   sessionExpired: () => void;
 };
 
 const Ctx = createContext<AuthCtx | null>(null);
 
-async function readJson(res: Response): Promise<Record<string, unknown>> {
-  try {
-    return (await res.json()) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
+const OFFLINE = "Could not reach the desk. Check your connection and try again.";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: "checking" });
@@ -58,13 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     try {
-      const res = await fetch("/api/auth?action=login", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      const body = await readJson(res);
+      const { res, body } = await postJson("/api/auth?action=login", { email, password });
       const user = body.user as DeskUser | undefined;
       if (res.ok && user?.email) {
         setState({ status: "signedIn", user });
@@ -73,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (typeof body.error === "string") return body.error;
       return "Sign-in is not available here. Open the desk from its main address.";
     } catch {
-      return "Could not reach the desk. Check your connection and try again.";
+      return OFFLINE;
     }
   }, []);
 
@@ -89,15 +93,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState((prev) => (prev.status === "signedIn" ? { status: "signedOut", configured: true } : prev));
   }, []);
 
+  const applyUserResult = useCallback(
+    (res: Response, body: Record<string, unknown>) => {
+      const user = body.user as DeskUser | undefined;
+      if (res.ok && user?.email) {
+        setState({ status: "signedIn", user });
+        return null;
+      }
+      if (res.status === 401) sessionExpired();
+      return typeof body.error === "string" ? body.error : "That didn't save. Try again.";
+    },
+    [sessionExpired]
+  );
+
+  const changePassword = useCallback(
+    async (current: string, next: string) => {
+      try {
+        const { res, body } = await postJson("/api/auth?action=password", { current, next });
+        return applyUserResult(res, body);
+      } catch {
+        return OFFLINE;
+      }
+    },
+    [applyUserResult]
+  );
+
+  const updateProfile = useCallback(
+    async (name: string) => {
+      try {
+        const { res, body } = await postJson("/api/auth?action=profile", { name });
+        return applyUserResult(res, body);
+      } catch {
+        return OFFLINE;
+      }
+    },
+    [applyUserResult]
+  );
+
   const value = useMemo(
     () => ({
       state,
       user: state.status === "signedIn" ? state.user : null,
       login,
       logout,
+      changePassword,
+      updateProfile,
       sessionExpired,
     }),
-    [state, login, logout, sessionExpired]
+    [state, login, logout, changePassword, updateProfile, sessionExpired]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

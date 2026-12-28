@@ -1,7 +1,7 @@
 /**
  * Bhuvan helper — public WMS (no key). Returns layer catalog + GetMap URL builder.
  */
-import { requireUser } from "../server/session.js";
+import { requireDeskUser } from "../server/session.js";
 
 const WMS = "https://bhuvan-vec1.nrsc.gov.in/bhuvan/wms";
 
@@ -88,7 +88,7 @@ function validBbox(bbox) {
 }
 
 async function handler(req, res) {
-  if (!requireUser(req, res)) return;
+  if (!(await requireDeskUser(req, res))) return;
   try {
     const url = new URL(req.url || "", "http://local");
     const action = url.searchParams.get("action") || "catalog";
