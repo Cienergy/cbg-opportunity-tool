@@ -32,6 +32,38 @@ export function catchmentBounds(
   ];
 }
 
+export function circlePolygon(lat: number, lon: number, radiusKm: number, points = 64) {
+  const coords: [number, number][] = [];
+  const R = 6371;
+  const lat1 = (lat * Math.PI) / 180;
+  const lon1 = (lon * Math.PI) / 180;
+  const ang = radiusKm / R;
+  for (let i = 0; i <= points; i++) {
+    const bearing = (i / points) * 2 * Math.PI;
+    const lat2 = Math.asin(Math.sin(lat1) * Math.cos(ang) + Math.cos(lat1) * Math.sin(ang) * Math.cos(bearing));
+    const lon2 =
+      lon1 +
+      Math.atan2(Math.sin(bearing) * Math.sin(ang) * Math.cos(lat1), Math.cos(ang) - Math.sin(lat1) * Math.sin(lat2));
+    coords.push([(lon2 * 180) / Math.PI, (lat2 * 180) / Math.PI]);
+  }
+  return coords;
+}
+
+/** Fit a bounding box, dropping the panel room when it would leave too little map. */
+export function fitBoundsInset(
+  map: MaplibreMap,
+  bounds: [[number, number], [number, number]],
+  { duration = 450, inset = {}, maxZoom = 12 }: { duration?: number; inset?: MapInset; maxZoom?: number } = {}
+) {
+  map.resize();
+  const padding = insetPadding(map, inset);
+  const canvas = map.getCanvas();
+  const w = canvas.clientWidth || 320;
+  const h = canvas.clientHeight || 320;
+  const fits = w - padding.left - padding.right > 160 && h - padding.top - padding.bottom > 160;
+  map.fitBounds(bounds, { padding: fits ? padding : insetPadding(map), duration, maxZoom });
+}
+
 /** Frame the catchment so the ring stays inside the map, including narrow panes. */
 export function fitCatchment(
   map: MaplibreMap,

@@ -8,6 +8,7 @@ import {
   MapLegend,
   MapStage,
   PanelSection,
+  ScoreRing,
   StatTile,
   glass,
 } from "../components/MapStage";
@@ -578,29 +579,5 @@ export function ScannerPage() {
         ) : null}
       </MapStage>
     </div>
-  );
-}
-
-function ScoreRing({ score, band }: { score: number; band: "high" | "med" | "low" }) {
-  const r = 23;
-  const circ = 2 * Math.PI * r;
-  return (
-    <svg viewBox="0 0 54 54" className="h-[54px] w-[54px] shrink-0" role="img" aria-label={`Score ${score}`}>
-      <circle cx={27} cy={27} r={r} fill="none" stroke="#d4e4dc" strokeWidth={6} />
-      <circle
-        cx={27}
-        cy={27}
-        r={r}
-        fill="none"
-        stroke={SCAN_FIT_COLORS[band]}
-        strokeWidth={6}
-        strokeLinecap="round"
-        strokeDasharray={`${(Math.max(0, Math.min(100, score)) / 100) * circ} ${circ}`}
-        transform="rotate(-90 27 27)"
-      />
-      <text x={27} y={32} textAnchor="middle" fontSize={15} fontWeight={600} fill="#14241a">
-        {score}
-      </text>
-    </svg>
   );
 }
