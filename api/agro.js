@@ -2,7 +2,7 @@
  * Agromonitoring proxy — keeps AGROMONITORING_API_KEY server-side.
  * Without a key (local dev, static hosting) it answers with sample readings.
  */
-import { clientKey, json, requireUser } from "../server/session.js";
+import { clientKey, json, requireDeskUser } from "../server/session.js";
 
 const BASE = "https://api.agromonitoring.com/agro/1.0";
 const WINDOW_MS = 10 * 60 * 1000;
@@ -155,7 +155,7 @@ async function liveBundle(key, lat, lon) {
 }
 
 async function handler(req, res) {
-  const user = requireUser(req, res);
+  const user = await requireDeskUser(req, res);
   if (!user) return;
 
   const url = new URL(req.url || "", "http://local");
@@ -178,7 +178,7 @@ async function handler(req, res) {
     return json(res, 200, cached.body);
   }
 
-  if (!allow(user) || !allow(clientKey(req))) {
+  if (!allow(`user:${user.id}`) || !allow(clientKey(req))) {
     return json(res, 429, { ok: false, error: "Too many cultivation lookups. Try again in a few minutes." });
   }
 

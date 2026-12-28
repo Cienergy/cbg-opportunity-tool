@@ -4,6 +4,7 @@
     { "source": "/api/auth", "destination": "/api/auth" },
     { "source": "/api/bhuvan", "destination": "/api/bhuvan" },
     { "source": "/api/data", "destination": "/api/data" },
+    { "source": "/api/users", "destination": "/api/users" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

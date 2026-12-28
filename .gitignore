@@ -23,3 +23,5 @@ dist-pages
 *.njsproj
 *.sln
 *.sw?
+
+.pglite/
