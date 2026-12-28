@@ -7,7 +7,6 @@ import {
   Factory,
   FileText,
   IndianRupee,
-  Landmark,
   Leaf,
   LockKeyhole,
   LogIn,
@@ -16,13 +15,10 @@ import {
   Radar,
   Satellite,
   Sprout,
-  Trees,
 } from "lucide-react";
 import { readJson } from "../lib/account";
 import { cn } from "../lib/utils";
 import heroFields from "../assets/home/hero-fields.webp";
-import pelletMill from "../assets/home/pellet-mill.webp";
-import plantDigesters from "../assets/home/plant-digesters.webp";
 import earthworksSite from "../assets/home/earthworks-site.webp";
 import productLocation from "../assets/home/product-location.webp";
 import productScan from "../assets/home/product-scan.webp";
@@ -57,7 +53,6 @@ function scrollToId(id: string) {
 const NAV = [
   ["how", "How it works"],
   ["modules", "Modules"],
-  ["who", "Who it's for"],
   ["data", "Data"],
 ] as const;
 
@@ -176,27 +171,6 @@ const MODULES = [
       "Project emissions and leakage taken off",
       "Net credits per year, per tonne of output, and credit revenue",
     ],
-  },
-];
-
-const AUDIENCES = [
-  {
-    icon: Factory,
-    title: "CBG developers",
-    body: "Shortlist sites with feedstock and offtake, size the digesters, and take a DPR into the first meeting.",
-    image: plantDigesters,
-  },
-  {
-    icon: Trees,
-    title: "Pellet and briquette producers",
-    body: "Switch the whole desk to pellets: residue, sawmills, existing units, mills, presses and returns.",
-    image: pelletMill,
-  },
-  {
-    icon: Landmark,
-    title: "Investors and lenders",
-    body: "Compare proposals on the same data and assumptions, from catchment to payback and carbon.",
-    image: earthworksSite,
   },
 ];
 
@@ -423,24 +397,6 @@ export function LandingPage() {
                 </p>
               </div>
             </div>
-          </div>
-        </section>
-
-        <section id="who" className="relative mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 md:px-6 md:py-24">
-          <SectionHeading kicker="Who it's for" title="Built for the people who back and build plants" />
-          <div className="mt-12 grid gap-4 md:grid-cols-3">
-            {AUDIENCES.map((item) => (
-              <article key={item.title} className="overflow-hidden rounded-[22px] border border-line/80 bg-card/90">
-                <img src={item.image} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />
-                <div className="p-5">
-                  <div className="flex items-center gap-2">
-                    <item.icon className="h-4 w-4 text-leaf" />
-                    <h3 className="text-base font-semibold text-navy">{item.title}</h3>
-                  </div>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">{item.body}</p>
-                </div>
-              </article>
-            ))}
           </div>
         </section>
 
