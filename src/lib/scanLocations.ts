@@ -54,6 +54,9 @@ export const DEFAULT_SCAN_FILTERS: ScanFilters = {
   mode: "cbg",
 };
 
+/** Map and badge colours for each fit band. */
+export const SCAN_FIT_COLORS = { high: "#2f6b4f", med: "#b5a34a", low: "#94a3b8" } as const;
+
 export type ScanCheck = {
   id: string;
   label: string;

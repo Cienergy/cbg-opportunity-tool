@@ -72,8 +72,9 @@ function districtKey(state: string | null | undefined, district: string | null |
   return `${normalizeStateName(state)}|${(district || "").toLowerCase()}`;
 }
 
-export function dominantCrop(t: Taluka): { label: string; ktpa: number } {
-  const lines: { label: string; t: number }[] = [
+/** Residue streams for one taluka, largest first, zero streams dropped. */
+export function residueStreams(t: Taluka): { label: string; ktpa: number }[] {
+  return [
     { label: "Rice straw", t: t.riceT || 0 },
     { label: "Wheat straw", t: t.wheatT || 0 },
     { label: "Maize stover", t: t.maizeT || 0 },
@@ -83,10 +84,14 @@ export function dominantCrop(t: Taluka): { label: string; ktpa: number } {
     { label: "Sawdust", t: t.sawdustT || 0 },
     { label: "MSW", t: t.mswT || 0 },
     { label: "Napier", t: t.napierT || 0 },
-  ];
-  const top = lines.sort((a, b) => b.t - a.t)[0];
-  if (!top || top.t <= 0) return { label: "—", ktpa: 0 };
-  return { label: top.label, ktpa: ktpa(top.t) };
+  ]
+    .filter((line) => line.t > 0)
+    .sort((a, b) => b.t - a.t)
+    .map((line) => ({ label: line.label, ktpa: ktpa(line.t) }));
+}
+
+export function dominantCrop(t: Taluka): { label: string; ktpa: number } {
+  return residueStreams(t)[0] || { label: "—", ktpa: 0 };
 }
 
 export function buildLocationCatchment(opts: {

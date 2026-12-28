@@ -127,10 +127,12 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div>
-      <Label>{label}</Label>
+    <label className="block">
+      <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+        {label}
+      </span>
       {children}
-    </div>
+    </label>
   );
 }
 
