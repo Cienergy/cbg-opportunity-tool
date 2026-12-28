@@ -1,5 +1,7 @@
 name: Deploy GitHub Pages
 
+# Pages is static and cannot check logins, so it only forwards visitors to the
+# signed-in desk. Set the desk's address as the DESK_URL repository variable.
 on:
   push:
     branches: [main]
@@ -22,15 +24,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run data
-      - run: npm run build
+      - run: node scripts/pages-redirect.mjs
         env:
-          VITE_BASE: /cbg-opportunity-tool/
+          DESK_URL: ${{ vars.DESK_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: dist-pages
 
   deploy:
     needs: build

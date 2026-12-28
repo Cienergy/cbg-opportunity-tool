@@ -7,10 +7,12 @@ import {
   IndianRupee,
   LandPlot,
   Leaf,
+  LogOut,
   MapPinned,
   Sprout,
   X,
 } from "lucide-react";
+import { useAuth } from "../lib/AuthContext";
 import { useData } from "../lib/DataContext";
 import { locationHref, siteId, useSite } from "../lib/SiteContext";
 import { moduleForPath, PLATFORM_MODULES } from "../lib/modules";
@@ -47,6 +49,7 @@ function sectionHref(to: string, search: string) {
 export function Layout() {
   const { meta, mode, setMode, ensureDataset } = useData();
   const { site, pins, activateSite, unpinSite } = useSite();
+  const { user, logout } = useAuth();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const active = moduleForPath(pathname);
@@ -188,6 +191,24 @@ export function Layout() {
             {meta ? (
               <div className="hidden px-1 text-[11px] text-muted sm:block">
                 {meta.districtCount} districts · {meta.talukaCount ?? 0} talukas
+              </div>
+            ) : null}
+            {user ? (
+              <div className="ml-auto flex min-w-0 items-center gap-2 md:ml-0 md:border-t md:border-line/70 md:px-1 md:pt-3">
+                <span
+                  className="hidden min-w-0 flex-1 truncate text-[11px] font-medium text-navy md:block"
+                  title={user.email}
+                >
+                  {user.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line/80 bg-white/70 px-2 py-1.5 text-[11px] font-semibold text-muted transition hover:border-leaf/40 hover:text-navy"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign out
+                </button>
               </div>
             ) : null}
           </div>

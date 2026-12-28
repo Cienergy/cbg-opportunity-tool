@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLocation } from "react-router-dom";
+import { useAuth } from "./AuthContext";
 import type { BusinessMode, ControlParams, Dataset } from "./types";
 import { DEFAULT_CBG_STATUSES } from "./types";
 
@@ -76,14 +77,21 @@ function isHomePath(pathname: string) {
 }
 
 let datasetPromise: Promise<Dataset> | null = null;
+let onUnauthorized: () => void = () => {};
+
+async function fetchDeskData<T>(file: "bootstrap" | "dataset"): Promise<T> {
+  const res = await fetch(`/api/data?file=${file}`, { credentials: "same-origin" });
+  if (res.status === 401) {
+    onUnauthorized();
+    throw new Error("Your session ended. Sign in again.");
+  }
+  if (!res.ok) throw new Error(`Failed to load ${file} (${res.status})`);
+  return (await res.json()) as T;
+}
 
 function fetchDataset(): Promise<Dataset> {
   if (!datasetPromise) {
-    datasetPromise = fetch(`${import.meta.env.BASE_URL}data/dataset.json`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`Failed to load dataset (${res.status})`);
-        return res.json() as Promise<Dataset>;
-      })
+    datasetPromise = fetchDeskData<Dataset>("dataset")
       .catch((err) => {
         datasetPromise = null;
         throw err;
@@ -94,6 +102,10 @@ function fetchDataset(): Promise<Dataset> {
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const { sessionExpired } = useAuth();
+  useEffect(() => {
+    onUnauthorized = sessionExpired;
+  }, [sessionExpired]);
   const [data, setData] = useState<Dataset | null>(null);
   const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null);
   const [loading, setLoading] = useState(true);
@@ -115,9 +127,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${import.meta.env.BASE_URL}data/bootstrap.json`);
-        if (!res.ok) return;
-        const json = (await res.json()) as Bootstrap;
+        const json = await fetchDeskData<Bootstrap>("bootstrap");
         if (cancelled) return;
         setBootstrap(json);
         if (json.controlDefaults) setParams(normalizeParams(json.controlDefaults));
