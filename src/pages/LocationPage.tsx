@@ -1573,7 +1573,6 @@ function locationKpis({
       hint: catchment.topCrop ? `${fmt(catchment.topCrop.share * 100, 0)}%` : undefined,
     },
     { label: "Talukas", value: String(catchment.talukas.length) },
-    { label: "Field crop residue", value: `${fmt(catchment.fieldCropKtpa, 0)} KTPA` },
     competitors,
   ];
 }

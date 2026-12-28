@@ -19,7 +19,7 @@ export function MapStage({ children, className }: { children: ReactNode; classNa
   return (
     <section
       className={cn(
-        "relative -mx-3 -mt-4 h-[72dvh] min-h-[460px] overflow-hidden border-b border-line/60 bg-canvas sm:-mx-4 sm:-mt-5 md:-mx-6 md:h-[calc(100dvh-var(--desk-header,78px))] md:min-h-[560px] lg:-mx-8",
+        "relative -mx-3 -mt-4 h-[60dvh] min-h-[420px] overflow-hidden border-b border-line/60 bg-canvas sm:-mx-4 sm:-mt-5 md:-mx-6 md:h-[calc(100dvh-var(--desk-header,78px))] md:min-h-[560px] lg:-mx-8",
         className
       )}
     >

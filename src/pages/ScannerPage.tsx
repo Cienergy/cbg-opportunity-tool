@@ -519,7 +519,7 @@ export function ScannerPage() {
             <PanelSection>
               <p className="text-xs text-muted">
                 {passCount} of {selected.checks.length} checks pass
-                {weakCheck ? ` · weak on ${weakCheck.label.toLowerCase()}` : ""}
+                {weakCheck ? ` · misses ${weakCheck.label}` : ""}
               </p>
               <div className="mt-2.5 grid grid-cols-2 gap-2">
                 <StatTile label="Biomass in radius" value={fmt(selected.biomassInRadiusKtpa, 0)} unit="KTPA" />

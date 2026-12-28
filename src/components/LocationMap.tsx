@@ -303,7 +303,7 @@ export function LocationMap({
                 id: "surplus-heat-layer",
                 type: "raster",
                 source: "surplus-heat-img",
-                paint: { "raster-opacity": 0.9, "raster-fade-duration": 0 },
+                paint: { "raster-opacity": 0.55, "raster-fade-duration": 0 },
               },
               "radius-line"
             );
@@ -419,9 +419,13 @@ export function LocationMap({
         markersRef.current.push(new Marker({ element: el }).setLngLat([c.lon, c.lat]).addTo(map));
       }
       for (const p of plants.slice(0, 80)) {
+        // Rotate a child: a rotated marker root would also rotate its map offset.
         const el = document.createElement("div");
-        el.className = "h-3.5 w-3.5 rotate-45 border border-white bg-amber-600 shadow";
+        el.className = "grid h-4 w-4 place-items-center";
         el.title = p.label;
+        const diamond = document.createElement("div");
+        diamond.className = "h-3 w-3 rotate-45 border border-white bg-amber-600 shadow";
+        el.appendChild(diamond);
         markersRef.current.push(new Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map));
       }
       for (const d of demand.slice(0, 40)) {
