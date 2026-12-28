@@ -5,7 +5,8 @@ import { DataProvider } from "./lib/DataContext";
 import { FirstPasswordPage, LoginPage } from "./pages/LoginPage";
 import { SiteProvider } from "./lib/SiteContext";
 import { Layout } from "./components/Layout";
-import { HomePage, PublicHomePage } from "./pages/HomePage";
+import { HomePage } from "./pages/HomePage";
+import { LandingPage } from "./pages/LandingPage";
 import type { SuitabilitySection } from "./pages/LocationPage";
 import "./index.css";
 
@@ -112,7 +113,7 @@ function LoginRoute() {
 
 function SignedOut() {
   const { pathname, search } = useLocation();
-  if (pathname === "/") return <PublicHomePage />;
+  if (pathname === "/") return <LandingPage />;
   return <Navigate to={`/login?next=${encodeURIComponent(`${pathname}${search}`)}`} replace />;
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, LockKeyhole, LogIn, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, ShieldCheck, Users } from "lucide-react";
 import { useAuth, type DeskUser } from "../lib/AuthContext";
 import { displayName, readJson } from "../lib/account";
 import { useData } from "../lib/DataContext";
@@ -25,10 +25,6 @@ type HomeMeta = {
 
 function count(value: number | null | undefined) {
   return value == null ? "—" : value.toLocaleString("en-IN");
-}
-
-function loginHref(to: string) {
-  return `/login?next=${encodeURIComponent(to)}`;
 }
 
 const PRIMARY_CTA =
@@ -95,7 +91,7 @@ function HomeHero({
   );
 }
 
-function ModuleGrid({ pellet, locked, onWarm }: { pellet: boolean; locked: boolean; onWarm?: () => void }) {
+function ModuleGrid({ pellet, onWarm }: { pellet: boolean; onWarm: () => void }) {
   const modules = [
     { to: "/suitability/feedstock", title: "Location Suitability", image: locationFeedstock },
     { to: "/scan", title: "Site Selection Optimizer", image: scanPlots },
@@ -106,14 +102,13 @@ function ModuleGrid({ pellet, locked, onWarm }: { pellet: boolean; locked: boole
   ];
 
   return (
-    <section id="modules" className="animate-rise stagger-1 grid scroll-mt-20 gap-3 sm:grid-cols-2">
+    <section className="animate-rise stagger-1 grid gap-3 sm:grid-cols-2">
       {modules.map((mod) => (
         <Link
           key={mod.to}
-          to={locked ? loginHref(mod.to) : mod.to}
+          to={mod.to}
           onMouseEnter={onWarm}
           onFocus={onWarm}
-          aria-label={locked ? `${mod.title} (sign in to open)` : mod.title}
           className="group relative isolate block aspect-[16/10] overflow-hidden rounded-[24px] shadow-[0_16px_36px_rgba(18,32,24,0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
         >
           <img
@@ -122,12 +117,6 @@ function ModuleGrid({ pellet, locked, onWarm }: { pellet: boolean; locked: boole
             className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
           />
           <span className="absolute inset-0 bg-gradient-to-t from-[#102018]/90 via-[#102018]/25 to-transparent" aria-hidden />
-          {locked ? (
-            <span className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#102018]/60 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
-              <LockKeyhole className="h-3 w-3" />
-              Sign in
-            </span>
-          ) : null}
           <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-5 py-4">
             <span className="font-display text-[1.3rem] font-semibold tracking-tight text-white md:text-[1.5rem]">
               {mod.title}
@@ -220,76 +209,7 @@ export function HomePage() {
         }
       />
       {user?.role === "admin" ? <TeamStrip /> : null}
-      <ModuleGrid pellet={pellet} locked={false} onWarm={warm} />
-    </div>
-  );
-}
-
-export function PublicHomePage() {
-  const [meta, setMeta] = useState<HomeMeta | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/data?file=summary")
-      .then(async (res) => (res.ok ? ((await readJson(res)).meta as HomeMeta) : null))
-      .then((value) => {
-        if (!cancelled && value) setMeta(value);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return (
-    <div className="canopy-grain relative min-h-screen text-ink">
-      <div className="canopy-contours pointer-events-none fixed inset-0 opacity-80" aria-hidden />
-      <header className="sticky top-0 z-40 border-b border-line/60 bg-card/85 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-6">
-          <Link to="/" className="flex min-w-0 items-center gap-2.5">
-            <img src={`${import.meta.env.BASE_URL}cienergy-mark.png`} alt="Cienergy" className="h-8 w-auto sm:h-9" />
-            <div className="min-w-0">
-              <div className="truncate font-display text-[13px] font-semibold leading-tight tracking-tight text-navy sm:text-[15px]">
-                Bioenergy Intelligence Platform
-              </div>
-              <div className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">Cienergy</div>
-            </div>
-          </Link>
-          <Link
-            to="/login"
-            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white transition hover:bg-navy-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
-          >
-            <LogIn className="h-4 w-4" />
-            Sign in
-          </Link>
-        </div>
-      </header>
-
-      <main className="relative mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-4 sm:px-4 sm:py-5 md:px-6">
-        <HomeHero
-          meta={meta}
-          pellet={false}
-          actions={
-            <>
-              <Link to="/login" className={PRIMARY_CTA}>
-                Sign in to the desk
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <a href="#modules" onClick={(e) => {
-                e.preventDefault();
-                document.getElementById("modules")?.scrollIntoView({ behavior: "smooth" });
-              }} className={GHOST_CTA}>
-                See the modules
-              </a>
-            </>
-          }
-        />
-        <ModuleGrid pellet={false} locked />
-        <p className="flex items-center justify-center gap-2 py-4 text-xs text-muted">
-          <LockKeyhole className="h-3.5 w-3.5" />
-          Accounts are issued by your Cienergy administrator.
-        </p>
-      </main>
+      <ModuleGrid pellet={pellet} onWarm={warm} />
     </div>
   );
 }
