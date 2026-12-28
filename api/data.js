@@ -7,7 +7,16 @@ import BOOTSTRAP_JSON from "../server/data/bootstrap.js";
 import DATASET_JSON from "../server/data/dataset.js";
 
 const FILES = { bootstrap: BOOTSTRAP_JSON, dataset: DATASET_JSON };
-const SUMMARY_KEYS = ["stateCount", "districtCount", "talukaCount", "plantCount", "pelletUnitCount"];
+const SUMMARY_KEYS = [
+  "stateCount",
+  "districtCount",
+  "talukaCount",
+  "plantCount",
+  "pelletUnitCount",
+  "gaCount",
+  "sugarMillCount",
+  "sawmillCount",
+];
 let summary = null;
 
 function publicSummary() {
