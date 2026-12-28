@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, Card, CardBody, CardHeader, Field, Input, PageIntro, Select, Stat } from "../components/ui";
+import { BarList, KpiTiles, NoSiteState, Panel, SiteBand, type Tile } from "../components/Dashboard";
+import { Button, Card, CardBody, CardHeader, Fold, Input, Select, Stat } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { FEED_BY_ID, type FeedId } from "../lib/feedCatalog";
 import { CBG_FEED } from "../lib/plantCosting";
@@ -9,9 +10,9 @@ import { defaultMix, designPlant, type MixLine, type PlantDesign, type ProductKi
 import { financePlant, type FinanceResult } from "../lib/plantFinance";
 import { plantYieldTPerT, useInventory } from "../lib/plantInventory";
 import { savePlantCase, syncMixToPool, usePlantCase } from "../lib/plantCase";
-import { locationHref, siteKey } from "../lib/SiteContext";
+import { siteKey } from "../lib/SiteContext";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
-import { fmt, fmtCr } from "../lib/utils";
+import { cn, fmt, fmtCr } from "../lib/utils";
 
 export function PlantPage() {
   const { mode, loading, error, data } = useData();
@@ -125,171 +126,185 @@ export function PlantPage() {
     });
   };
 
+  if (!site || !district || !catchment) return <NoSiteState page="Technology Selection" />;
+
+  const ready = design && finance && design.feedTpd > 0 ? { design, finance } : null;
+  const feedRows = pool.filter((row) => (product === "cbg" ? FEED_BY_ID[row.id].cbg : FEED_BY_ID[row.id].pellet));
+  const usedTotal = mix.reduce((sum, m) => sum + m.useKtpa, 0);
+  const capexRows = ready
+    ? ready.design.capexLines.length
+      ? ready.design.capexLines.map((line) => ({ label: line.section, value: line.costLakh, hint: line.quantity }))
+      : [
+          ...[...new Set(ready.design.machines.map((m) => m.section))].map((section) => ({
+            label: section,
+            value: ready.design.machines.filter((m) => m.section === section).reduce((sum, m) => sum + m.costLakh, 0),
+          })),
+          { label: "Civil and installation", value: ready.finance.civilLakh },
+        ]
+    : [];
+
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <PageIntro
+      <SiteBand
+        site={site}
         eyebrow={mode === "pellet" ? "Pellets & briquettes" : "Compressed biogas"}
-        title="Technology Selection"
-        body="Choose the feed mix for the selected location. Open the detail section for tanks, machines, and land."
-        action={
+        title="Plant Technology"
+        facts={[
+          `${site.radiusKm} km · ${catchment.talukas.length} talukas`,
+          ready ? ready.design.route : null,
+          product === "cbg" ? `Catchment demand ${fmt(catchment.demandTpd, 1)} TPD` : null,
+          product === "cbg" && catchment.pipelineKm != null ? `Pipeline ${fmt(catchment.pipelineKm, 0)} km` : null,
+        ]}
+        actions={
           <Link to="/finance">
-            <Button variant="secondary">Open finance</Button>
+            <Button variant="secondary" className="rounded-full">
+              Open finance
+            </Button>
           </Link>
         }
-      />
+      >
+        <div className="flex flex-wrap items-end gap-3 border-t border-line/70 pt-3">
+          {mode === "pellet" ? (
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Product</span>
+              <Select value={product} onChange={(e) => setProduct(e.target.value as ProductKind)} className="w-40">
+                <option value="pellet">Pellets</option>
+                <option value="briquette">Briquettes</option>
+              </Select>
+            </label>
+          ) : null}
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+              Output cap, {product === "cbg" ? "TPD CBG" : "TPD"}
+            </span>
+            <Input
+              type="number"
+              min={0}
+              step="0.1"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              placeholder="Feed-limited"
+              className="w-36"
+            />
+          </label>
+          <p className="max-w-sm pb-1 text-[11px] text-muted">
+            Default is 10 TPD CBG or 20 TPD pellets. Clear the cap to size on the whole mix.
+          </p>
+        </div>
+      </SiteBand>
 
-      {!site || !district || !catchment ? (
-        <Card>
-          <CardBody>
-            <p className="text-sm text-muted">
-              Pin a location first. Technology Selection then reads that catchment and updates with it.
-            </p>
-            <Link to="/suitability/feedstock" className="mt-3 inline-block">
-              <Button variant="primary">Open Location Suitability</Button>
-            </Link>
-          </CardBody>
-        </Card>
-      ) : (
+      {ready ? (
+        <KpiTiles
+          items={[
+            { label: "Output", value: `${fmt(ready.design.outputTpd, 1)} ${ready.design.outputUnit}`, hint: `${fmt(ready.design.annualOutputT, 0)} t/year` },
+            { label: "Feed intake", value: `${fmt(ready.design.feedTpd, 1)} TPD`, hint: `${fmt(ready.design.annualFeedT, 0)} t/year` },
+            mainLineTile(ready.design),
+            { label: "Connected load", value: `${fmt(ready.design.connectedKw, 0)} kW`, hint: `Running ${fmt(ready.design.runningKw, 0)} kW` },
+            { label: "Land", value: `${fmt(ready.design.land.acres, 2)} acres`, hint: `${fmt(ready.design.land.totalM2, 0)} m²` },
+            { label: "Full capex", value: `₹ ${fmtCr(ready.finance.capexLakh)} Cr`, hint: product === "cbg" ? "Packages, without GST" : "P&M with GST", tone: "good" },
+          ]}
+        />
+      ) : null}
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <Panel
+          title="Feedstock combination"
+          subtitle="Available is the surplus inside the catchment radius. Set how much of each feed the plant takes."
+          action={
+            <Button variant="secondary" className="shrink-0 rounded-full" onClick={() => setMix(defaultMix(pool, product))}>
+              Use available mix
+            </Button>
+          }
+        >
+          <div className="hidden grid-cols-[minmax(0,1fr)_72px_104px_minmax(80px,140px)] gap-3 border-b border-line/70 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted sm:grid">
+            <span>Feed</span>
+            <span className="text-right">Available</span>
+            <span>Use, KTPA</span>
+            <span>Share</span>
+          </div>
+          <ul>
+            {feedRows.map((row) => {
+              const use = mix.find((m) => m.id === row.id)?.useKtpa ?? 0;
+              const share = usedTotal > 0 ? use / usedTotal : 0;
+              const over = use > row.availableKtpa + 0.001;
+              return (
+                <li
+                  key={row.id}
+                  className={cn(
+                    "grid grid-cols-[minmax(0,1fr)_104px] items-center gap-x-3 gap-y-1 border-b border-dashed border-line/70 py-2 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_72px_104px_minmax(80px,140px)]",
+                    use <= 0 && row.availableKtpa <= 0 && "opacity-60"
+                  )}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] font-medium text-navy">{row.label}</span>
+                    <span className="block truncate text-[11px] text-muted">{row.source}</span>
+                  </span>
+                  <span className="hidden text-right text-[12.5px] tabular text-navy sm:block">{fmt(row.availableKtpa, 1)}</span>
+                  <label className="block">
+                    <span className="sr-only">{row.label} use, KTPA</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.1"
+                      value={Number(use.toFixed(2))}
+                      onChange={(e) => setUse(row.id, Number(e.target.value))}
+                      className={cn("h-9", over && "border-watch")}
+                    />
+                  </label>
+                  <span className="col-span-2 flex items-center gap-2 sm:col-span-1">
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-mist">
+                      <span className="block h-full rounded-full bg-leaf" style={{ width: `${share * 100}%` }} />
+                    </span>
+                    <span className="w-9 text-right text-[11.5px] tabular text-navy">{usedTotal > 0 ? `${fmt(share * 100, 0)}%` : "—"}</span>
+                  </span>
+                  {over ? (
+                    <span className="col-span-2 text-[11px] text-watch sm:col-span-4">
+                      Above the {fmt(row.availableKtpa, 1)} KTPA available in the catchment.
+                    </span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
+
+        {ready ? (
+          <Panel title="Where the capex goes" subtitle={`₹ ${fmtCr(ready.finance.capexLakh)} Cr across ${capexRows.length} lines`}>
+            <BarList rows={capexRows} format={(v) => `₹ ${fmtCr(v)} Cr`} limit={8} />
+          </Panel>
+        ) : (
+          <Panel title="Where the capex goes">
+            <p className="text-sm text-muted">Set some feed above to size the plant.</p>
+          </Panel>
+        )}
+      </div>
+
+      {design && finance && design.feedTpd > 0 ? (
         <>
-          <Card>
-            <CardHeader
-              title="Selected location"
-              subtitle="Changing the Location PIN, radius, or taluka refreshes this page"
-              action={
-                <Link to={locationHref(site)}>
-                  <Button variant="secondary">Change location</Button>
-                </Link>
-              }
-            />
-            <CardBody className="grid gap-3 md:grid-cols-4">
-              <Field label="Location">
-                <Input value={`${site.label} · ${site.district}, ${site.state}`} readOnly />
-              </Field>
-              <Field label="Catchment">
-                <Input value={`${site.radiusKm} km · ${catchment.talukas.length} talukas`} readOnly />
-              </Field>
-              {mode === "pellet" ? (
-                <Field label="Product">
-                  <Select value={product} onChange={(e) => setProduct(e.target.value as ProductKind)}>
-                    <option value="pellet">Pellets</option>
-                    <option value="briquette">Briquettes</option>
-                  </Select>
-                </Field>
-              ) : (
-                <Field label="Product">
-                  <Input value="CBG" readOnly />
-                </Field>
-              )}
-              <Field label="Output cap (TPD, optional)">
-                <Input type="number" min={0} step="0.1" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="Feed-limited" />
-                <p className="mt-1 text-[11px] text-muted">Default size is 10 TPD CBG or 20 TPD pellets. Clear the cap to use the full mix.</p>
-              </Field>
-            </CardBody>
-          </Card>
-
-          {design && finance && design.feedTpd > 0 && catchment && (
-            <Card>
-              <CardHeader
-                title="1. Summary"
-                subtitle="Counts and full capex for this location. Open the detail section for the breakup."
-              />
-              <CardBody className="overflow-x-auto p-0">
-                <table className="w-full text-left text-sm">
-                  <thead className="text-[11px] uppercase tracking-wide text-muted">
-                    <tr>
-                      <th className="px-4 py-2">Item</th>
-                      <th className="px-4 py-2">Count</th>
-                      <th className="px-4 py-2">Quantity</th>
-                      <th className="px-4 py-2">Amount, INR Cr</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {summaryRows(design, finance, inventory.civilPct).map((row) => (
-                      <tr key={`${row.item}-${row.quantity}`} className={`border-t border-line/60 ${row.strong ? "font-semibold text-navy" : ""}`}>
-                        <td className="px-4 py-2 font-medium text-navy">{row.item}</td>
-                        <td className="tabular px-4 py-2">{row.count}</td>
-                        <td className="tabular px-4 py-2">{row.quantity}</td>
-                        <td className="tabular px-4 py-2">{row.amount}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </CardBody>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader
-              title="Feedstock combination"
-              subtitle="Available quantity is the surplus inside the selected location radius."
-              action={
-                <Button variant="secondary" onClick={() => setMix(defaultMix(pool, product))}>
-                  Use available mix
-                </Button>
-              }
-            />
-            <CardBody className="overflow-x-auto p-0">
+          <Fold title="Summary table">
+            <div className="-mx-4 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="text-[11px] uppercase tracking-wide text-muted">
                   <tr>
-                    <th className="px-4 py-2">Feed</th>
-                    <th className="px-4 py-2">Available KTPA</th>
-                    <th className="px-4 py-2">Use KTPA</th>
-                    <th className="px-4 py-2">Share</th>
-                    <th className="px-4 py-2">Source</th>
+                    <th className="px-4 py-2">Item</th>
+                    <th className="px-4 py-2">Count</th>
+                    <th className="px-4 py-2">Quantity</th>
+                    <th className="px-4 py-2">Amount, INR Cr</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {pool
-                    .filter((row) => (product === "cbg" ? FEED_BY_ID[row.id].cbg : FEED_BY_ID[row.id].pellet))
-                    .map((row) => {
-                      const use = mix.find((m) => m.id === row.id)?.useKtpa ?? 0;
-                      const usedTotal = mix.reduce((s, m) => s + m.useKtpa, 0);
-                      return (
-                        <tr key={row.id} className="border-t border-line/60">
-                          <td className="px-4 py-2 font-medium text-navy">{row.label}</td>
-                          <td className="tabular px-4 py-2">{fmt(row.availableKtpa, 1)}</td>
-                          <td className="px-4 py-2">
-                            <Input
-                              type="number"
-                              min={0}
-                              step="0.1"
-                              value={Number(use.toFixed(2))}
-                              onChange={(e) => setUse(row.id, Number(e.target.value))}
-                            />
-                          </td>
-                          <td className="tabular px-4 py-2">{usedTotal > 0 ? `${fmt((use / usedTotal) * 100, 0)}%` : "—"}</td>
-                          <td className="px-4 py-2 text-xs text-muted">{row.source}</td>
-                        </tr>
-                      );
-                    })}
+                  {summaryRows(design, finance, inventory.civilPct).map((row) => (
+                    <tr key={`${row.item}-${row.quantity}`} className={`border-t border-line/60 ${row.strong ? "font-semibold text-navy" : ""}`}>
+                      <td className="px-4 py-2 font-medium text-navy">{row.item}</td>
+                      <td className="tabular px-4 py-2">{row.count}</td>
+                      <td className="tabular px-4 py-2">{row.quantity}</td>
+                      <td className="tabular px-4 py-2">{row.amount}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
-            </CardBody>
-          </Card>
-        </>
-      )}
-
-      {design && finance && design.feedTpd > 0 && site && catchment && (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Stat label="Route" value={design.route} />
-            <Stat label="Output" value={`${fmt(design.outputTpd, 1)} ${design.outputUnit}`} hint={`${fmt(design.annualOutputT, 0)} t/year`} />
-            <Stat
-              label="Feed intake"
-              value={`${fmt(design.feedTpd, 1)} TPD`}
-              hint={`${fmt(design.annualFeedT, 0)} t/year`}
-            />
-            <Stat label="Connected load" value={`${fmt(design.connectedKw, 0)} kW`} hint={`Running ${fmt(design.runningKw, 0)} kW`} />
-            <Stat label="Land" value={`${fmt(design.land.acres, 2)} acres`} hint={`${fmt(design.land.hectares, 2)} ha · ${fmt(design.land.totalM2, 0)} m²`} />
-          </div>
-
-          {product === "cbg" && (
-            <p className="text-sm text-muted">
-              Catchment net CBG demand is {fmt(catchment.demandTpd, 1)} TPD.
-              {catchment.pipelineKm != null ? ` Nearest pipeline ${fmt(catchment.pipelineKm, 1)} km.` : ""}
-            </p>
-          )}
+            </div>
+          </Fold>
 
           <details className="rounded-2xl border border-line/70 bg-card/90">
             <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">
@@ -507,9 +522,22 @@ export function PlantPage() {
             </div>
           </details>
         </>
-      )}
+      ) : null}
     </div>
   );
+}
+
+function mainLineTile(design: PlantDesign): Tile {
+  if (design.product === "cbg") {
+    const digester = design.tanks.find((tank) => tank.name === "Digester");
+    return { label: "Digesters", value: String(digester?.count ?? 0), hint: digester ? `${fmt(digester.volumeM3, 0)} m³ each` : undefined };
+  }
+  const line = design.machines.find((machine) => machine.id === (design.product === "pellet" ? "sbf-pellet" : "sbf-briq"));
+  return {
+    label: design.product === "pellet" ? "Pellet mills" : "Briquette presses",
+    value: String(line?.count ?? 0),
+    hint: line?.duty,
+  };
 }
 
 function summaryRows(design: PlantDesign, finance: FinanceResult, civilPct: number) {

@@ -11,8 +11,10 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { styleForBasemap, type BasemapId } from "../lib/basemaps";
 import { pointsBounds, renderSurplusHeat } from "../lib/biomassHeat";
-import { fitCatchment } from "../lib/mapCamera";
+import { fitCatchment, type MapInset } from "../lib/mapCamera";
 import type { ClosedPlant, PelletUnit, Taluka } from "../lib/types";
+import { talukaKey } from "../lib/talukaSelect";
+import { DESKTOP_QUERY, matchesMedia } from "../lib/useMediaQuery";
 import { MapFallback, canUseWebGL } from "./MapFallback";
 
 export type MapMarker = { lat: number; lon: number; label: string; weight?: number };
@@ -34,7 +36,15 @@ type Props = {
   bhuvanLayer?: string;
   basemap?: BasemapId;
   onPick?: (lat: number, lon: number) => void;
+  /** Room taken by panels floating over the map, in px. */
+  inset?: MapInset;
+  highlightKey?: string | null;
+  selectedKey?: string | null;
+  onTalukaClick?: (key: string) => void;
+  onTalukaHover?: (key: string | null) => void;
 };
+
+const BUBBLE_LAYER = "taluka-bubbles";
 
 function circlePolygon(lat: number, lon: number, radiusKm: number, points = 64) {
   const coords: [number, number][] = [];
@@ -87,13 +97,27 @@ export function LocationMap({
   demand = [],
   showBhuvan = false,
   bhuvanLayer = "basemap:MH_LULC",
-  basemap = "streets",
+  basemap = "muted",
   onPick,
+  inset,
+  highlightKey = null,
+  selectedKey = null,
+  onTalukaClick,
+  onTalukaHover,
 }: Props) {
   const ref = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
   const onPickRef = useRef(onPick);
+  const onTalukaClickRef = useRef(onTalukaClick);
+  const onTalukaHoverRef = useRef(onTalukaHover);
+  const hoverKey = useRef<string | null>(null);
+  const labelRef = useRef<Marker | null>(null);
+  const emphasisRef = useRef<() => void>(() => {});
+  const insetRef = useRef<MapInset>(inset || {});
+  useEffect(() => {
+    insetRef.current = inset || {};
+  });
   const syncRef = useRef<() => void>(() => {});
   const fittedKey = useRef("");
   const userMoved = useRef(false);
@@ -101,7 +125,9 @@ export function LocationMap({
   const [unsupported, setUnsupported] = useState(() => !canUseWebGL());
   useEffect(() => {
     onPickRef.current = onPick;
-  }, [onPick]);
+    onTalukaClickRef.current = onTalukaClick;
+    onTalukaHoverRef.current = onTalukaHover;
+  }, [onPick, onTalukaClick, onTalukaHover]);
 
   useEffect(() => {
     if (unsupported || !ref.current) return;
@@ -124,8 +150,33 @@ export function LocationMap({
       setUnsupported(true);
       return;
     }
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    map.on("click", (e: MapLayerMouseEvent) => onPickRef.current?.(e.lngLat.lat, e.lngLat.lng));
+    if (matchesMedia(DESKTOP_QUERY)) {
+      map.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
+    }
+    const bubbleAt = (e: MapLayerMouseEvent) => {
+      if (!map.getLayer(BUBBLE_LAYER)) return null;
+      const hit = map.queryRenderedFeatures(e.point, { layers: [BUBBLE_LAYER] })[0];
+      const key = hit?.properties?.key;
+      return typeof key === "string" ? key : null;
+    };
+    map.on("click", (e: MapLayerMouseEvent) => {
+      const key = onTalukaClickRef.current ? bubbleAt(e) : null;
+      if (key) onTalukaClickRef.current?.(key);
+      else onPickRef.current?.(e.lngLat.lat, e.lngLat.lng);
+    });
+    map.on("mousemove", (e: MapLayerMouseEvent) => {
+      const key = bubbleAt(e);
+      map.getCanvas().style.cursor = key ? "pointer" : "";
+      if (key !== hoverKey.current) {
+        hoverKey.current = key;
+        onTalukaHoverRef.current?.(key);
+      }
+    });
+    map.on("mouseout", () => {
+      if (hoverKey.current === null) return;
+      hoverKey.current = null;
+      onTalukaHoverRef.current?.(null);
+    });
     map.on("movestart", (e) => {
       if (!programmatic.current && (e as { originalEvent?: unknown }).originalEvent) userMoved.current = true;
     });
@@ -154,6 +205,8 @@ export function LocationMap({
       ro?.disconnect();
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
+      labelRef.current?.remove();
+      labelRef.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -176,13 +229,13 @@ export function LocationMap({
           id: "radius-fill",
           type: "fill",
           source: "radius",
-          paint: { "fill-color": "#16a34a", "fill-opacity": 0.08 },
+          paint: { "fill-color": "#3d7a55", "fill-opacity": 0.07 },
         });
         map.addLayer({
           id: "radius-line",
           type: "line",
           source: "radius",
-          paint: { "line-color": "#14532d", "line-width": 2.5 },
+          paint: { "line-color": "#2f5d42", "line-width": 1.8, "line-dasharray": [3, 2] },
         });
       }
 
@@ -250,7 +303,7 @@ export function LocationMap({
                 id: "surplus-heat-layer",
                 type: "raster",
                 source: "surplus-heat-img",
-                paint: { "raster-opacity": 0.9, "raster-fade-duration": 0 },
+                paint: { "raster-opacity": 0.55, "raster-fade-duration": 0 },
               },
               "radius-line"
             );
@@ -270,6 +323,7 @@ export function LocationMap({
           .map((t) => ({
             type: "Feature" as const,
             properties: {
+              key: talukaKey(t),
               surplus: t.totalSurplusT || 0,
               name: t.taluka,
               ktpa: ((t.totalSurplusT || 0) / 1000).toFixed(1),
@@ -282,7 +336,7 @@ export function LocationMap({
       else {
         map.addSource("talukas", { type: "geojson", data: bubbles });
         map.addLayer({
-          id: "taluka-bubbles",
+          id: BUBBLE_LAYER,
           type: "circle",
           source: "talukas",
           paint: {
@@ -297,10 +351,10 @@ export function LocationMap({
               250000,
               16,
             ],
-            "circle-color": "#22c55e",
-            "circle-opacity": 0.35,
+            "circle-color": "#3d7a55",
+            "circle-opacity": 0.42,
             "circle-stroke-width": 1.25,
-            "circle-stroke-color": "#166534",
+            "circle-stroke-color": "#2f5d42",
           },
         });
       }
@@ -365,9 +419,13 @@ export function LocationMap({
         markersRef.current.push(new Marker({ element: el }).setLngLat([c.lon, c.lat]).addTo(map));
       }
       for (const p of plants.slice(0, 80)) {
+        // Rotate a child: a rotated marker root would also rotate its map offset.
         const el = document.createElement("div");
-        el.className = "h-3.5 w-3.5 rotate-45 border border-white bg-amber-600 shadow";
+        el.className = "grid h-4 w-4 place-items-center";
         el.title = p.label;
+        const diamond = document.createElement("div");
+        diamond.className = "h-3 w-3 rotate-45 border border-white bg-amber-600 shadow";
+        el.appendChild(diamond);
         markersRef.current.push(new Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map));
       }
       for (const d of demand.slice(0, 40)) {
@@ -380,12 +438,14 @@ export function LocationMap({
         markersRef.current.push(new Marker({ element: el }).setLngLat([d.lon, d.lat]).addTo(map));
       }
 
+      emphasisRef.current();
+
       const fitKey = `${center.lat.toFixed(5)},${center.lon.toFixed(5)},${radiusKm}`;
       if (fittedKey.current !== fitKey) {
         fittedKey.current = fitKey;
         userMoved.current = false;
         programmatic.current = true;
-        fitCatchment(map, center.lat, center.lon, radiusKm);
+        fitCatchment(map, center.lat, center.lon, radiusKm, 450, insetRef.current);
         const done = () => {
           programmatic.current = false;
         };
@@ -393,7 +453,7 @@ export function LocationMap({
         window.setTimeout(done, 600);
       } else if (!userMoved.current) {
         programmatic.current = true;
-        fitCatchment(map, center.lat, center.lon, radiusKm, 0);
+        fitCatchment(map, center.lat, center.lon, radiusKm, 0, insetRef.current);
         const done = () => {
           programmatic.current = false;
         };
@@ -407,7 +467,49 @@ export function LocationMap({
     if (map.getSource("radius") || map.isStyleLoaded()) sync();
   }, [center.lat, center.lon, radiusKm, talukas, napierTalukas, pellets, closed, plants, demand, showBhuvan, bhuvanLayer]);
 
+  // Ring and label the hovered and inspected talukas without rebuilding the layers.
+  useEffect(() => {
+    const apply = () => {
+      const map = mapRef.current;
+      if (!map || !map.getLayer(BUBBLE_LAYER)) return;
+      const keys = [highlightKey, selectedKey].filter(Boolean) as string[];
+      const on: unknown = keys.length ? ["in", ["get", "key"], ["literal", keys]] : false;
+      map.setPaintProperty(BUBBLE_LAYER, "circle-stroke-width", ["case", on, 3, 1.25] as never);
+      map.setPaintProperty(BUBBLE_LAYER, "circle-stroke-color", ["case", on, "#14241a", "#2f5d42"] as never);
+      map.setPaintProperty(BUBBLE_LAYER, "circle-opacity", ["case", on, 0.75, 0.42] as never);
+      labelRef.current?.remove();
+      labelRef.current = null;
+      const key = highlightKey || selectedKey;
+      const t = key ? talukas.find((row) => talukaKey(row) === key) : null;
+      if (t?.lat != null && t.lon != null) {
+        const el = document.createElement("div");
+        el.className =
+          "pointer-events-none -translate-y-6 rounded-lg border border-line bg-white px-2 py-0.5 text-xs font-semibold text-navy shadow";
+        el.textContent = t.taluka || "";
+        labelRef.current = new Marker({ element: el, anchor: "bottom" }).setLngLat([t.lon, t.lat]).addTo(map);
+      }
+    };
+    emphasisRef.current = apply;
+    apply();
+  }, [highlightKey, selectedKey, talukas]);
+
+  // Panels opening or closing re-frame the catchment unless the user has panned.
+  const insetKey = `${inset?.top || 0},${inset?.right || 0},${inset?.bottom || 0},${inset?.left || 0}`;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || userMoved.current || !map.getSource("radius")) return;
+    programmatic.current = true;
+    fitCatchment(map, center.lat, center.lon, radiusKm, 300, insetRef.current);
+    const done = () => {
+      programmatic.current = false;
+    };
+    map.once("moveend", done);
+    const timer = window.setTimeout(done, 400);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [insetKey]);
+
   if (unsupported) return <MapFallback height="100%" />;
 
-  return <div ref={ref} className="h-full w-full rounded-xl" />;
+  return <div ref={ref} className="h-full w-full" />;
 }

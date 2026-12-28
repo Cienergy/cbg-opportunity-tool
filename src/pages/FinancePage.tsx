@@ -1,12 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, Card, CardBody, CardHeader, Fold, PageIntro, Stat } from "../components/ui";
+import {
+  KpiTiles,
+  NoSiteState,
+  PaybackChart,
+  Panel,
+  SiteBand,
+  StackedBars,
+  Switch,
+  Waterfall,
+  type Segment,
+  type WaterfallStep,
+} from "../components/Dashboard";
+import { Button, Card, CardBody, CardHeader, Fold } from "../components/ui";
 import { useData } from "../lib/DataContext";
 import { defaultMix, designPlant } from "../lib/plantDesign";
 import { financePlant } from "../lib/plantFinance";
 import { useInventory } from "../lib/plantInventory";
 import { savePlantCase, syncMixToPool, usePlantCase } from "../lib/plantCase";
-import { locationHref, siteKey } from "../lib/SiteContext";
+import { siteKey } from "../lib/SiteContext";
 import { useSiteCatchment } from "../lib/useSiteCatchment";
 import { fmt, fmtCr } from "../lib/utils";
 
@@ -108,254 +120,211 @@ export function FinancePage() {
   if (loading) return <div className="py-16 text-center text-muted">Loading…</div>;
   if (error || !data) return <div className="py-16 text-center text-pass">{error || "No data"}</div>;
 
+  if (!site || !district || !catchment || !design || !finance) return <NoSiteState page="Financial Modelling" />;
+
+  const cr = (lakh: number) => `₹ ${fmtCr(lakh)} Cr`;
+  const isCbg = design.product === "cbg";
+  const capexShown = finance.subsidyLakh > 0 ? finance.netCapexLakh : finance.capexLakh;
+  const steps: WaterfallStep[] = [
+    { label: isCbg ? "CBG revenue" : "Product revenue", value: finance.productRevenueLakh, kind: "in" as const },
+    ...(isCbg
+      ? [
+          { label: "FOM revenue", value: finance.fomRevenueLakh, kind: "in" as const },
+          { label: "Liquid fertiliser", value: finance.lfomRevenueLakh, kind: "in" as const },
+        ]
+      : []),
+    { label: "Feedstock", value: -finance.feedstockLakh, kind: "out" as const },
+    { label: "Power", value: -finance.powerLakh, kind: "out" as const },
+    { label: "Labour", value: -finance.labourLakh, kind: "out" as const },
+    ...(isCbg || design.sbf ? [{ label: "Repairs and maintenance", value: -finance.rmLakh, kind: "out" as const }] : []),
+    ...(design.sbf
+      ? [
+          { label: "Dryer", value: -finance.dryerLakh, kind: "out" as const },
+          { label: "Land and shed rent", value: -finance.rentLakh, kind: "out" as const },
+          { label: "Loaders", value: -finance.loaderLakh, kind: "out" as const },
+          { label: "Product transport", value: -finance.transportLakh, kind: "out" as const },
+          { label: "Other overheads", value: -finance.overheadLakh, kind: "out" as const },
+          { label: "Corporate allocation", value: -finance.corporateLakh, kind: "out" as const },
+        ]
+      : []),
+    { label: "EBITDA", value: finance.ebitdaLakh, kind: "total" as const },
+  ].filter((step) => step.kind === "total" || Math.abs(step.value) > 0.0001);
+
+  const capexSegments: Segment[] = [
+    { label: isCbg ? "Equipment and packages" : "P&M including GST", value: finance.machineLakh, color: "#2f5d42" },
+    {
+      label: isCbg ? "Land, digester civil, other civil" : "Engineering and approvals",
+      value: finance.civilLakh,
+      color: "#93bca0",
+    },
+  ];
+  const subsidySegments: Segment[] = [
+    { label: "Net capex", value: finance.netCapexLakh, color: "#14241a" },
+    ...(finance.centralOn ? [{ label: "Central subsidy", value: finance.centralSubsidyLakh, color: "#c7a14a" }] : []),
+    ...(finance.stateOn ? [{ label: "State subsidy", value: finance.stateSubsidyLakh, color: "#e2c983" }] : []),
+  ];
+
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <PageIntro
+      <SiteBand
+        site={site}
         eyebrow={mode === "pellet" ? "Pellets & briquettes" : "Compressed biogas"}
-        title="Finance"
-        body="Subsidy, capex, and payback follow the selected location and the Technology Selection mix."
-        action={
+        title="Financial Modelling"
+        facts={[`${site.radiusKm} km catchment`, design.route, `${fmt(design.outputTpd, 1)} ${design.outputUnit}`, `${district.state} policy: ${finance.govSupport || "not rated"}`]}
+        actions={
           <Link to="/technology">
-            <Button variant="secondary">Edit technology mix</Button>
+            <Button variant="secondary" className="rounded-full">
+              Edit technology mix
+            </Button>
           </Link>
         }
       />
 
-      {!site || !district || !catchment || !design || !finance ? (
-        <Card>
-          <CardBody>
-            <p className="text-sm text-muted">
-              Pin a location first. Finance then uses that catchment and the Technology Selection mix.
+      <KpiTiles
+        items={[
+          {
+            label: finance.subsidyLakh > 0 ? "Net capex" : "Project capex",
+            value: cr(capexShown),
+            hint: finance.subsidyLakh > 0 ? `Gross ${cr(finance.capexLakh)} · subsidy ${cr(finance.subsidyLakh)}` : `Machines ${cr(finance.machineLakh)}`,
+          },
+          { label: "Annual EBITDA", value: cr(finance.ebitdaLakh), hint: `Revenue ${cr(finance.revenueLakh)}`, tone: finance.ebitdaLakh > 0 ? "good" : "warn" },
+          {
+            label: "Simple payback",
+            value: finance.paybackYears ? `${fmt(finance.paybackYears, 1)} years` : "No surplus",
+            hint: finance.subsidyLakh > 0 ? "On net capex after subsidy" : "On gross capex",
+            tone: finance.paybackYears && finance.paybackYears <= 6 ? "good" : "warn",
+          },
+          {
+            label: "Feedstock cost",
+            value: `${cr(finance.feedstockLakh)}/yr`,
+            hint: `Weighted ₹ ${fmt(finance.weightedPrice, 0)}/t · ${finance.pricePass ? "within" : "above"} the ₹ ${fmt(inventory.priceCutoff, 0)} cutoff`,
+            tone: finance.pricePass ? "plain" : "warn",
+          },
+        ]}
+      />
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-4">
+          <Panel title="Cumulative cash" subtitle="Year 0 is the capex outlay; each year adds the same EBITDA. Interest, tax and depreciation are left out.">
+            <PaybackChart capex={capexShown} annual={finance.ebitdaLakh} years={10} format={(v) => `₹${fmtCr(v, 0)} Cr`} />
+          </Panel>
+          <Panel title="Annual operating result" subtitle="Revenue steps up, costs step down, EBITDA is what is left.">
+            <Waterfall steps={steps} format={(v) => `₹ ${fmtCr(v)} Cr`} />
+          </Panel>
+        </div>
+        <div className="space-y-4">
+          <Panel
+            title="Subsidy"
+            subtitle={
+              isCbg
+                ? "Turn each one on to deduct it from capex and payback."
+                : "MNRE CFA and the Gujarat P&M subsidy. Off until turned on."
+            }
+          >
+            <div className="space-y-2">
+              <Switch
+                label="Central subsidy"
+                detail={`${isCbg ? "MoPNG" : "MNRE CFA"} · ${cr(finance.centralSubsidyLakh)}`}
+                on={subsidy.central}
+                onChange={(on) => setSubsidyToggle("central", on)}
+              />
+              <Switch
+                label="State subsidy"
+                detail={`${district.state} · ${cr(finance.stateSubsidyLakh)}`}
+                on={subsidy.state}
+                onChange={(on) => setSubsidyToggle("state", on)}
+              />
+            </div>
+            <p className="mt-3 text-[11px] leading-relaxed text-muted">
+              {isCbg ? (
+                <>
+                  Eligible CBG share {fmt(finance.eligibleShare * 100, 0)}%. Organic MSW is outside the central subsidy.
+                  {finance.statePolicy ? ` ${finance.statePolicy.note}.` : " No capital-subsidy rate is listed for this state on the costing sheet."}
+                  {finance.statePolicy?.durationYears
+                    ? ` State capital subsidy is spread over ${finance.statePolicy.durationYears} years on the costing sheet; the full amount is deducted here.`
+                    : ""}
+                </>
+              ) : (
+                <>Central is ₹9 lakh per TPH of demonstrated capacity divided by 0.66, capped at ₹45 lakh. SGST refund and electricity-duty waiver stay outside this capex figure.</>
+              )}
             </p>
-              <Link to="/suitability/feedstock" className="mt-3 inline-block">
-              <Button variant="primary">Open Location Suitability</Button>
-            </Link>
+          </Panel>
+          <Panel title="Capital" subtitle={isCbg ? "Package capex, without GST" : "P&M including 18% GST, plus engineering at 5%"}>
+            <StackedBars
+              format={cr}
+              rows={[
+                { label: "Gross capex", total: finance.capexLakh, segments: capexSegments },
+                ...(finance.subsidyLakh > 0 ? [{ label: "After subsidy", total: finance.capexLakh, segments: subsidySegments }] : []),
+              ]}
+            />
+          </Panel>
+        </div>
+      </div>
+
+      <Fold title="Capex lines and feedstock bill">
+        <Card>
+          <CardHeader
+            title={isCbg ? "Plant capex" : "Plant and machinery"}
+            subtitle={`${fmt(design.land.acres, 2)} acres · ${fmt(design.land.totalM2, 0)} m² plot from the Technology Selection land breakup`}
+          />
+          <CardBody className="overflow-x-auto p-0">
+            <table className="w-full text-left text-sm">
+              <thead className="text-[11px] uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="px-4 py-2">Section</th>
+                  <th className="px-4 py-2">Machine</th>
+                  <th className="px-4 py-2">Count</th>
+                  <th className="px-4 py-2">Cost, INR Cr</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(design.capexLines.length
+                  ? design.capexLines.map((line) => ({ id: `${line.section}-${line.quantity}`, section: line.section, name: line.quantity, count: line.count, costLakh: line.costLakh }))
+                  : design.machines
+                ).map((m) => (
+                  <tr key={m.id} className="border-t border-line/60">
+                    <td className="px-4 py-2 text-xs text-muted">{m.section}</td>
+                    <td className="px-4 py-2 font-medium text-navy">{m.name}</td>
+                    <td className="tabular px-4 py-2">{m.count}</td>
+                    <td className="tabular px-4 py-2">{fmtCr(m.costLakh)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </CardBody>
         </Card>
-      ) : (
-        <>
-          <p className="text-sm text-navy">
-            {site.label} · {district.district}, {district.state} · {site.radiusKm} km · {design.route} ·{" "}
-            {fmt(design.outputTpd, 1)} {design.outputUnit}
-            {" · "}
-            <Link to={locationHref(site)} className="font-semibold text-leaf">
-              Change location
-            </Link>
-          </p>
-          <Card>
-            <CardHeader
-              title="Subsidy"
-              subtitle={
-                design.product === "cbg"
-                  ? "Central is the MoPNG capital subsidy. State is the capital subsidy for the selected state. Turn each one on to deduct it from capex and payback."
-                  : "Central is the MNRE CFA, ₹9 lakh per TPH of demonstrated capacity divided by 0.66, capped at ₹45 lakh. State is the ₹4 lakh Gujarat P&M subsidy on the briquette sheet."
-              }
-            />
-            <CardBody className="grid gap-3 md:grid-cols-2">
-              <SubsidyToggle
-                label="Central subsidy"
-                detail={`${design.product === "cbg" ? "MoPNG" : "MNRE CFA"} · ₹ ${fmtCr(finance.centralSubsidyLakh)} Cr`}
-                on={subsidy.central}
-                onToggle={(on) => setSubsidyToggle("central", on)}
-              />
-              <SubsidyToggle
-                label="State subsidy"
-                detail={`${district.state} · ₹ ${fmtCr(finance.stateSubsidyLakh)} Cr`}
-                on={subsidy.state}
-                onToggle={(on) => setSubsidyToggle("state", on)}
-              />
-              <p className="text-xs text-muted md:col-span-2">
-                {design.product === "cbg" ? (
-                  <>
-                    Eligible CBG share {fmt(finance.eligibleShare * 100, 0)}%. Organic MSW is outside the central subsidy.
-                    {finance.statePolicy ? ` ${finance.statePolicy.note}.` : " No capital-subsidy rate is listed for this state on the costing sheet."}
-                    {finance.statePolicy?.durationYears ? ` State capital subsidy is spread over ${finance.statePolicy.durationYears} years on the costing sheet; the full amount is deducted here.` : ""}
-                  </>
-                ) : (
-                  <>The briquette sheet leaves subsidies off until a toggle is turned on. SGST refund and electricity-duty waiver stay outside this capex figure.</>
-                )}
-              </p>
-            </CardBody>
-          </Card>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Feedstock cost" value={`₹ ${fmtCr(finance.feedstockLakh)} Cr/year`} hint={`Weighted ₹ ${fmt(finance.weightedPrice, 0)}/t`} />
-            <Stat
-              label={finance.subsidyLakh > 0 ? "Net capex" : "Project capex"}
-              value={`₹ ${fmtCr(finance.subsidyLakh > 0 ? finance.netCapexLakh : finance.capexLakh)} Cr`}
-              hint={
-                finance.subsidyLakh > 0
-                  ? `Gross ₹ ${fmtCr(finance.capexLakh)} Cr · subsidy ₹ ${fmtCr(finance.subsidyLakh)} Cr`
-                  : `Machines ₹ ${fmtCr(finance.machineLakh)} Cr`
-              }
-            />
-            <Stat label="Annual EBITDA" value={`₹ ${fmtCr(finance.ebitdaLakh)} Cr`} hint={`Revenue ₹ ${fmtCr(finance.revenueLakh)} Cr`} />
-            <Stat
-              label="Simple payback"
-              value={finance.paybackYears ? `${fmt(finance.paybackYears, 1)} years` : "No surplus"}
-              hint={
-                finance.subsidyLakh > 0
-                  ? "On net capex after subsidy"
-                  : finance.pricePass
-                    ? "Feed price within cutoff"
-                    : "Feed price above cutoff"
-              }
-            />
-          </div>
-
-          <details className="rounded-2xl border border-line/70 bg-card/90">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">
-              Capex lines and feedstock bill
-            </summary>
-            <div className="space-y-4 px-4 pb-4">
-          <Card>
-            <CardHeader
-              title={design.product === "cbg" ? "Plant capex" : "Plant and machinery"}
-              subtitle={`${fmt(design.land.acres, 2)} acres · ${fmt(design.land.totalM2, 0)} m² plot from the Technology Selection land breakup`}
-            />
-            <CardBody className="overflow-x-auto p-0">
-              <table className="w-full text-left text-sm">
-                <thead className="text-[11px] uppercase tracking-wide text-muted">
-                  <tr>
-                    <th className="px-4 py-2">Section</th>
-                    <th className="px-4 py-2">Machine</th>
-                    <th className="px-4 py-2">Count</th>
-                    <th className="px-4 py-2">Cost, INR Cr</th>
+        <Card>
+          <CardHeader title="Feedstock bill" subtitle={`State code ${finance.stateCode}. Cutoff ₹ ${fmt(inventory.priceCutoff, 0)}/t.`} />
+          <CardBody className="overflow-x-auto p-0">
+            <table className="w-full text-left text-sm">
+              <thead className="text-[11px] uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="px-4 py-2">Feed</th>
+                  <th className="px-4 py-2">Tonnes/year</th>
+                  <th className="px-4 py-2">INR/t</th>
+                  <th className="px-4 py-2">Cost, INR Cr</th>
+                </tr>
+              </thead>
+              <tbody>
+                {finance.lines.map((l) => (
+                  <tr key={l.id} className="border-t border-line/60">
+                    <td className="px-4 py-2 font-medium text-navy">{l.label}</td>
+                    <td className="tabular px-4 py-2">{fmt(l.tonnes, 0)}</td>
+                    <td className="tabular px-4 py-2">{fmt(l.price, 0)}</td>
+                    <td className="tabular px-4 py-2">{fmtCr(l.costLakh)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {(design.capexLines.length
-                    ? design.capexLines.map((line) => ({ id: `${line.section}-${line.quantity}`, section: line.section, name: line.quantity, count: line.count, costLakh: line.costLakh }))
-                    : design.machines
-                  ).map((m) => (
-                    <tr key={m.id} className="border-t border-line/60">
-                      <td className="px-4 py-2 text-xs text-muted">{m.section}</td>
-                      <td className="px-4 py-2 font-medium text-navy">{m.name}</td>
-                      <td className="tabular px-4 py-2">{m.count}</td>
-                      <td className="tabular px-4 py-2">{fmtCr(m.costLakh)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardBody>
-          </Card>
+                ))}
+              </tbody>
+            </table>
+          </CardBody>
+        </Card>
+      </Fold>
 
-          <Card>
-            <CardHeader title="Feedstock bill" subtitle={`State code ${finance.stateCode}. Cutoff ₹ ${fmt(inventory.priceCutoff, 0)}/t.`} />
-            <CardBody className="overflow-x-auto p-0">
-              <table className="w-full text-left text-sm">
-                <thead className="text-[11px] uppercase tracking-wide text-muted">
-                  <tr>
-                    <th className="px-4 py-2">Feed</th>
-                    <th className="px-4 py-2">Tonnes/year</th>
-                    <th className="px-4 py-2">INR/t</th>
-                    <th className="px-4 py-2">Cost, INR Cr</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {finance.lines.map((l) => (
-                    <tr key={l.id} className="border-t border-line/60">
-                      <td className="px-4 py-2 font-medium text-navy">{l.label}</td>
-                      <td className="tabular px-4 py-2">{fmt(l.tonnes, 0)}</td>
-                      <td className="tabular px-4 py-2">{fmt(l.price, 0)}</td>
-                      <td className="tabular px-4 py-2">{fmtCr(l.costLakh)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardBody>
-          </Card>
-            </div>
-          </details>
-
-          <Fold title="Capital and operating result">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader
-                title="Capital"
-                subtitle={design.product === "cbg" ? "Package capex, without GST" : "P&M including 18% GST, plus engineering at 5%"}
-              />
-              <CardBody className="space-y-2 text-sm">
-                <Row label={design.product === "cbg" ? "Equipment and packages" : "P&M including GST"} value={finance.machineLakh} />
-                <Row
-                  label={design.product === "cbg" ? "Land, digester civil, and other civil" : "Engineering, design, and approvals"}
-                  value={finance.civilLakh}
-                />
-                <Row label="Total capex" value={finance.capexLakh} strong />
-                {finance.centralOn ? <Row label="Central subsidy" value={-finance.centralSubsidyLakh} /> : null}
-                {finance.stateOn ? <Row label="State subsidy" value={-finance.stateSubsidyLakh} /> : null}
-                {finance.subsidyLakh > 0 ? <Row label="Net capex" value={finance.netCapexLakh} strong /> : null}
-              </CardBody>
-            </Card>
-            <Card>
-              <CardHeader title="Annual operating result" subtitle="Excludes interest, tax, and depreciation" />
-              <CardBody className="space-y-2 text-sm">
-                <Row label="Product revenue" value={finance.productRevenueLakh} />
-                {design.product === "cbg" ? <Row label="FOM revenue" value={finance.fomRevenueLakh} /> : null}
-                {design.product === "cbg" ? <Row label="Liquid fertiliser revenue" value={finance.lfomRevenueLakh} /> : null}
-                <Row label="Feedstock" value={finance.feedstockLakh} />
-                <Row label="Power" value={finance.powerLakh} />
-                <Row label="Labour" value={finance.labourLakh} />
-                {design.product === "cbg" || design.sbf ? <Row label="Repairs and maintenance" value={finance.rmLakh} /> : null}
-                {design.sbf ? <Row label="Dryer" value={finance.dryerLakh} /> : null}
-                {design.sbf ? <Row label="Land and shed rent" value={finance.rentLakh} /> : null}
-                {design.sbf ? <Row label="Loaders" value={finance.loaderLakh} /> : null}
-                {design.sbf ? <Row label="Product transport" value={finance.transportLakh} /> : null}
-                {design.sbf ? <Row label="Other overheads" value={finance.overheadLakh} /> : null}
-                {design.sbf ? <Row label="Corporate allocation" value={finance.corporateLakh} /> : null}
-                <Row label="EBITDA" value={finance.ebitdaLakh} strong />
-              </CardBody>
-            </Card>
-          </div>
-          </Fold>
-
-          <p className="text-xs text-muted">
-            {design.product === "cbg"
-              ? `State support rating: ${finance.govSupport || "not rated"}. High means a notified CBG policy with a capital or VGF incentive on the shortlist. Subsidy rupees are deducted only when the central or state toggle is on. SGST refund and electricity-duty waiver stay outside this capex figure.`
-              : "Pellet and briquette EBITDA follows the Gujarat briquette workbook: feedstock, power, labour, repairs, dryer, rent, loaders, transport, overheads, and corporate allocation. Interest income on the workbook cash balance is left out. Subsidy rupees are deducted only when a toggle is on."}
-          </p>
-        </>
-      )}
-    </div>
-  );
-}
-
-function SubsidyToggle({
-  label,
-  detail,
-  on,
-  onToggle,
-}: {
-  label: string;
-  detail: string;
-  on: boolean;
-  onToggle: (on: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-line/80 bg-white/60 px-3 py-2.5">
-      <div>
-        <div className="text-sm font-semibold text-navy">{label}</div>
-        <div className="text-xs text-muted">{detail}</div>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        onClick={() => onToggle(!on)}
-        className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${on ? "bg-navy text-white" : "border border-line bg-card text-muted"}`}
-      >
-        {on ? "On" : "Off"}
-      </button>
-    </div>
-  );
-}
-
-function Row({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
-  return (
-    <div className={`flex items-center justify-between gap-3 ${strong ? "font-semibold text-navy" : "text-muted"}`}>
-      <span>{label}</span>
-      <span className="tabular text-navy">{value < 0 ? "− " : ""}₹ {fmtCr(Math.abs(value))} Cr</span>
+      <p className="text-xs text-muted">
+        {isCbg
+          ? `State support rating: ${finance.govSupport || "not rated"}. High means a notified CBG policy with a capital or VGF incentive on the shortlist. Subsidy rupees are deducted only when the central or state toggle is on. SGST refund and electricity-duty waiver stay outside this capex figure.`
+          : "Pellet and briquette EBITDA follows the Gujarat briquette workbook: feedstock, power, labour, repairs, dryer, rent, loaders, transport, overheads, and corporate allocation. Interest income on the workbook cash balance is left out. Subsidy rupees are deducted only when a toggle is on."}
+      </p>
     </div>
   );
 }

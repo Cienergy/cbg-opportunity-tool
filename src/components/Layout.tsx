@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { NavLink, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Command,
@@ -55,6 +56,21 @@ export function Layout() {
   const suitabilitySection = pathname.startsWith("/suitability/")
     ? pathname.replace("/suitability/", "")
     : "feedstock";
+
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  // Full-height map pages size themselves from the sticky header.
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const update = () => root.style.setProperty("--desk-header", `${el.offsetHeight}px`);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const warmTool = (to: string) => {
     if (to !== "/") ensureDataset();
@@ -199,7 +215,7 @@ export function Layout() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="no-print sticky top-0 z-40 border-b border-line/60 bg-card/85 backdrop-blur-md">
+          <header ref={headerRef} className="no-print sticky top-0 z-40 border-b border-line/60 bg-card/85 backdrop-blur-md">
             <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 sm:px-4">
               <div className="min-w-0 text-sm text-muted">
                 {active ? (
