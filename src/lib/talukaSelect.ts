@@ -87,3 +87,8 @@ export function nearestTaluka(
   }
   return best;
 }
+
+/** Stable id for one taluka across the map, lists and the detail panel. */
+export function talukaKey(t: Pick<Taluka, "state" | "district" | "taluka">) {
+  return `${t.state || ""}|${t.district || ""}|${t.taluka || ""}`;
+}
