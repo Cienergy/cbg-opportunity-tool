@@ -1,6 +1,8 @@
 /**
  * Bhuvan helper — public WMS (no key). Returns layer catalog + GetMap URL builder.
  */
+import { requireUser } from "../server/session.js";
+
 const WMS = "https://bhuvan-vec1.nrsc.gov.in/bhuvan/wms";
 
 const LAYERS = [
@@ -49,7 +51,7 @@ const hits = new Map();
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
-  res.setHeader("Cache-Control", "public, max-age=300");
+  res.setHeader("Cache-Control", "private, max-age=300");
   res.end(JSON.stringify(body));
 }
 
@@ -86,6 +88,7 @@ function validBbox(bbox) {
 }
 
 async function handler(req, res) {
+  if (!requireUser(req, res)) return;
   try {
     const url = new URL(req.url || "", "http://local");
     const action = url.searchParams.get("action") || "catalog";
@@ -128,7 +131,7 @@ async function handler(req, res) {
       const buf = Buffer.from(await r.arrayBuffer());
       res.statusCode = r.ok ? 200 : r.status;
       res.setHeader("Content-Type", r.headers.get("content-type") || "image/png");
-      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.setHeader("Cache-Control", "private, max-age=3600");
       res.end(buf);
       return;
     }
@@ -148,8 +151,8 @@ async function handler(req, res) {
     }
 
     return json(res, 400, { ok: false, error: "unknown action" });
-  } catch (e) {
-    return json(res, 500, { ok: false, error: e instanceof Error ? e.message : String(e) });
+  } catch {
+    return json(res, 502, { ok: false, error: "Bhuvan did not answer. Try again shortly." });
   }
 }
 

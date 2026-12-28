@@ -41,6 +41,22 @@ const SECTION_TITLE: Record<SuitabilitySection, string> = {
   cultivation: "Cultivation",
 };
 
+function liveCaption(agro: AgroBundle) {
+  const parts = ["Agromonitoring NDVI · soil · weather at this PIN"];
+  const scene = agro.ndvi.at(-1)?.dt;
+  if (scene) {
+    parts.push(
+      `NDVI scene ${new Date(`${scene}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+    );
+  }
+  if (agro.fetchedAt) {
+    parts.push(
+      `updated ${new Date(agro.fetchedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
+    );
+  }
+  return parts.join(" · ");
+}
+
 export function LocationPage({ section = "feedstock" }: { section?: SuitabilitySection }) {
   const { data, params, mode, loading, error } = useData();
   const { site, pins, pinSite, unpinSite, activateSite, setRadius } = useSite();
@@ -1095,13 +1111,19 @@ export function LocationPage({ section = "feedstock" }: { section?: SuitabilityS
         title="Cultivation suitability"
         defaultOpen
       >
-        <p className="text-xs text-muted">
+        <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          {agro?.ok && !agro.sample && !agroLoading ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-invest-bg px-2 py-0.5 font-semibold text-invest">
+              <span className="h-1.5 w-1.5 rounded-full bg-invest" aria-hidden />
+              Live
+            </span>
+          ) : null}
           {agroLoading
             ? "Loading Agromonitoring…"
             : agro?.sample
               ? "Sample cultivation signals"
               : agro?.ok
-                ? "Agromonitoring NDVI · soil · weather at this PIN"
+                ? liveCaption(agro)
                 : "Live feed unavailable — using catchment crop and residue data"}
         </p>
         <div className="space-y-4">

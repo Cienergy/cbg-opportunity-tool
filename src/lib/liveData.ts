@@ -2,6 +2,7 @@ export type AgroBundle = {
   ok: boolean;
   sample?: boolean;
   message?: string;
+  fetchedAt?: string;
   polyid?: string | null;
   weather: {
     tempC: number | null;

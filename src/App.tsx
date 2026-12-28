@@ -1,6 +1,8 @@
 import { lazy, Suspense } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AuthProvider, useAuth } from "./lib/AuthContext";
 import { DataProvider } from "./lib/DataContext";
+import { LoginPage } from "./pages/LoginPage";
 import { SiteProvider } from "./lib/SiteContext";
 import { Layout } from "./components/Layout";
 import { HomePage } from "./pages/HomePage";
@@ -44,40 +46,55 @@ function SuitabilityRoute({ section }: { section: SuitabilitySection }) {
   return <LocationPage section={section} />;
 }
 
+function Desk() {
+  return (
+    <DataProvider>
+      <SiteProvider>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<HomePage />} />
+              <Route path="scan" element={<ScannerPage />} />
+              <Route path="suitability" element={<KeepSearch to="/suitability/feedstock" />} />
+              <Route path="suitability/feedstock" element={<SuitabilityRoute section="feedstock" />} />
+              <Route path="suitability/demand" element={<SuitabilityRoute section="demand" />} />
+              <Route path="suitability/competition" element={<SuitabilityRoute section="competition" />} />
+              <Route path="suitability/cultivation" element={<SuitabilityRoute section="cultivation" />} />
+              <Route path="location" element={<KeepSearch to="/suitability/feedstock" />} />
+              <Route path="district" element={<KeepSearch to="/suitability/feedstock" />} />
+              <Route path="ga" element={<GaPage />} />
+              <Route path="catchment" element={<KeepSearch to="/suitability/feedstock" />} />
+              <Route path="gas" element={<KeepSearch to="/suitability/feedstock" />} />
+              <Route path="compare" element={<ComparePinsPage />} />
+              <Route path="technology" element={<PlantPage />} />
+              <Route path="plant" element={<Navigate to="/technology" replace />} />
+              <Route path="finance" element={<FinancePage />} />
+              <Route path="inventory" element={<InventoryPage />} />
+              <Route path="earthworks" element={<EarthworksPage />} />
+              <Route path="carbon" element={<CarbonPage />} />
+              <Route path="thresholds" element={<Navigate to="/inventory" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </Suspense>
+      </SiteProvider>
+    </DataProvider>
+  );
+}
+
+function AuthGate() {
+  const { state } = useAuth();
+  if (state.status === "checking") return <RouteFallback />;
+  if (state.status === "signedOut") return <LoginPage configured={state.configured} />;
+  return <Desk />;
+}
+
 export default function App() {
   return (
     <HashRouter>
-      <DataProvider>
-        <SiteProvider>
-          <Suspense fallback={<RouteFallback />}>
-            <Routes>
-              <Route element={<Layout />}>
-                <Route index element={<HomePage />} />
-                <Route path="scan" element={<ScannerPage />} />
-                <Route path="suitability" element={<KeepSearch to="/suitability/feedstock" />} />
-                <Route path="suitability/feedstock" element={<SuitabilityRoute section="feedstock" />} />
-                <Route path="suitability/demand" element={<SuitabilityRoute section="demand" />} />
-                <Route path="suitability/competition" element={<SuitabilityRoute section="competition" />} />
-                <Route path="suitability/cultivation" element={<SuitabilityRoute section="cultivation" />} />
-                <Route path="location" element={<KeepSearch to="/suitability/feedstock" />} />
-                <Route path="district" element={<KeepSearch to="/suitability/feedstock" />} />
-                <Route path="ga" element={<GaPage />} />
-                <Route path="catchment" element={<KeepSearch to="/suitability/feedstock" />} />
-                <Route path="gas" element={<KeepSearch to="/suitability/feedstock" />} />
-                <Route path="compare" element={<ComparePinsPage />} />
-                <Route path="technology" element={<PlantPage />} />
-                <Route path="plant" element={<Navigate to="/technology" replace />} />
-                <Route path="finance" element={<FinancePage />} />
-                <Route path="inventory" element={<InventoryPage />} />
-                <Route path="earthworks" element={<EarthworksPage />} />
-                <Route path="carbon" element={<CarbonPage />} />
-                <Route path="thresholds" element={<Navigate to="/inventory" replace />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Route>
-            </Routes>
-          </Suspense>
-        </SiteProvider>
-      </DataProvider>
+      <AuthProvider>
+        <AuthGate />
+      </AuthProvider>
     </HashRouter>
   );
 }

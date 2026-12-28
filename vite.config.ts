@@ -1,62 +1,51 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Connect, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 // API handlers are plain JS (Vercel-compatible); typed loosely for Vite middleware.
 // @ts-expect-error no types for api/*.js
 import { agroHandler } from "./api/agro.js";
 // @ts-expect-error no types for api/*.js
+import { authHandler } from "./api/auth.js";
+// @ts-expect-error no types for api/*.js
 import { bhuvanHandler } from "./api/bhuvan.js";
+// @ts-expect-error no types for api/*.js
+import { dataHandler } from "./api/data.js";
 
-/** Dev / preview middleware so /api/agro and /api/bhuvan work locally. */
-function apiMiddleware(): Plugin {
+const API_ROUTES: [string, (req: unknown, res: unknown) => Promise<void>][] = [
+  ["/api/agro", agroHandler],
+  ["/api/auth", authHandler],
+  ["/api/bhuvan", bhuvanHandler],
+  ["/api/data", dataHandler],
+];
+
+const apiMiddleware: Connect.NextHandleFunction = async (req, res, next) => {
+  const url = req.url || "";
+  const route = API_ROUTES.find(([prefix]) => url === prefix || url.startsWith(`${prefix}?`));
+  if (!route) return next();
+  try {
+    await route[1](req, res);
+  } catch (e) {
+    res.statusCode = 500;
+    res.end(String(e));
+  }
+};
+
+/** Dev / preview middleware so the /api routes work locally. */
+function apiPlugin(): Plugin {
   return {
     name: "canopy-api",
     configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
-        try {
-          const url = req.url || "";
-          if (url.startsWith("/api/agro")) {
-            await agroHandler(req, res);
-            return;
-          }
-          if (url.startsWith("/api/bhuvan")) {
-            await bhuvanHandler(req, res);
-            return;
-          }
-        } catch (e) {
-          res.statusCode = 500;
-          res.end(String(e));
-          return;
-        }
-        next();
-      });
+      server.middlewares.use(apiMiddleware);
     },
     configurePreviewServer(server) {
-      server.middlewares.use(async (req, res, next) => {
-        try {
-          const url = req.url || "";
-          if (url.startsWith("/api/agro")) {
-            await agroHandler(req, res);
-            return;
-          }
-          if (url.startsWith("/api/bhuvan")) {
-            await bhuvanHandler(req, res);
-            return;
-          }
-        } catch (e) {
-          res.statusCode = 500;
-          res.end(String(e));
-          return;
-        }
-        next();
-      });
+      server.middlewares.use(apiMiddleware);
     },
   };
 }
 
 // GitHub Pages project site: set VITE_BASE=/repo-name/ when building for Pages.
 export default defineConfig({
-  plugins: [react(), tailwindcss(), apiMiddleware()],
+  plugins: [react(), tailwindcss(), apiPlugin()],
   base: process.env.VITE_BASE || "/",
   build: {
     rollupOptions: {
