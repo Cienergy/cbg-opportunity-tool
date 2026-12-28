@@ -119,7 +119,7 @@ export function MapDrawer({
     <aside
       aria-label={title}
       className={cn(
-        "animate-rise fixed inset-x-0 bottom-0 z-50 flex max-h-[78dvh] flex-col overflow-hidden rounded-t-3xl lg:absolute lg:inset-x-auto lg:bottom-3 lg:left-3 lg:top-3 lg:z-20 lg:max-h-none lg:w-[340px] lg:rounded-2xl",
+        "animate-rise fixed inset-x-0 bottom-0 z-50 flex max-h-[60dvh] flex-col overflow-hidden rounded-t-3xl lg:absolute lg:inset-x-auto lg:bottom-3 lg:left-3 lg:top-3 lg:z-20 lg:max-h-none lg:w-[340px] lg:rounded-2xl",
         glass
       )}
     >
@@ -175,7 +175,7 @@ export function MapInspector({
     <aside
       aria-label="Details"
       className={cn(
-        "animate-rise fixed inset-x-0 bottom-0 z-50 flex max-h-[72dvh] flex-col overflow-hidden rounded-t-3xl lg:absolute lg:inset-x-auto lg:bottom-3 lg:right-3 lg:top-[68px] lg:z-20 lg:max-h-none lg:w-[360px] lg:rounded-2xl",
+        "animate-rise fixed inset-x-0 bottom-0 z-50 flex max-h-[60dvh] flex-col overflow-hidden rounded-t-3xl lg:absolute lg:inset-x-auto lg:bottom-3 lg:right-3 lg:top-[68px] lg:z-20 lg:max-h-none lg:w-[360px] lg:rounded-2xl",
         glass
       )}
     >
